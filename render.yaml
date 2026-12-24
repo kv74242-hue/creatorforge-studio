@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: creatorforge-studio
+    runtime: docker
+    plan: standard
+    healthCheckPath: /api/health
+    envVars:
+      - key: NO_BROWSER
+        value: "1"
+      - key: CREATORFORGE_HOST
+        value: "0.0.0.0"
+      - key: CREATORFORGE_WORKERS
+        value: "2"
+      - key: CREATORFORGE_MAX_UPLOAD_MB
+        value: "500"
+      - key: CREATORFORGE_MAX_QUEUE
+        value: "12"
+      - key: CREATORFORGE_RATE_LIMIT_RPM
+        value: "30"
+      - key: CREATORFORGE_RETENTION_HOURS
+        value: "24"
+      - key: CREATORFORGE_SAAS_ISOLATE
+        value: "1"
+      # Set CREATORFORGE_ACCESS_KEY manually only if you want a private invite-only beta.
+      # Leave empty for open public ad traffic (X.com / Reddit / Instagram).
+      - key: CREATORFORGE_ACCESS_KEY
+        value: ""
+    disk:
+      name: creatorforge-data
+      mountPath: /app/data
+      sizeGB: 10

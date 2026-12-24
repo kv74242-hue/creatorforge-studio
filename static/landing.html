@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CreatorForge — Hybrid AI Video &amp; Stickman Studio</title>
+  <meta name="description" content="Create cinema-grade AI videos using your own private API keys (fal.ai Kling, Runway Gen-4, Replicate, OpenAI) or render 3D physics stickman explainers locally for free." />
+  <meta property="og:title" content="CreatorForge — Local Free or Private Key Cinema AI Video Studio" />
+  <meta property="og:description" content="Run 100% locally for free or plug in your own fal.ai, Runway, Replicate, OpenAI, or Gemini keys. Zero lock-in. Voiceover, SFX, captions &amp; publishing built in." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="/og-preview.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="/og-preview.jpg" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%2309090b' stroke='%23ffffff' stroke-opacity='0.18' stroke-width='2'/><path d='M22 18l24 14-24 14V18z' fill='%23f4f4f5'/></svg>" />
+  <style>
+    :root {
+      --bg: #050507;
+      --surface: #0b0b10;
+      --surface-2: #12121a;
+      --line: rgba(255, 255, 255, 0.08);
+      --line-hi: rgba(255, 255, 255, 0.18);
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --dim: #71717a;
+      --violet: #a78bfa;
+      --emerald: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    /* Subtle architectural backdrop */
+    .bg-grid {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background-image:
+        radial-gradient(ellipse 80% 45% at 50% -10%, rgba(167, 139, 250, 0.16), transparent 60%),
+        linear-gradient(to right, rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: auto, 64px 64px, 64px 64px;
+      mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,0.6) 45%, transparent 90%);
+    }
+    .wrap { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+    /* Top Nav */
+    header {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(5, 5, 7, 0.72);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav-inner {
+      max-width: 1180px; margin: 0 auto; padding: 14px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand {
+      display: inline-flex; align-items: center; gap: 10px;
+      text-decoration: none; color: #fff; font-weight: 700; font-size: 15px; letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .brand-mark {
+      width: 30px; height: 30px; border-radius: 8px;
+      background: #111118; border: 1px solid var(--line-hi);
+      display: grid; place-items: center;
+    }
+    .nav-links { display: flex; align-items: center; gap: 26px; }
+    .nav-links a {
+      color: var(--muted); text-decoration: none; font-size: 13.5px; font-weight: 500;
+      transition: color 0.15s;
+    }
+    .nav-links a:hover { color: #fff; }
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 18px; border-radius: 10px;
+      font-size: 13.5px; font-weight: 600; text-decoration: none; cursor: pointer;
+      border: 1px solid var(--line-hi); color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+      transition: background 0.15s, border-color 0.15s, transform 0.12s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255,255,255,0.28); }
+    .btn-primary {
+      background: #f4f4f5; color: #09090b; border-color: #fff;
+      box-shadow: 0 8px 30px rgba(255, 255, 255, 0.1);
+    }
+    .btn-primary:hover { background: #fff; transform: translateY(-1px); }
+    .btn-lg { padding: 13px 24px; font-size: 14.5px; border-radius: 12px; }
+
+    /* Hero */
+    .hero {
+      padding: 84px 0 64px;
+      display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 48px; align-items: center;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 12px; border-radius: 999px;
+      border: 1px solid var(--line-hi); background: rgba(255,255,255,0.03);
+      font-size: 12px; font-weight: 500; color: var(--muted);
+      margin-bottom: 22px;
+    }
+    .eyebrow .pulse {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+    }
+    h1 {
+      font-size: clamp(38px, 5.2vw, 62px);
+      line-height: 1.03; letter-spacing: -0.04em; font-weight: 700;
+      margin-bottom: 20px;
+    }
+    h1 em {
+      font-style: normal;
+      background: linear-gradient(180deg, #e4e4e7 0%, #a1a1aa 100%);
+      -webkit-background-clip: text; color: transparent;
+    }
+    .lead {
+      font-size: 16.5px; color: var(--muted); line-height: 1.6;
+      max-width: 520px; margin-bottom: 28px;
+    }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+
+    /* Dual-Engine Mode Switcher */
+    .engine-switch {
+      display: inline-flex; padding: 4px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--line);
+      gap: 4px; margin-bottom: 14px;
+    }
+    .engine-switch button {
+      border: none; background: transparent; color: var(--muted);
+      font-size: 12.5px; font-weight: 600; padding: 8px 14px; border-radius: 8px;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .engine-switch button.active {
+      background: #1d1d26; color: #fff; box-shadow: inset 0 0 0 1px var(--line-hi);
+    }
+    .engine-note {
+      font-size: 13px; color: var(--dim); max-width: 510px; line-height: 1.5;
+    }
+    .engine-note strong { color: #d4d4d8; font-weight: 600; }
+
+    /* Hero Preview Frame */
+    .preview-shell {
+      border-radius: 20px;
+      border: 1px solid var(--line-hi);
+      background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.01));
+      padding: 12px;
+      box-shadow: 0 36px 90px rgba(0,0,0,0.68);
+    }
+    .preview-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 4px 6px 10px; font-size: 12px; color: var(--dim);
+    }
+    .dots { display: flex; gap: 6px; }
+    .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.14); display: block; }
+    .video-frame {
+      position: relative; aspect-ratio: 16 / 10; border-radius: 12px;
+      overflow: hidden; background: #09090d; border: 1px solid var(--line);
+      display: grid; place-items: center;
+    }
+    .video-frame video {
+      height: 100%; width: 100%; object-fit: contain; background: #050507; display: block;
+    }
+    .provider-strip {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding: 0 4px;
+    }
+    .chip {
+      font-size: 11.5px; color: var(--muted); padding: 4px 10px;
+      border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
+    }
+
+    /* Sections */
+    section { padding: 72px 0; border-top: 1px solid var(--line); }
+    .sec-head { max-width: 620px; margin-bottom: 40px; }
+    .sec-kicker {
+      font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--violet); margin-bottom: 10px;
+    }
+    h2 { font-size: clamp(28px, 3.6vw, 40px); letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 12px; }
+    .sec-sub { font-size: 15.5px; color: var(--muted); line-height: 1.6; }
+
+    /* Bento Grid */
+    .bento { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: 16px; padding: 24px;
+      display: flex; flex-direction: column; gap: 12px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .card:hover { border-color: var(--line-hi); background: #0f0f16; }
+    .ico-box {
+      width: 38px; height: 38px; border-radius: 10px;
+      border: 1px solid var(--line-hi); background: rgba(255,255,255,0.03);
+      display: grid; place-items: center; color: #e4e4e7;
+    }
+    .card h3 { font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
+    .card p { font-size: 13.5px; color: var(--muted); line-height: 1.55; }
+
+    /* Comparison Row */
+    .compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .compare .card { padding: 28px; }
+    .compare .card.cinema {
+      background: linear-gradient(180deg, rgba(167,139,250,0.08), var(--surface) 55%);
+      border-color: rgba(167,139,250,0.32);
+    }
+    .list { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+    .list li {
+      font-size: 13.5px; color: #d4d4d8; display: flex; align-items: flex-start; gap: 9px;
+    }
+    .list li svg { flex-shrink: 0; margin-top: 3px; color: var(--emerald); }
+
+    /* Pricing */
+    .pricing { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .price-card { padding: 28px; display: flex; flex-direction: column; gap: 14px; }
+    .price-card.pop {
+      border-color: rgba(255,255,255,0.28);
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), var(--surface) 55%);
+    }
+    .price { font-size: 38px; font-weight: 700; letter-spacing: -0.04em; }
+    .price small { font-size: 13.5px; font-weight: 500; color: var(--dim); }
+    .price-card .btn { margin-top: auto; }
+
+    footer {
+      border-top: 1px solid var(--line); padding: 32px 0;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;
+      font-size: 13px; color: var(--dim);
+    }
+    footer a { color: var(--muted); text-decoration: none; margin-left: 18px; }
+    footer a:hover { color: #fff; }
+
+    @media (max-width: 960px) {
+      .hero { grid-template-columns: 1fr; padding: 52px 0 44px; gap: 36px; }
+      .bento, .pricing, .compare { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+    @media (max-width: 520px) {
+      .nav-inner { padding: 12px 16px; }
+      .wrap { padding: 0 16px; }
+      .nav-actions .btn:not(.btn-primary) { display: none; }
+      .btn-lg { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <header>
+    <div class="nav-inner">
+      <a class="brand" href="/landing.html">
+        <span class="brand-mark">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M7 5l12 7-12 7V5z" fill="#f4f4f5"/></svg>
+        </span>
+        CreatorForge
+      </a>
+      <nav class="nav-links">
+        <a href="#engines">Engines</a>
+        <a href="#features">Studio</a>
+        <a href="#pricing">Pricing</a>
+        <a href="/privacy.html">Privacy</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn" href="/?tab=animate&amp;mode=byok">Add API Key</a>
+        <a class="btn btn-primary" href="/?tab=animate">Open Studio</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="hero">
+      <div>
+        <div class="eyebrow"><span class="pulse"></span>Hybrid Studio v2.0 &middot; Local Free or Private Key</div>
+        <h1>Direct cinema AI videos <em>your way.</em></h1>
+        <p class="lead">Run 100% locally for free with our 3D physics stickman engine, or connect your own private API key for diffusion-grade Kling, Runway Gen-4, and Replicate video generation.</p>
+
+        <div class="cta-row">
+          <a class="btn btn-primary btn-lg" id="heroPrimaryCta" href="/?tab=animate">
+            Launch Studio Free
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </a>
+          <a class="btn btn-lg" href="/?tab=animate&amp;mode=byok">Connect Private Key</a>
+        </div>
+
+        <div class="engine-switch" role="tablist" aria-label="Execution mode">
+          <button type="button" class="active" data-mode="local">Local Free (No Key)</button>
+          <button type="button" data-mode="byok">BYOK Cinema AI (Private Key)</button>
+        </div>
+        <p class="engine-note" id="engineNote">
+          <strong>Zero API fees:</strong> Renders 1080&times;1920 3D physics stickman explainers, Edge TTS voiceover, Whisper captions, and SFX right on your machine or self-hosted server.
+        </p>
+      </div>
+
+      <div class="preview-shell">
+        <div class="preview-bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span>creatorforge.studio / preview</span>
+          <span>1080&times;1920</span>
+        </div>
+        <div class="video-frame">
+          <video controls playsinline preload="metadata" poster="/demo-poster.jpg">
+            <source src="/api/demo/video" type="video/mp4" />
+          </video>
+        </div>
+        <div class="provider-strip">
+          <span class="chip">fal.ai &middot; Kling 1.6</span>
+          <span class="chip">Runway &middot; Gen-4 Turbo</span>
+          <span class="chip">Replicate &middot; Video-01</span>
+          <span class="chip">OpenAI &amp; Gemini</span>
+          <span class="chip">Local 3D Physics</span>
+        </div>
+      </div>
+    </div>
+
+    <section id="engines">
+      <div class="sec-head">
+        <div class="sec-kicker">Honest Dual-Engine Architecture</div>
+        <h2>Local freedom. Cloud cinema quality when you need it.</h2>
+        <p class="sec-sub">Procedural WebGL runs free everywhere, while true Higgsfield-class diffusion video runs on cloud GPU models. CreatorForge gives you one studio for both — keys stay in your browser only.</p>
+      </div>
+      <div class="compare">
+        <div class="card">
+          <div class="ico-box">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+          </div>
+          <h3>Local Free Mode</h3>
+          <p>Instant zero-cost production using local Chromium WebGL, neural Edge TTS, faster-whisper alignment, and FFmpeg.</p>
+          <ul class="list">
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>3D physics stickman explainer engine (gravity, dominoes, springs)</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Zero API keys, zero credit burn, unlimited retries</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Full Clipper, Captions, Library &amp; Publish tools included</li>
+          </ul>
+        </div>
+        <div class="card cinema">
+          <div class="ico-box" style="border-color:rgba(167,139,250,0.4); color:#c4b5fd;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m12 3-1.9 5.8L4 10.7l5.1 3.7L7.2 20 12 16.4 16.8 20l-1.9-5.6L20 10.7l-6.1-1.9L12 3z"/></svg>
+          </div>
+          <h3>BYOK Cinema AI Mode</h3>
+          <p>Plug in your own private API key for true diffusion video generation stitched with auto voiceover, SFX, and captions.</p>
+          <ul class="list">
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>fal.ai (Kling / Hailuo), Runway Gen-4 Turbo &amp; Replicate Video-01</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>OpenAI, Gemini &amp; Groq private keys for sharper script direction</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Keys stay in browser localStorage — never saved to server disk</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="sec-head">
+        <div class="sec-kicker">Complete Creator Pipeline</div>
+        <h2>One studio from idea to published Short.</h2>
+        <p class="sec-sub">Every core tool works smoothly in both Local Free and BYOK Private Key modes.</p>
+      </div>
+      <div class="bento">
+        <div class="card">
+          <div class="ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+          <h3>Scene Storyboard Editor</h3>
+          <p>Reorder beats, tweak narration, camera moves, moods, hand poses, and preview live before exporting.</p>
+        </div>
+        <div class="card">
+          <div class="ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></div>
+          <h3>Studio Audio &amp; Whisper Subs</h3>
+          <p>Continuous neural TTS narration processed with EQ/compression/loudnorm and word-level caption alignment.</p>
+        </div>
+        <div class="card">
+          <div class="ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg></div>
+          <h3>Viral Clipper &amp; Auto Reframe</h3>
+          <p>Download or upload long-form videos, surface peak highlight segments, and reframe cleanly to 9:16.</p>
+        </div>
+        <div class="card">
+          <div class="ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4M13 15h4M7 11h10"/></svg></div>
+          <h3>Voiceover Sync &amp; Captions</h3>
+          <p>Sync separate audio tracks, edit word timings inline, and burn bold short-form subtitle presets.</p>
+        </div>
+        <div class="card">
+          <div class="ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+          <h3>YouTube &amp; Instagram Publish</h3>
+          <p>Generate AI titles, descriptions, and hashtags, then publish directly from your connected accounts.</p>
+        </div>
+        <div class="card">
+          <div class="ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+          <h3>Zero Key Storage &amp; Isolation</h3>
+          <p>Per-request BYOK headers, multi-tenant workspaces, IP rate limiting, and automatic file retention pruning.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="pricing">
+      <div class="sec-head">
+        <div class="sec-kicker">Pricing</div>
+        <h2>Pay only for what you use.</h2>
+        <p class="sec-sub">Start locally or bring your own API keys at zero platform markup.</p>
+      </div>
+      <div class="pricing">
+        <div class="card price-card">
+          <h3>Local Free</h3>
+          <div class="price">$0 <small>forever</small></div>
+          <ul class="list">
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>3D physics stickman explainer engine</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Clipper, Captions, Library &amp; Publish</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Runs locally or via Docker</li>
+          </ul>
+          <a class="btn" href="/?tab=animate">Open Local Studio</a>
+        </div>
+        <div class="card price-card pop">
+          <h3>BYOK Cinema</h3>
+          <div class="price">$0 <small>platform fee</small></div>
+          <ul class="list">
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Use your own fal.ai, Runway or Replicate key</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Direct OpenAI, Gemini &amp; Groq script keys</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Keys live in your browser only</li>
+          </ul>
+          <a class="btn btn-primary" href="/?tab=animate&amp;mode=byok">Connect Private Keys</a>
+        </div>
+        <div class="card price-card">
+          <h3>Cloud Team</h3>
+          <div class="price">$19 <small>/ month</small></div>
+          <ul class="list">
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Managed Docker hosting &amp; priority queue</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Isolated client workspaces &amp; access keys</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Direct YouTube &amp; Instagram OAuth flows</li>
+          </ul>
+          <a class="btn" href="/?tab=animate">Get Started</a>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div>&copy; 2026 CreatorForge Studio. Hybrid local &amp; private-key AI video studio.</div>
+      <div>
+        <a href="/privacy.html">Privacy</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/?tab=animate">Launch App</a>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      try {
+        var sp = new URLSearchParams(location.search);
+        var src = sp.get('utm_source');
+        if (src) localStorage.setItem('cf_utm_source', src);
+      } catch (e) {}
+      var note = document.getElementById('engineNote');
+      var cta = document.getElementById('heroPrimaryCta');
+      var copy = {
+        local: '<strong>Zero API fees:</strong> Renders 1080&times;1920 3D physics stickman explainers, Edge TTS voiceover, Whisper captions, and SFX right on your machine or self-hosted server.',
+        byok: '<strong>Cinema diffusion quality:</strong> Bring your own fal.ai (Kling / Hailuo), Runway Gen-4, Replicate, OpenAI, or Gemini key. Keys are stored only in your browser and sent per-request.'
+      };
+      document.querySelectorAll('.engine-switch button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.engine-switch button').forEach(function (b) { b.classList.toggle('active', b === btn); });
+          var m = btn.getAttribute('data-mode');
+          note.innerHTML = copy[m];
+          cta.href = m === 'byok' ? '/?tab=animate&mode=byok' : '/?tab=animate';
+          cta.firstChild.textContent = m === 'byok' ? 'Connect Key & Launch ' : 'Launch Studio Free ';
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

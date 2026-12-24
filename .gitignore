@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.pyo
+.env
+.venv/
+venv/
+*.log
+debug.log
+data/uploads/
+data/clips/
+data/animations/
+data/captioned/
+data/temp/
+data/accounts/
+.DS_Store
+Thumbs.db

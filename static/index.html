@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CreatorForge Studio — AI Stickman Explainer &amp; Shorts Generator</title>
+  <meta name="description" content="Turn any idea into a fast-paced 3D physics stickman explainer Short with neural voiceover, auto captions, viral clipping, and 1-click publishing." />
+  <meta property="og:title" content="CreatorForge Studio — 3D Physics Stickman Shorts in 60s" />
+  <meta property="og:description" content="Generate expressive stickman explainer Shorts with real gravity/collision physics, voiceover, word-by-word captions, and video clipping." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="/og-preview.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="CreatorForge Studio — Stickman Explainer Shorts Studio" />
+  <meta name="twitter:description" content="Type a topic. Get a physics-animated stickman Short with voiceover, SFX, and auto captions." />
+  <meta name="twitter:image" content="/og-preview.jpg" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%236366f1'/><text x='50%' y='58%' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold' font-size='30'>CF</text></svg>" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/vendor/three/three.module.min.js",
+      "three/addons/": "/vendor/three/jsm/"
+    }
+  }
+  </script>
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M7 5l12 7-12 7V5z" fill="#f4f4f5"/></svg>
+        </div>
+        <div>
+          <div class="brand-name">CreatorForge</div>
+          <div class="brand-sub">Hybrid AI Studio v2</div>
+        </div>
+      </div>
+
+      <div class="mode-sidebar-card">
+        <div class="mode-toggle" id="globalModeToggle" role="tablist" aria-label="Render engine mode">
+          <button type="button" class="active" data-engine-mode="local">Local Free</button>
+          <button type="button" data-engine-mode="byok">BYOK AI</button>
+        </div>
+        <button class="btn btn-sm" id="btnOpenByokModal" type="button" style="width:100%;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3"/></svg>
+          Private API Keys
+        </button>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-tab="clipper"><span class="nav-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg></span>Video Clipper</button>
+        <button class="nav-item" data-tab="captions"><span class="nav-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4M13 15h4M7 11h10"/></svg></span>Captions &amp; Sync</button>
+        <button class="nav-item" data-tab="animate"><span class="nav-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 3-1.9 5.8L4 10.7l5.1 3.7L7.2 20 12 16.4 16.8 20l-1.9-5.6L20 10.7l-6.1-1.9L12 3z"/></svg></span>Animation Studio</button>
+        <button class="nav-item" data-tab="publish"><span class="nav-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>Publish &amp; Accounts</button>
+        <button class="nav-item" data-tab="library"><span class="nav-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg></span>Media Library</button>
+      </nav>
+
+      <div class="engine-health">
+        <div class="health-row"><span class="dot" id="dotFfmpeg"></span>FFmpeg Engine</div>
+        <div class="health-row"><span class="dot" id="dotBrowser"></span>Chrome Renderer</div>
+        <div class="health-row"><span class="dot off" id="dotOpencode"></span>OpenCode AI</div>
+        <div class="health-row"><span class="dot off" id="dotOllama"></span>Ollama Local</div>
+        <div class="health-row" id="saasQueueRow" style="margin-top:6px; font-size:11px; color:var(--muted);">Queue: 0 / 2 workers</div>
+        <div class="health-row" id="saasWorkspaceRow" title="Click to switch workspace or enter access key" style="font-size:11px; color:var(--muted); cursor:pointer;">Workspace: default</div>
+        <div class="health-row" style="margin-top:8px; font-size:11px; gap:10px;">
+          <a href="/landing.html" style="color:var(--text); text-decoration:none;">Home</a>
+          <a href="/landing.html#pricing" style="color:var(--muted); text-decoration:none;">Pricing</a>
+          <a href="/privacy.html" style="color:var(--muted); text-decoration:none;">Privacy</a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <!-- 1. VIDEO CLIPPER -->
+      <section class="panel active" id="tab-clipper">
+        <div class="head">
+          <div>
+            <h2>Video Clipper</h2>
+            <p>Turn YouTube, Instagram, or local videos into reframed captioned shorts.</p>
+          </div>
+          <select id="clipLibPick" style="max-width:250px;">
+            <option value="">Load existing video from Library...</option>
+          </select>
+        </div>
+
+        <div class="card">
+          <div class="flex-row">
+            <input class="grow" type="text" id="clipUrlInput" placeholder="Paste YouTube or Instagram link and press Enter..." />
+            <button class="btn btn-primary" id="btnDownloadUrl">⬇ Fetch Video</button>
+            <label class="btn" style="cursor:pointer;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+              Upload File
+              <input type="file" id="clipFileInput" accept="video/*" hidden />
+            </label>
+          </div>
+        </div>
+
+        <div class="split-main">
+          <div class="card">
+            <div class="card-title">
+              <span>Preview &amp; Trim</span>
+              <span class="badge" id="clipSourceMeta">Waiting for video</span>
+            </div>
+
+            <div class="stage" id="clipDropZone">
+              <div class="drop-empty" id="clipEmptyState">
+                <div class="drop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 8h20M2 16h20M8 4v16M16 4v16"/></svg></div>
+                <strong>No video loaded</strong>
+                <span>Drop an MP4/MOV file here, paste a YouTube/Instagram link above, or choose one from your Library.</span>
+              </div>
+              <video id="clipPlayer" controls playsinline hidden></video>
+            </div>
+
+            <div class="cols-3">
+              <div class="field">
+                <label>Start (sec)</label>
+                <input type="number" id="clipStart" value="0" min="0" step="0.1" />
+              </div>
+              <div class="field">
+                <label>End (sec)</label>
+                <input type="number" id="clipEnd" value="30" min="0.5" step="0.1" />
+              </div>
+              <div class="field">
+                <label>Quick Mark</label>
+                <div class="flex-row" style="gap:6px;">
+                  <button class="btn btn-sm" id="btnSetStart" style="flex:1;">[ In</button>
+                  <button class="btn btn-sm" id="btnSetEnd" style="flex:1;">Out ]</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Reframe Format</label>
+              <div class="seg-group" id="clipAspectPills">
+                <button class="seg-pill active" data-val="9:16_auto">9:16 AI Auto</button>
+                <button class="seg-pill" data-val="9:16_smart">9:16 Face Focus</button>
+                <button class="seg-pill" data-val="9:16_blur">9:16 Blurred BG</button>
+                <button class="seg-pill" data-val="9:16_crop">9:16 Center</button>
+                <button class="seg-pill" data-val="16:9">16:9 Original</button>
+                <button class="seg-pill" data-val="1:1">1:1 Square</button>
+              </div>
+            </div>
+
+            <div class="flex-row">
+              <div class="field grow">
+                <label>Word Captions</label>
+                <select id="clipCaptionPreset">
+                  <option value="hormozi" selected>Hormozi Gold Pop</option>
+                  <option value="rick">Rick Clips Bold</option>
+                  <option value="rick_center">Rick Clips Story (Word Pop)</option>
+                  <option value="zachd">Zach D Clean</option>
+                  <option value="neon">Neon Cyber</option>
+                  <option value="minimal">Minimal Crisp</option>
+                  <option value="none">No Captions</option>
+                </select>
+              </div>
+              <div style="padding-top:20px; display:flex; gap:8px;">
+                <button class="btn" id="btnAnalyzeClip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3-1.9 5.8L4 10.7l5.1 3.7L7.2 20 12 16.4 16.8 20l-1.9-5.6L20 10.7l-6.1-1.9L12 3z"/></svg>Auto-Find Clips</button>
+                <button class="btn btn-accent" id="btnRenderClip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 5l12 7-12 7V5z"/></svg>Render Clip</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>Suggested Viral Moments</span>
+              <span class="badge badge-gold" id="clipSuggestCount">0 found</span>
+            </div>
+            <div class="scroll-col" id="clipSuggestions">
+              <div class="drop-empty" style="padding:36px 16px;">
+                <div class="drop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m12 3-1.9 5.8L4 10.7l5.1 3.7L7.2 20 12 16.4 16.8 20l-1.9-5.6L20 10.7l-6.1-1.9L12 3z"/></svg></div>
+                <strong>Smart Highlight Finder</strong>
+                <span>Load a video and click <b>Auto-Find Clips</b> to transcribe speech and rank the top short-form moments.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. CAPTIONS & SYNC -->
+      <section class="panel" id="tab-captions">
+        <div class="head">
+          <div>
+            <h2>Captions &amp; Voiceover Sync</h2>
+            <p>Burn word-by-word captions or auto-sync any video to a separate voiceover.</p>
+          </div>
+        </div>
+
+        <div class="split-main">
+          <div class="card">
+            <div class="flex-row">
+              <select class="grow" id="capLibrarySelect">
+                <option value="">Choose video from Library...</option>
+              </select>
+              <label class="btn" style="cursor:pointer;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+                Video
+                <input type="file" id="capVideoUpload" accept="video/*" hidden />
+              </label>
+              <label class="btn" style="cursor:pointer;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>
+                Voiceover
+                <input type="file" id="capAudioUpload" accept="audio/*" hidden />
+              </label>
+            </div>
+
+            <div class="flex-row" style="justify-content:space-between;">
+              <span class="badge" id="capAudioStatus">Audio: Original video track</span>
+              <button class="btn btn-sm" id="btnClearCapAudio" hidden>Use Original Audio</button>
+            </div>
+
+            <div class="stage" id="capDropZone">
+              <div class="drop-empty" id="capEmptyState">
+                <div class="drop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4M13 15h4M7 11h10"/></svg></div>
+                <strong>Select or drop a video</strong>
+                <span>Pick a clip from your Library or drop any video file to edit and preview word-by-word captions live.</span>
+              </div>
+              <video id="capPlayer" controls playsinline hidden></video>
+              <div class="cap-overlay" id="capLivePreview"></div>
+            </div>
+
+            <div class="cols-3">
+              <div class="field">
+                <label>Style</label>
+                <select id="capPreset">
+                  <option value="hormozi" selected>Hormozi Gold Pop</option>
+                  <option value="rick">Rick Clips Bold</option>
+                  <option value="rick_center">Rick Clips Story (Word Pop)</option>
+                  <option value="zachd">Zach D Clean</option>
+                  <option value="neon">Neon Cyber</option>
+                  <option value="minimal">Minimal Crisp</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Position</label>
+                <select id="capPosition">
+                  <option value="lower">Lower Third</option>
+                  <option value="center">Center</option>
+                  <option value="bottom">Bottom</option>
+                  <option value="top">Top</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Words / Line</label>
+                <select id="capWordsChunk">
+                  <option value="1">1 Word</option>
+                  <option value="3" selected>2–3 Words</option>
+                  <option value="4">3–4 Words</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex-row">
+              <div class="field grow">
+                <label>Size: <span id="capSizeVal">78</span>px</label>
+                <input type="range" id="capFontSize" min="48" max="105" value="78" />
+              </div>
+              <label class="seg-pill" style="display:flex; align-items:center; gap:6px; margin-top:16px;">
+                <input type="checkbox" id="capUppercase" checked style="width:auto;" /> UPPERCASE
+              </label>
+            </div>
+
+            <div class="flex-row">
+              <button class="btn" id="btnTranscribeCap" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>Extract Words</button>
+              <button class="btn" id="btnExportSrt" title="Download edited .srt subtitles">Export SRT</button>
+              <button class="btn btn-accent" id="btnRenderCap" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 5l12 7-12 7V5z"/></svg>Render Video</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>Editable Word Transcript</span>
+              <span class="badge" id="capWordCount">0 words</span>
+            </div>
+            <div class="word-cloud" id="capWordGrid">
+              <div class="drop-empty" style="width:100%; padding:36px 16px;">
+                <div class="drop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg></div>
+                <strong>Word-Level Editor</strong>
+                <span>Click <b>Extract Words</b> to inspect and edit any word before burning captions.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. ANIMATION STUDIO -->
+      <section class="panel" id="tab-animate">
+        <div class="head">
+          <div>
+            <h2>Animation Studio</h2>
+            <p>Generate locally with 3D stickman physics or connect your own private API key for cinema AI video.</p>
+          </div>
+          <span class="badge" id="animModeBadge">Local Free &middot; No Key</span>
+        </div>
+
+        <div class="engine-banner" id="animEngineBanner">
+          <div id="animEngineBannerText"><strong>Local Free Mode:</strong> Renders 3D physics stickman explainers with Edge TTS, Whisper captions &amp; SFX directly on your machine.</div>
+          <button class="btn btn-sm" id="btnBannerKeys" type="button">Configure API Keys</button>
+        </div>
+
+        <div class="card">
+          <div class="style-cards" id="animStyleCards">
+            <button class="style-card active" data-style="rick_2d">
+              <b id="animEngineCardTitle">Stickman Explainer (Local 3D Physics)</b>
+              <span id="animEngineCardDesc">Expressive 3D stickman rigs, gravity/collision physics, dynamic cameras, voiceover &amp; SFX &mdash; free with zero API keys</span>
+            </button>
+          </div>
+
+          <div class="seg-group" style="align-items:center;">
+            <span style="font-size:12px; color:var(--muted); margin-right:4px;">Examples:</span>
+            <button class="seg-pill example-chip" data-style="rick_2d" data-seconds="48" data-prompt="What if the USA didn't exist?">USA Didn't Exist (Physics)</button>
+            <button class="seg-pill example-chip" data-style="rick_2d" data-seconds="60" data-prompt="What if the Mughals never invaded India?">Mughal India (1 Min)</button>
+            <button class="seg-pill example-chip" data-style="rick_2d" data-prompt="What if you can turn invisible at will">Turn Invisible</button>
+            <button class="seg-pill example-chip" data-style="rick_2d" data-prompt="How do noise-canceling headphones work?">Noise-Canceling Waves</button>
+            <button class="seg-pill example-chip" data-style="rick_2d" data-prompt="What if gravity reversed for ten seconds">Gravity Reversed</button>
+            <button class="seg-pill example-chip" data-style="rick_2d" data-prompt="What if the asteroid never hit the dinosaurs?">Asteroid vs Dinosaurs</button>
+            <button class="seg-pill example-chip" data-style="rick_2d" data-prompt="What if you woke up able to see in complete darkness">See In The Dark</button>
+            <button class="seg-pill example-chip" data-style="rick_2d" data-prompt="How a broke bartender used a midnight ATM glitch to steal 1.6 million dollars and lost it on live TV">Bartender $1.6M Glitch</button>
+          </div>
+
+          <div class="flex-row">
+            <div class="field grow">
+              <label>Topic / Prompt</label>
+              <input type="text" id="animPrompt" placeholder="Describe any story or explainer you want to animate..." />
+            </div>
+            <div class="field" style="width:120px;">
+              <label>Length (sec)</label>
+              <input type="number" id="animTargetSec" value="35" min="15" max="90" />
+            </div>
+            <div class="field" style="width:185px;">
+              <label>AI Script Director</label>
+              <select id="animScriptEngine">
+                <option value="ai_free" selected>Free AI Director</option>
+                <option value="opencode">OpenCode AI</option>
+                <option value="ollama">Ollama Local</option>
+                <option value="builtin">Instant Offline</option>
+              </select>
+            </div>
+          </div>
+
+          <details class="guide">
+            <summary>Optional: Paste Custom Line-by-Line Script or Upload Voiceover</summary>
+            <div style="margin-top:10px; display:flex; flex-direction:column; gap:10px;">
+              <textarea id="animScript" placeholder="Leave blank to auto-generate from your prompt, or write one sentence per scene..."></textarea>
+              <div class="flex-row">
+                <label class="btn btn-sm" style="cursor:pointer;">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>
+                  Upload Custom Voiceover
+                  <input type="file" id="animAudioUpload" accept="audio/*" hidden />
+                </label>
+                <span class="badge" id="animCustomAudioBadge">Using Free Edge TTS</span>
+              </div>
+            </div>
+          </details>
+
+          <div class="cols-3" style="align-items:end;">
+            <div class="field">
+              <label>Aspect Ratio</label>
+              <select id="animAspect">
+                <option value="9:16">9:16 Vertical (Shorts / Reels)</option>
+                <option value="16:9">16:9 Landscape (YouTube)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Free Neural Voice</label>
+              <div class="flex-row" style="gap:6px;">
+                <select class="grow" id="animVoice"></select>
+                <button class="btn btn-sm" id="btnTestVoice" title="Audition voice"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
+              </div>
+              <audio id="voiceSamplePlayer" hidden></audio>
+            </div>
+            <div class="field">
+              <label>Captions &amp; Music Bed</label>
+              <div class="flex-row" style="gap:6px;">
+                <select class="grow" id="animCaptionPreset">
+                  <option value="rick_center" selected>Rick Clips Story (Word Pop)</option>
+                  <option value="hormozi">Hormozi Gold Pop</option>
+                  <option value="rick">Rick Clips Bold</option>
+                  <option value="zachd">Zach D Clean</option>
+                  <option value="none">No Captions</option>
+                </select>
+                <select id="animMusicBed" style="width:128px;">
+                  <option value="warm">Warm Bed</option>
+                  <option value="tense">Tense Pulse</option>
+                  <option value="none">No Music</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex-row">
+            <button class="btn btn-primary" id="btnBuildStoryboard" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m12 3-1.9 5.8L4 10.7l5.1 3.7L7.2 20 12 16.4 16.8 20l-1.9-5.6L20 10.7l-6.1-1.9L12 3z"/></svg>Generate Live Storyboard</button>
+            <button class="btn btn-accent" id="btnRenderAnimation" style="flex:1;" disabled><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M7 5l12 7-12 7V5z"/></svg>Render Final MP4</button>
+          </div>
+        </div>
+
+        <div class="split-main">
+          <div class="card">
+            <div class="card-title">
+              <span>Live Interactive Preview</span>
+              <span class="badge badge-gold" id="animTimeBadge">0.0s / 0.0s</span>
+            </div>
+            <div class="stage" style="min-height:360px;">
+              <canvas id="animCanvas2d" width="720" height="1280"></canvas>
+              <canvas id="animCanvas3d" width="720" height="1280" style="display:none;"></canvas>
+              <canvas id="animHudCanvas" width="720" height="1280" style="position:absolute; pointer-events:none; max-width:100%; max-height:430px; width:auto; height:auto;"></canvas>
+              <div class="cap-overlay" id="animCapPreview" style="bottom:9%; font-size:18px;"></div>
+            </div>
+            <div class="sub-bar" id="animLiveSub">Generate a storyboard or pick an Example above to preview live.</div>
+            <div class="flex-row">
+              <button class="btn btn-sm" id="btnAnimPrev" title="Previous Scene">⏮</button>
+              <button class="btn btn-sm" id="btnAnimPlay">▶ Play</button>
+              <button class="btn btn-sm" id="btnAnimNext" title="Next Scene">⏭</button>
+              <input class="grow" type="range" id="animScrub" min="0" max="10" step="0.05" value="0" />
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>Scene Storyboard</span>
+              <div class="flex-row" style="gap:6px;">
+                <button class="btn btn-sm" id="btnCopyScript" title="Copy full narration script">Copy Script</button>
+                <button class="btn btn-sm" id="btnAddScene">+ Add Scene</button>
+              </div>
+            </div>
+            <div class="scroll-col" id="animSceneList">
+              <div class="drop-empty" style="padding:36px 16px;">
+                <div class="drop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 5l12 7-12 7V5z"/></svg></div>
+                <strong>No scenes yet</strong>
+                <span>Click an Example or <b>Generate Live Storyboard</b> to customize backgrounds, poses, moods, props &amp; camera.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. PUBLISH & ACCOUNTS -->
+      <section class="panel" id="tab-publish">
+        <div class="head">
+          <div>
+            <h2>Publish &amp; Accounts</h2>
+            <p>Connect your YouTube and Instagram accounts to publish directly.</p>
+          </div>
+        </div>
+
+        <div class="split-even">
+          <div class="card">
+            <div class="card-title">
+              <span>YouTube Channel</span>
+              <span class="badge" id="ytStatusBadge">Not Connected</span>
+            </div>
+            <div id="ytAccountInfo" style="font-size:13px; color:var(--muted);">No YouTube channel connected.</div>
+            <details class="guide">
+              <summary>Free Google OAuth Setup Guide</summary>
+              <ol>
+                <li>Create a free project in Google Cloud Console and enable <b>YouTube Data API v3</b>.</li>
+                <li>Create an <b>OAuth Client ID (Desktop App)</b> and download <code>client_secrets.json</code>.</li>
+                <li>Load the JSON file below and click <b>Connect YouTube</b>.</li>
+              </ol>
+            </details>
+            <div class="flex-row" style="flex-wrap:wrap; gap:6px;">
+              <label class="btn btn-sm" style="cursor:pointer;">
+                Load Secrets
+                <input type="file" id="ytSecretsFile" accept=".json" hidden />
+              </label>
+              <label class="btn btn-sm" style="cursor:pointer;" title="Upload pre-authorized youtube_token.json for headless cloud/SaaS">
+                Load Token
+                <input type="file" id="ytTokenFile" accept=".json" hidden />
+              </label>
+              <button class="btn btn-primary btn-sm grow" id="btnConnectYT">Connect YouTube</button>
+              <button class="btn btn-danger btn-sm" id="btnDisconnectYT">Disconnect</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>Instagram Reels</span>
+              <span class="badge" id="igStatusBadge">Not Connected</span>
+            </div>
+            <div id="igAccountInfo" style="font-size:13px; color:var(--muted);">No Instagram Business/Creator account connected.</div>
+            <details class="guide">
+              <summary>Free Meta Graph API Setup Guide</summary>
+              <ol>
+                <li>Switch Instagram to a free <b>Creator or Business</b> account linked to a Facebook Page.</li>
+                <li>In Meta Developers, create a token with <code>instagram_content_publish</code> &amp; <code>instagram_basic</code>.</li>
+                <li>Enter your IG User ID and Access Token below.</li>
+              </ol>
+            </details>
+            <div class="cols-2">
+              <input type="text" id="igUserId" placeholder="IG User ID" />
+              <input type="password" id="igToken" placeholder="Access Token" />
+            </div>
+            <div class="flex-row">
+              <button class="btn btn-primary btn-sm grow" id="btnConnectIG">Link Instagram</button>
+              <button class="btn btn-danger btn-sm" id="btnDisconnectIG">Disconnect</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Upload Video</span></div>
+          <div class="split-even">
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <select id="pubVideoSelect"></select>
+              <div class="stage" style="min-height:240px;">
+                <div class="drop-empty" id="pubEmptyState">
+                  <div class="drop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+                  <strong>Select a video to publish</strong>
+                </div>
+                <video id="pubPlayer" controls playsinline hidden></video>
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="field">
+                <div class="flex-row" style="justify-content:space-between;">
+                  <label style="margin:0;">Title (YouTube)</label>
+                  <button class="btn btn-sm" id="btnGenSocialMeta" type="button"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m12 3-1.9 5.8L4 10.7l5.1 3.7L7.2 20 12 16.4 16.8 20l-1.9-5.6L20 10.7l-6.1-1.9L12 3z"/></svg>AI Title &amp; Caption</button>
+                </div>
+                <input type="text" id="pubTitle" placeholder="Enter catchy video title..." />
+              </div>
+              <div class="field">
+                <label>Description / Instagram Caption</label>
+                <textarea id="pubDesc" placeholder="Description and hashtags...">#Shorts #Reels</textarea>
+              </div>
+              <div class="cols-2" style="align-items:end;">
+                <div class="field">
+                  <label>YouTube Visibility</label>
+                  <select id="pubPrivacy">
+                    <option value="private">Private (Review First)</option>
+                    <option value="unlisted">Unlisted</option>
+                    <option value="public">Public</option>
+                  </select>
+                </div>
+                <label class="seg-pill" style="display:flex; align-items:center; gap:6px; justify-content:center; height:38px;">
+                  <input type="checkbox" id="pubIsShort" checked style="width:auto;" /> Tag as #Shorts
+                </label>
+              </div>
+              <div class="flex-row">
+                <button class="btn btn-primary grow" id="btnUploadYT">▶ Upload to YouTube</button>
+                <button class="btn btn-accent grow" id="btnUploadIG">Upload to Instagram</button>
+              </div>
+              <div id="pubHistoryList" style="font-size:12px; color:var(--muted);"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. MEDIA LIBRARY -->
+      <section class="panel" id="tab-library">
+        <div class="head">
+          <div>
+            <h2>Media Library</h2>
+            <p>All downloaded videos, short clips, animations, and captioned renders in your workspace.</p>
+          </div>
+          <div class="flex-row">
+            <button class="btn" id="btnOpenFolder"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>Open Folder</button>
+            <button class="btn" id="btnRefreshLibrary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</button>
+          </div>
+        </div>
+        <div class="lib-grid" id="libraryGrid"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="byokModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="byokModalTitle">
+      <div class="modal-head">
+        <div>
+          <h3 id="byokModalTitle">Private API Keys (BYOK)</h3>
+          <p>Stored strictly in this browser (<code>localStorage</code>) and sent per-request &mdash; never written to server disk.</p>
+        </div>
+        <button class="btn btn-sm" id="btnCloseByokModal" type="button">Close</button>
+      </div>
+
+      <div class="cols-2">
+        <div class="field">
+          <label>Default Execution Mode</label>
+          <select id="byokRenderMode">
+            <option value="local">Local Free (3D Stickman Physics)</option>
+            <option value="byok">BYOK Cloud AI (Private Key Cinema)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Cinema Video Provider</label>
+          <select id="byokVideoProvider">
+            <option value="auto">Auto (Best configured key)</option>
+            <option value="fal">fal.ai (Kling / Hailuo / Wan)</option>
+            <option value="runway">Runway (Gen-4 / Gen-3 Turbo)</option>
+            <option value="replicate">Replicate (MiniMax Video-01)</option>
+            <option value="openai_image">OpenAI (DALL-E 3 Cinema Motion)</option>
+            <option value="pollinations">Pollinations (Flux Cinema Motion)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Optional Custom Video Model ID</label>
+        <input type="text" id="byokVideoModel" placeholder="e.g. fal-ai/kling-video/v1.6/standard/text-to-video or gen4_turbo" />
+      </div>
+
+      <div class="field">
+        <label>fal.ai Key (Recommended for Kling / Hailuo Video)</label>
+        <div class="key-row">
+          <input type="password" id="key_fal" placeholder="key_id:key_secret" autocomplete="off" />
+          <button class="btn btn-sm byok-test" type="button" data-provider="fal">Test</button>
+        </div>
+        <div class="key-status" id="status_fal"></div>
+      </div>
+
+      <div class="field">
+        <label>Runway API Secret (Gen-4 Turbo Video)</label>
+        <div class="key-row">
+          <input type="password" id="key_runway" placeholder="key_..." autocomplete="off" />
+          <button class="btn btn-sm byok-test" type="button" data-provider="runway">Test</button>
+        </div>
+        <div class="key-status" id="status_runway"></div>
+      </div>
+
+      <div class="field">
+        <label>Replicate API Token (MiniMax Video-01)</label>
+        <div class="key-row">
+          <input type="password" id="key_replicate" placeholder="r8_..." autocomplete="off" />
+          <button class="btn btn-sm byok-test" type="button" data-provider="replicate">Test</button>
+        </div>
+        <div class="key-status" id="status_replicate"></div>
+      </div>
+
+      <div class="cols-2">
+        <div class="field">
+          <label>OpenAI Key (GPT Script + Images)</label>
+          <div class="key-row">
+            <input type="password" id="key_openai" placeholder="sk-..." autocomplete="off" />
+            <button class="btn btn-sm byok-test" type="button" data-provider="openai">Test</button>
+          </div>
+          <div class="key-status" id="status_openai"></div>
+        </div>
+        <div class="field">
+          <label>Gemini Key (2.5 Flash Script)</label>
+          <div class="key-row">
+            <input type="password" id="key_gemini" placeholder="AIza..." autocomplete="off" />
+            <button class="btn btn-sm byok-test" type="button" data-provider="gemini">Test</button>
+          </div>
+          <div class="key-status" id="status_gemini"></div>
+        </div>
+      </div>
+
+      <div class="cols-2">
+        <div class="field">
+          <label>Groq Key (Llama 3.3 Script)</label>
+          <div class="key-row">
+            <input type="password" id="key_groq" placeholder="gsk_..." autocomplete="off" />
+            <button class="btn btn-sm byok-test" type="button" data-provider="groq">Test</button>
+          </div>
+          <div class="key-status" id="status_groq"></div>
+        </div>
+        <div class="field">
+          <label>Pollinations Key (Flux Images)</label>
+          <div class="key-row">
+            <input type="password" id="key_pollinations" placeholder="sk_..." autocomplete="off" />
+            <button class="btn btn-sm byok-test" type="button" data-provider="pollinations">Test</button>
+          </div>
+          <div class="key-status" id="status_pollinations"></div>
+        </div>
+      </div>
+
+      <div class="flex-row" style="justify-content:space-between; margin-top:4px;">
+        <button class="btn btn-danger btn-sm" id="btnClearByok" type="button">Clear All Keys</button>
+        <button class="btn btn-primary" id="btnSaveByok" type="button">Save &amp; Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="dock" id="jobDock"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

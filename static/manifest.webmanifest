@@ -1,0 +1,9 @@
+{
+  "name": "CreatorForge Studio",
+  "short_name": "CreatorForge",
+  "description": "3D Physics Stickman Explainer Shorts Studio",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#6366f1"
+}

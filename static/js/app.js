@@ -1,0 +1,1328 @@
+import { StoryboardPlayer } from "/js/renderer_core.js";
+
+const $ = (id) => document.getElementById(id);
+const escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const state = {
+  clipSourceUrl: null,
+  clipAspect: "9:16_auto",
+  clipWords: [],
+  capSourceUrl: null,
+  capAudioUrl: null,
+  capWords: [],
+  storyboard: null,
+  animStyle: "rick_2d",
+  animAudioUrl: null,
+  animPlaying: false,
+  animTime: 0,
+  animRaf: null,
+  library: [],
+  toasts: new Map(),
+};
+
+const player = new StoryboardPlayer($("animCanvas2d"), $("animCanvas3d"), $("animHudCanvas"));
+
+// ---- Non-blocking Toasts & Background Job Dock ----
+function notify(msg, kind = "ok", ms = 4200, links = null) {
+  const id = "t_" + Math.random().toString(36).slice(2, 8);
+  state.toasts.set(id, { id, label: kind === "err" ? "Notice" : "Done", message: msg, status: kind, progress: 100, links });
+  renderDock();
+  setTimeout(() => { state.toasts.delete(id); renderDock(); }, ms);
+}
+
+function renderLinksHtml(links) {
+  if (!links || !links.length) return "";
+  return `<div class="flex-row" style="gap:6px; margin-top:8px;">` + links.map((l) => `<a class="btn btn-sm btn-primary" href="${l.href}" download="${l.name || ""}" style="text-decoration:none;">${l.label}</a>`).join("") + `</div>`;
+}
+
+function trackJob(jobId, onDone) {
+  state.toasts.set(jobId, { id: jobId, label: "Working...", message: "Starting...", status: "running", progress: 6, onDone });
+  renderDock();
+}
+
+function renderDock() {
+  const dock = $("jobDock");
+  dock.innerHTML = "";
+  for (const j of state.toasts.values()) {
+    const el = document.createElement("div");
+    const cls = j.status === "error" || j.status === "err" ? "err" : (j.status === "done" || j.status === "ok" ? "ok" : "");
+    el.className = `toast ${cls}`;
+    const pctText = j.status === "running" ? `${j.progress}%` : (cls === "err" ? "Error" : "Ready");
+    el.innerHTML = `
+      <div style="display:flex; justify-content:space-between; font-weight:700;">
+        <span>${j.label}</span>
+        <span style="color:${cls === "err" ? "#f87171" : (cls === "ok" ? "#34d399" : "#38bdf8")}">${pctText}</span>
+      </div>
+      <div style="color:var(--muted); font-size:12px; margin-top:4px; word-break:break-word;">${j.message}</div>
+      ${renderLinksHtml(j.links)}
+      ${j.status === "running" ? `<div class="bar-bg"><div class="bar-fg" style="width:${j.progress}%;"></div></div>` : ""}
+    `;
+    dock.appendChild(el);
+  }
+}
+
+setInterval(async () => {
+  for (const [id, item] of state.toasts.entries()) {
+    if (item.status !== "running") continue;
+    try {
+      const data = await api(`/api/jobs/${id}`);
+      Object.assign(item, data);
+      renderDock();
+      if (data.status === "done") {
+        if (item.onDone) item.onDone(data.result);
+        setTimeout(() => { state.toasts.delete(id); renderDock(); }, 2400);
+      } else if (data.status === "error") {
+        setTimeout(() => { state.toasts.delete(id); renderDock(); }, 7500);
+      }
+    } catch (_) { }
+  }
+}, 800);
+
+async function api(url, opts = {}) {
+  const headers = new Headers(opts.headers || {});
+  const params = new URLSearchParams(location.search);
+  const urlKey = params.get("key");
+  if (urlKey) {
+    localStorage.setItem("cf_api_key", urlKey.trim());
+    params.delete("key");
+    const cleanUrl = location.pathname + (params.toString() ? `?${params.toString()}` : "") + location.hash;
+    history.replaceState(null, "", cleanUrl);
+  }
+  let wsId = localStorage.getItem("cf_ws");
+  if (!wsId) {
+    wsId = "ws_" + Math.random().toString(36).slice(2, 10);
+    localStorage.setItem("cf_ws", wsId);
+  }
+  if (!headers.has("X-Workspace")) headers.set("X-Workspace", wsId);
+  const storedKey = localStorage.getItem("cf_api_key");
+  if (storedKey && !headers.has("X-API-Key")) headers.set("X-API-Key", storedKey);
+  const byok = loadByokConfig();
+  headers.set("X-Render-Mode", byok.mode);
+  if (byok.videoProvider) headers.set("X-Video-Provider", byok.videoProvider);
+  if (byok.videoModel) headers.set("X-Video-Model", byok.videoModel);
+  const keyHeaders = {
+    fal: "X-Fal-Key",
+    runway: "X-Runway-Key",
+    replicate: "X-Replicate-Key",
+    openai: "X-OpenAI-Key",
+    gemini: "X-Gemini-Key",
+    groq: "X-Groq-Key",
+    pollinations: "X-Pollinations-Key",
+  };
+  for (const [k, hName] of Object.entries(keyHeaders)) {
+    const val = (byok.keys && byok.keys[k] || "").trim();
+    if (val) headers.set(hName, val);
+  }
+  const res = await fetch(url, { ...opts, headers });
+  if (res.status === 401) {
+    if (!state._authPrompt) {
+      state._authPrompt = Promise.resolve().then(() => {
+        const entered = window.prompt("Enter CreatorForge Studio Access Key:") || "";
+        if (entered.trim()) localStorage.setItem("cf_api_key", entered.trim());
+        else localStorage.removeItem("cf_api_key");
+        return entered.trim();
+      }).finally(() => { state._authPrompt = null; });
+    }
+    const keyVal = await state._authPrompt;
+    if (keyVal) {
+      headers.set("X-API-Key", keyVal);
+      const retry = await fetch(url, { ...opts, headers });
+      const retryData = await retry.json().catch(() => ({}));
+      if (retry.status === 401) localStorage.removeItem("cf_api_key");
+      if (!retry.ok) throw new Error(retryData.detail || `Request failed (${retry.status})`);
+      return retryData;
+    }
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+  return data;
+}
+
+// ---- Drag & Drop Helper ----
+function bindDropZone(zoneEl, onFile) {
+  ["dragenter", "dragover"].forEach((ev) => {
+    zoneEl.addEventListener(ev, (e) => { e.preventDefault(); zoneEl.classList.add("dragover"); });
+  });
+  ["dragleave", "drop"].forEach((ev) => {
+    zoneEl.addEventListener(ev, (e) => { e.preventDefault(); zoneEl.classList.remove("dragover"); });
+  });
+  zoneEl.addEventListener("drop", (e) => {
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) onFile(file);
+  });
+}
+
+// ---- Navigation ----
+function switchTab(name) {
+  if (name !== "animate" && state.animPlaying) {
+    state.animPlaying = false;
+    $("btnAnimPlay").textContent = "▶ Play";
+    if (state.animRaf) cancelAnimationFrame(state.animRaf);
+  }
+  document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${name}`));
+  if (name === "library" || name === "captions" || name === "publish" || name === "clipper") refreshLibrary();
+  if (name === "publish") refreshAccounts();
+}
+document.querySelectorAll(".nav-item").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+// ---- Init ----
+const BYOK_KEY = "cf_byok_v1";
+const BYOK_FIELDS = ["fal", "runway", "replicate", "openai", "gemini", "groq", "pollinations"];
+
+function loadByokConfig() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(BYOK_KEY) || "{}");
+    return {
+      mode: parsed.mode === "byok" ? "byok" : "local",
+      videoProvider: parsed.videoProvider || "auto",
+      videoModel: parsed.videoModel || "",
+      keys: parsed.keys || {},
+    };
+  } catch (_) {
+    return { mode: "local", videoProvider: "auto", videoModel: "", keys: {} };
+  }
+}
+
+function saveByokConfig(cfg) {
+  localStorage.setItem(BYOK_KEY, JSON.stringify(cfg));
+  syncByokUI();
+}
+
+function activeVideoProviderLabel(cfg) {
+  const names = {
+    fal: "fal.ai Kling",
+    runway: "Runway Gen-4",
+    replicate: "Replicate Video-01",
+    openai_image: "OpenAI Cinema",
+    pollinations: "Pollinations Flux",
+  };
+  if (cfg.videoProvider && cfg.videoProvider !== "auto") return names[cfg.videoProvider] || cfg.videoProvider;
+  for (const [p, k] of [["fal", "fal"], ["runway", "runway"], ["replicate", "replicate"], ["openai_image", "openai"], ["pollinations", "pollinations"]]) {
+    if ((cfg.keys[k] || "").trim()) return names[p];
+  }
+  return "No Key Configured";
+}
+
+function syncByokUI() {
+  const cfg = loadByokConfig();
+  const isByok = cfg.mode === "byok";
+  document.querySelectorAll("#globalModeToggle button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.engineMode === cfg.mode);
+  });
+  const badge = $("animModeBadge");
+  const banner = $("animEngineBanner");
+  const bannerText = $("animEngineBannerText");
+  const cardTitle = $("animEngineCardTitle");
+  const cardDesc = $("animEngineCardDesc");
+  const prov = activeVideoProviderLabel(cfg);
+  if (badge) {
+    badge.className = isByok ? "badge badge-violet" : "badge";
+    badge.textContent = isByok ? `BYOK Cinema · ${prov}` : "Local Free · No Key";
+  }
+  if (banner) banner.classList.toggle("byok", isByok);
+  if (bannerText) {
+    bannerText.innerHTML = isByok
+      ? `<strong>BYOK Cloud AI Mode (${escHtml(prov)}):</strong> Renders scenes with your private API key plus studio voiceover, SFX &amp; word captions. Keys never leave your browser except per-request.`
+      : `<strong>Local Free Mode:</strong> Renders 3D physics stickman explainers with Edge TTS, Whisper captions &amp; SFX directly on your machine.`;
+  }
+  if (cardTitle && cardDesc) {
+    if (isByok) {
+      cardTitle.textContent = `Cinema AI Video (${prov})`;
+      cardDesc.textContent = "Diffusion-grade video & cinema scenes via your private fal.ai, Runway, Replicate, OpenAI, or Pollinations key.";
+    } else {
+      cardTitle.textContent = "Stickman Explainer (Local 3D Physics)";
+      cardDesc.textContent = "Expressive 3D stickman rigs, gravity/collision physics, dynamic cameras, voiceover & SFX — free with zero API keys.";
+    }
+  }
+}
+
+function openByokModal() {
+  const cfg = loadByokConfig();
+  $("byokRenderMode").value = cfg.mode;
+  $("byokVideoProvider").value = cfg.videoProvider;
+  $("byokVideoModel").value = cfg.videoModel;
+  BYOK_FIELDS.forEach((p) => {
+    const inp = $(`key_${p}`);
+    if (inp) inp.value = (cfg.keys && cfg.keys[p]) || "";
+    const st = $(`status_${p}`);
+    if (st) { st.textContent = ""; st.className = "key-status"; }
+  });
+  $("byokModal").hidden = false;
+}
+
+function wireByokControls() {
+  document.querySelectorAll("#globalModeToggle button").forEach((b) => {
+    b.addEventListener("click", () => {
+      const cfg = loadByokConfig();
+      cfg.mode = b.dataset.engineMode === "byok" ? "byok" : "local";
+      saveByokConfig(cfg);
+      if (cfg.mode === "byok" && activeVideoProviderLabel(cfg) === "No Key Configured") {
+        openByokModal();
+      } else {
+        notify(cfg.mode === "byok" ? `Switched to BYOK Cloud AI (${activeVideoProviderLabel(cfg)})` : "Switched to Local Free Mode");
+      }
+    });
+  });
+  if ($("btnOpenByokModal")) $("btnOpenByokModal").onclick = openByokModal;
+  if ($("btnBannerKeys")) $("btnBannerKeys").onclick = openByokModal;
+  if ($("btnCloseByokModal")) $("btnCloseByokModal").onclick = () => { $("byokModal").hidden = true; };
+  if ($("byokModal")) {
+    $("byokModal").addEventListener("click", (e) => {
+      if (e.target.id === "byokModal") $("byokModal").hidden = true;
+    });
+  }
+  if ($("btnSaveByok")) {
+    $("btnSaveByok").onclick = () => {
+      const keys = {};
+      BYOK_FIELDS.forEach((p) => { keys[p] = ($(`key_${p}`)?.value || "").trim(); });
+      saveByokConfig({
+        mode: $("byokRenderMode").value === "byok" ? "byok" : "local",
+        videoProvider: $("byokVideoProvider").value || "auto",
+        videoModel: ($("byokVideoModel").value || "").trim(),
+        keys,
+      });
+      $("byokModal").hidden = true;
+      notify("Private API settings saved in browser only.");
+    };
+  }
+  if ($("btnClearByok")) {
+    $("btnClearByok").onclick = () => {
+      saveByokConfig({ mode: "local", videoProvider: "auto", videoModel: "", keys: {} });
+      BYOK_FIELDS.forEach((p) => {
+        if ($(`key_${p}`)) $(`key_${p}`).value = "";
+        if ($(`status_${p}`)) { $(`status_${p}`).textContent = ""; $(`status_${p}`).className = "key-status"; }
+      });
+      notify("Cleared all private API keys from browser.");
+    };
+  }
+  document.querySelectorAll(".byok-test").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const prov = btn.dataset.provider;
+      const key = ($(`key_${prov}`)?.value || "").trim();
+      const st = $(`status_${prov}`);
+      if (st) { st.textContent = "Testing..."; st.className = "key-status"; }
+      btn.disabled = true;
+      try {
+        const res = await api("/api/settings/test-key", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ provider: prov, api_key: key }),
+        });
+        if (st) {
+          st.textContent = res.message || (res.ok ? "Verified" : "Rejected");
+          st.className = "key-status " + (res.ok ? "ok" : "err");
+        }
+      } catch (err) {
+        if (st) { st.textContent = err.message; st.className = "key-status err"; }
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
+async function init() {
+  wireByokControls();
+  try {
+    const sp = new URLSearchParams(location.search);
+    const utm = sp.get("utm_source");
+    if (utm) localStorage.setItem("cf_utm_source", utm);
+    if (sp.get("mode") === "byok") {
+      const cfg = loadByokConfig();
+      cfg.mode = "byok";
+      saveByokConfig(cfg);
+      if (activeVideoProviderLabel(cfg) === "No Key Configured") openByokModal();
+    } else {
+      syncByokUI();
+    }
+    const reqTab = sp.get("tab");
+    if (reqTab && document.getElementById(`tab-${reqTab}`)) switchTab(reqTab);
+  } catch (_) {}
+  try {
+    const h = await api("/api/health");
+    $("dotFfmpeg").classList.toggle("off", !h.ffmpeg);
+    $("dotBrowser").classList.toggle("off", !h.browser);
+    $("dotOpencode").classList.toggle("off", !h.opencode);
+    $("dotOllama").classList.toggle("off", !h.ollama);
+    const engSel = $("animScriptEngine");
+    if (engSel) {
+      for (const opt of engSel.options) {
+        if (opt.value === "opencode" && !h.opencode) {
+          opt.disabled = true;
+          opt.textContent = "OpenCode AI (Unavailable)";
+        } else if (opt.value === "ollama" && !h.ollama) {
+          opt.disabled = true;
+          opt.textContent = "Ollama Local (Offline)";
+        }
+      }
+    }
+    if ($("saasQueueRow")) {
+      const busy = (h.active_jobs || 0) + (h.queued_jobs || 0);
+      $("saasQueueRow").textContent = `Queue: ${busy} / ${h.max_workers || 2} workers` + (h.auth_enabled ? " • 🔒" : "");
+    }
+    if ($("saasWorkspaceRow")) {
+      const wsCur = localStorage.getItem("cf_ws") || "default";
+      $("saasWorkspaceRow").textContent = `WS: ${wsCur} ✎`;
+      $("saasWorkspaceRow").onclick = async () => {
+        const nextWs = window.prompt("Switch isolated SaaS Workspace ID:", localStorage.getItem("cf_ws") || "");
+        if (nextWs !== null && nextWs.trim()) {
+          localStorage.setItem("cf_ws", nextWs.trim().replace(/[^a-zA-Z0-9_-]/g, "") || "default");
+        }
+        if (h.auth_enabled) {
+          const nextKey = window.prompt("Update Access Key (leave blank to keep current):", "");
+          if (nextKey && nextKey.trim()) localStorage.setItem("cf_api_key", nextKey.trim());
+        }
+        $("saasWorkspaceRow").textContent = `WS: ${localStorage.getItem("cf_ws") || "default"} ✎`;
+        await refreshLibrary();
+        await refreshAccounts();
+      };
+    }
+
+    const vData = await api("/api/anim/voices");
+    $("animVoice").innerHTML = vData.voices.map((v) => `<option value="${v.id}">${v.label}</option>`).join("");
+  } catch (err) {
+    notify(err.message, "err");
+  }
+  await refreshLibrary();
+  await refreshAccounts();
+}
+
+// ---- Library ----
+async function refreshLibrary() {
+  try {
+    const items = await api("/api/library");
+    state.library = items;
+
+    const makeOpts = (placeholder) =>
+      [`<option value="">${placeholder}</option>`]
+        .concat(items.map((m) => `<option value="${m.url}">[${m.folder}] ${m.filename} (${m.duration.toFixed(1)}s)</option>`))
+        .join("");
+
+    const keep = [
+      [$("clipLibPick"), "Load existing video from Library..."],
+      [$("capLibrarySelect"), "Choose video from Library..."],
+      [$("pubVideoSelect"), "Select a rendered video..."],
+    ];
+    for (const [sel, ph] of keep) {
+      const prev = sel.value;
+      sel.innerHTML = makeOpts(ph);
+      if (prev) sel.value = prev;
+    }
+
+    const grid = $("libraryGrid");
+    if (!items.length) {
+      grid.innerHTML = `<div class="card" style="grid-column:1/-1;"><div class="drop-empty"><div class="drop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg></div><strong>Library is empty</strong><span>Fetch a video in Clipper or generate an animation to see your files here.</span></div></div>`;
+      return;
+    }
+    grid.innerHTML = "";
+    for (const m of items) {
+      const card = document.createElement("div");
+      card.className = "lib-item";
+      const qBadge = m.quality ? `<span class="badge badge-green">Q ${m.quality.score}</span>` : "";
+      const srtBtn = m.srt_url ? `<a class="btn btn-sm" href="${m.srt_url}" download title="Download SRT captions">SRT</a>` : "";
+      card.innerHTML = `
+        <video src="${m.url}#t=0.6" controls preload="metadata" playsinline></video>
+        <div class="lib-meta">
+          <div style="font-weight:700; font-size:13px; word-break:break-all;">${escHtml(m.filename)}</div>
+          <div style="font-size:12px; color:var(--muted); display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+            <span>${m.width}×${m.height} • ${m.duration.toFixed(1)}s</span>
+            <span class="badge">${escHtml(m.folder)}</span>
+            ${qBadge}
+          </div>
+          <div class="flex-row" style="gap:6px;">
+            <a class="btn btn-sm" href="${m.url}" download="${m.filename}" title="Download MP4">⬇</a>
+            ${srtBtn}
+            <button class="btn btn-sm" data-act="clip" title="Send to Clipper">✂️</button>
+            <button class="btn btn-sm" data-act="caption" title="Send to Captions">💬</button>
+            <button class="btn btn-sm btn-primary" style="flex:1;" data-act="publish">🚀 Publish</button>
+            <button class="btn btn-sm btn-danger" data-act="del" title="Delete">✕</button>
+          </div>
+        </div>
+      `;
+      card.querySelector('[data-act="clip"]').onclick = () => { loadClipSource(m); switchTab("clipper"); };
+      card.querySelector('[data-act="caption"]').onclick = () => { loadCapVideo(m.url); switchTab("captions"); };
+      card.querySelector('[data-act="publish"]').onclick = () => { loadPubVideo(m.url, m.filename); switchTab("publish"); };
+      card.querySelector('[data-act="del"]').onclick = async () => {
+        try {
+          await api(`/api/library/${m.folder}/${encodeURIComponent(m.filename)}`, { method: "DELETE" });
+          refreshLibrary();
+        } catch (err) { notify(err.message, "err"); }
+      };
+      grid.appendChild(card);
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+$("btnRefreshLibrary").onclick = refreshLibrary;
+$("btnOpenFolder").onclick = async () => {
+  try {
+    const res = await api("/api/library/open-folder", { method: "POST" });
+    if (res && res.headless) notify(`Server storage path: ${res.path}`, "ok", 3500);
+  } catch (err) { notify(err.message, "err"); }
+};
+
+// ---- TAB 1: CLIPPER ----
+function loadClipSource(meta) {
+  state.clipSourceUrl = meta.url;
+  state.clipWords = [];
+  const vp = $("clipPlayer");
+  vp.src = meta.url;
+  vp.hidden = false;
+  $("clipEmptyState").style.display = "none";
+  vp.load();
+  $("clipSourceMeta").textContent = `${meta.width}×${meta.height} • ${meta.duration.toFixed(1)}s`;
+  $("clipStart").value = "0";
+  $("clipEnd").value = Math.min(35, meta.duration || 30).toFixed(1);
+}
+
+async function uploadClipFile(file) {
+  const fd = new FormData();
+  fd.append("file", file);
+  try {
+    notify(`Uploading ${file.name}...`, "ok", 2500);
+    const meta = await api("/api/clipper/upload", { method: "POST", body: fd });
+    loadClipSource(meta);
+    refreshLibrary();
+  } catch (err) { notify(err.message, "err"); }
+}
+
+bindDropZone($("clipDropZone"), uploadClipFile);
+$("clipFileInput").onchange = (e) => { if (e.target.files[0]) uploadClipFile(e.target.files[0]); };
+
+$("clipLibPick").onchange = () => {
+  const url = $("clipLibPick").value;
+  const item = state.library.find((x) => x.url === url);
+  if (item) loadClipSource(item);
+};
+
+async function fetchUrlVideo() {
+  const url = $("clipUrlInput").value.trim();
+  if (!url) return notify("Paste a YouTube or Instagram URL first.", "err");
+  try {
+    const { job_id } = await api("/api/clipper/download", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    trackJob(job_id, (res) => { loadClipSource(res); refreshLibrary(); });
+  } catch (err) { notify(err.message, "err"); }
+}
+
+$("btnDownloadUrl").onclick = fetchUrlVideo;
+$("clipUrlInput").addEventListener("keydown", (e) => { if (e.key === "Enter") fetchUrlVideo(); });
+
+$("btnSetStart").onclick = () => { $("clipStart").value = ($("clipPlayer").currentTime || 0).toFixed(1); };
+$("btnSetEnd").onclick = () => { $("clipEnd").value = ($("clipPlayer").currentTime || 1).toFixed(1); };
+
+$("clipAspectPills").querySelectorAll(".seg-pill").forEach((pill) => {
+  pill.onclick = () => {
+    $("clipAspectPills").querySelectorAll(".seg-pill").forEach((p) => p.classList.remove("active"));
+    pill.classList.add("active");
+    state.clipAspect = pill.dataset.val;
+  };
+});
+
+$("btnAnalyzeClip").onclick = async () => {
+  if (!state.clipSourceUrl) return notify("Load or drop a video first.", "err");
+  try {
+    const { job_id } = await api("/api/clipper/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ media_url: state.clipSourceUrl }),
+    });
+    trackJob(job_id, (res) => {
+      state.clipWords = (res.transcript && res.transcript.words) || [];
+      const list = $("clipSuggestions");
+      const suggs = res.suggestions || [];
+      $("clipSuggestCount").textContent = `${suggs.length} found`;
+      list.innerHTML = "";
+      if (!suggs.length) {
+        list.innerHTML = `<div class="drop-empty"><span>No spoken segments detected. Use manual Start/End trim controls.</span></div>`;
+        return;
+      }
+      for (const s of suggs) {
+        const div = document.createElement("div");
+        div.className = "highlight-card";
+        div.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <b>${s.start}s – ${s.end}s (${s.duration}s)</b>
+            <div class="flex-row" style="gap:6px;">
+              <span class="badge badge-gold">Score ${s.score}</span>
+              <button class="btn btn-sm btn-accent" data-act="quick-clip" title="Trim & render this highlight">✂️ Clip</button>
+            </div>
+          </div>
+          <div style="font-size:12px; color:var(--accent-2);">${escHtml(s.reason)}</div>
+          <div style="font-size:12.5px; color:var(--muted);">"${escHtml(s.preview_text)}"</div>
+        `;
+        div.onclick = () => {
+          $("clipStart").value = s.start;
+          $("clipEnd").value = s.end;
+          $("clipPlayer").currentTime = s.start;
+          $("clipPlayer").play().catch(() => { });
+        };
+        div.querySelector('[data-act="quick-clip"]').onclick = (ev) => {
+          ev.stopPropagation();
+          $("clipStart").value = s.start;
+          $("clipEnd").value = s.end;
+          $("btnRenderClip").click();
+        };
+        list.appendChild(div);
+      }
+    });
+  } catch (err) { notify(err.message, "err"); }
+};
+
+$("btnRenderClip").onclick = async () => {
+  if (!state.clipSourceUrl) return notify("Load or drop a video first.", "err");
+  const preset = $("clipCaptionPreset").value;
+  try {
+    const { job_id } = await api("/api/clipper/render", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        media_url: state.clipSourceUrl,
+        start: parseFloat($("clipStart").value || 0),
+        end: parseFloat($("clipEnd").value || 30),
+        aspect: state.clipAspect,
+        add_captions: preset !== "none",
+        caption_preset: preset === "none" ? "hormozi" : preset,
+        custom_words: state.clipWords.length ? state.clipWords : null,
+        title: "short_clip",
+      }),
+    });
+    trackJob(job_id, (res) => {
+      $("clipPlayer").src = res.url;
+      refreshLibrary();
+      const q = res.quality ? ` • Quality ${res.quality.score}/100` : "";
+      const links = [{ label: "⬇ Download MP4", href: res.url, name: res.filename }];
+      if (res.srt_url) links.push({ label: "SRT", href: res.srt_url, name: "" });
+      notify(`Rendered clip: ${res.filename}${q}`, "ok", 12000, links);
+    });
+  } catch (err) { notify(err.message, "err"); }
+};
+
+// ---- TAB 2: CAPTIONS & SYNC ----
+function loadCapVideo(url) {
+  state.capSourceUrl = url;
+  const vp = $("capPlayer");
+  vp.src = url;
+  vp.hidden = false;
+  $("capEmptyState").style.display = "none";
+  $("capLibrarySelect").value = url;
+  updateCaptionPreview();
+}
+
+function getActiveCaptionTokens(t) {
+  if (!state.capWords.length) return { tokens: [], activeIdx: -1 };
+  const perChunk = parseInt($("capWordsChunk").value, 10) || 3;
+  const chunks = [];
+  let cur = [];
+  for (const w of state.capWords) {
+    if (!cur.length) { cur.push(w); continue; }
+    const prev = cur[cur.length - 1];
+    if (/[.,!?;:]$/.test(prev.word) || (w.start - prev.end) > 0.24 || cur.length >= perChunk) {
+      chunks.push(cur); cur = [w];
+    } else cur.push(w);
+  }
+  if (cur.length) chunks.push(cur);
+
+  for (const ch of chunks) {
+    if (t >= ch[0].start && t <= ch[ch.length - 1].end + 0.15) {
+      let ai = 0;
+      for (let i = 0; i < ch.length; i++) if (t >= ch[i].start) ai = i;
+      return { tokens: ch.map((x) => x.word), activeIdx: ai };
+    }
+  }
+  return { tokens: [], activeIdx: -1 };
+}
+
+function updateCaptionPreview() {
+  const prev = $("capLivePreview");
+  const size = Math.round(parseInt($("capFontSize").value, 10) * 0.34);
+  const upper = $("capUppercase").checked;
+  const preset = $("capPreset").value;
+  const pos = $("capPosition").value;
+  const hiColor = preset === "rick_center" ? "#ffffff" : (preset === "neon" ? "#00F0FF" : (preset === "zachd" ? "#FFAA55" : "#FFE500"));
+
+  $("capSizeVal").textContent = $("capFontSize").value;
+  prev.style.fontSize = `${size}px`;
+  if (preset === "rick_center" && pos === "lower") {
+    prev.style.top = "auto";
+    prev.style.bottom = "31%";
+  } else {
+    prev.style.top = pos === "top" ? "12%" : (pos === "center" ? "46%" : "auto");
+    prev.style.bottom = pos === "bottom" ? "7%" : (pos === "lower" ? "14%" : "auto");
+  }
+
+  if (!state.capSourceUrl) {
+    prev.classList.remove("visible");
+    return;
+  }
+  prev.classList.add("visible");
+  const { tokens, activeIdx } = getActiveCaptionTokens($("capPlayer").currentTime || 0);
+  const list = tokens.length ? tokens : ["Preview", "Word", "Caption"];
+  const hi = tokens.length ? activeIdx : 1;
+  prev.innerHTML = list.map((tok, i) => `<span style="color:${i === hi ? hiColor : "#fff"}">${upper ? tok.toUpperCase() : tok}</span>`).join(" ");
+}
+
+["capPreset", "capPosition", "capFontSize", "capUppercase", "capWordsChunk"].forEach((id) => {
+  $(id).addEventListener("input", updateCaptionPreview);
+});
+$("capPlayer").addEventListener("timeupdate", updateCaptionPreview);
+
+$("capLibrarySelect").onchange = () => { if ($("capLibrarySelect").value) loadCapVideo($("capLibrarySelect").value); };
+
+async function uploadCapVideo(file) {
+  const fd = new FormData(); fd.append("file", file);
+  try {
+    const meta = await api("/api/clipper/upload", { method: "POST", body: fd });
+    loadCapVideo(meta.url);
+    refreshLibrary();
+  } catch (err) { notify(err.message, "err"); }
+}
+bindDropZone($("capDropZone"), uploadCapVideo);
+$("capVideoUpload").onchange = (e) => { if (e.target.files[0]) uploadCapVideo(e.target.files[0]); };
+
+$("capAudioUpload").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const fd = new FormData(); fd.append("file", file);
+    const meta = await api("/api/clipper/upload", { method: "POST", body: fd });
+    state.capAudioUrl = meta.url;
+    $("capAudioStatus").textContent = `Voiceover: ${file.name}`;
+    $("capAudioStatus").className = "badge badge-green";
+    $("btnClearCapAudio").hidden = false;
+  } catch (err) { notify(err.message, "err"); }
+};
+
+$("btnClearCapAudio").onclick = () => {
+  state.capAudioUrl = null;
+  $("capAudioStatus").textContent = "Audio: Original video track";
+  $("capAudioStatus").className = "badge";
+  $("btnClearCapAudio").hidden = true;
+};
+
+function renderEditableWords() {
+  const grid = $("capWordGrid");
+  $("capWordCount").textContent = `${state.capWords.length} words`;
+  grid.innerHTML = "";
+  state.capWords.forEach((w, idx) => {
+    const chip = document.createElement("div");
+    chip.className = "word-chip";
+    chip.innerHTML = `<input type="text" value="${w.word.replace(/"/g, "&quot;")}" title="Edit word (clear text to omit)" /><small style="cursor:pointer;" title="Seek to ${w.start.toFixed(2)}s">${w.start.toFixed(2)}s</small>`;
+    chip.querySelector("input").oninput = (ev) => { state.capWords[idx].word = ev.target.value; updateCaptionPreview(); };
+    chip.querySelector("small").onclick = () => {
+      const vp = $("capPlayer");
+      if (state.capSourceUrl) {
+        vp.currentTime = Math.max(0, w.start);
+        vp.play().catch(() => { });
+      }
+    };
+    grid.appendChild(chip);
+  });
+}
+
+function formatSrtTime(sec) {
+  const ms = Math.max(0, Math.round(sec * 1000));
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  const rem = ms % 1000;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(rem).padStart(3, "0")}`;
+}
+
+$("btnExportSrt").onclick = () => {
+  const clean = (state.capWords || []).filter((w) => (w.word || "").trim());
+  if (!clean.length) return notify("Extract words first to export SRT.", "err");
+  const cues = [];
+  for (let i = 0; i < clean.length; i += 4) {
+    const g = clean.slice(i, i + 4);
+    cues.push(`${cues.length + 1}\n${formatSrtTime(g[0].start)} --> ${formatSrtTime(g[g.length - 1].end)}\n${g.map((x) => x.word.trim()).join(" ")}\n`);
+  }
+  const blob = new Blob([cues.join("\n")], { type: "application/x-subrip" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "captions.srt";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  notify("Exported edited subtitles (captions.srt)!");
+};
+
+$("btnTranscribeCap").onclick = async () => {
+  const target = state.capAudioUrl || state.capSourceUrl;
+  if (!target) return notify("Select or drop a video first.", "err");
+  try {
+    const { job_id } = await api("/api/captions/transcribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ media_url: target }),
+    });
+    trackJob(job_id, (res) => {
+      state.capWords = res.words || [];
+      renderEditableWords();
+      updateCaptionPreview();
+    });
+  } catch (err) { notify(err.message, "err"); }
+};
+
+$("btnRenderCap").onclick = async () => {
+  if (!state.capSourceUrl) return notify("Select or drop a video first.", "err");
+  try {
+    const { job_id } = await api("/api/captions/render", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        media_url: state.capSourceUrl,
+        voiceover_url: state.capAudioUrl,
+        caption_preset: $("capPreset").value,
+        caption_overrides: {
+          font_size: parseInt($("capFontSize").value, 10),
+          position: $("capPosition").value,
+          words_per_chunk: parseInt($("capWordsChunk").value, 10),
+          uppercase: $("capUppercase").checked,
+        },
+        custom_words: state.capWords.length ? state.capWords : null,
+        title: "captioned",
+      }),
+    });
+    trackJob(job_id, (res) => {
+      loadCapVideo(res.url);
+      refreshLibrary();
+      const q = res.quality ? ` • Quality ${res.quality.score}/100` : "";
+      const links = [{ label: "⬇ Download MP4", href: res.url, name: res.filename }];
+      if (res.srt_url) links.push({ label: "SRT", href: res.srt_url, name: "" });
+      notify(`Saved captioned video: ${res.filename}${q}`, "ok", 12000, links);
+    });
+  } catch (err) { notify(err.message, "err"); }
+};
+
+// ---- TAB 3: ANIMATION STUDIO ----
+function setAnimStyle(style) {
+  state.animStyle = style;
+  $("animStyleCards").querySelectorAll(".style-card").forEach((c) => c.classList.toggle("active", c.dataset.style === style));
+  if ($("animCaptionPreset")) {
+    $("animCaptionPreset").value = style === "rick_2d" ? "rick_center" : (style === "zach_3d" ? "zachd" : "hormozi");
+  }
+}
+$("animStyleCards").querySelectorAll(".style-card").forEach((c) => {
+  c.onclick = () => setAnimStyle(c.dataset.style);
+});
+
+function updateAnimPreview(t) {
+  player.renderAt(t);
+  const sc = player.findSceneAt(t);
+  $("animLiveSub").textContent = sc ? (sc.narration || "") : "";
+  const cards = $("animSceneList").querySelectorAll(".scene-card");
+  if (state.storyboard && cards.length) {
+    const activeIdx = state.storyboard.scenes.indexOf(sc);
+    cards.forEach((c, idx) => c.classList.toggle("active", idx === activeIdx));
+  }
+  const capEl = $("animCapPreview");
+  const preset = $("animCaptionPreset") ? $("animCaptionPreset").value : "hormozi";
+  if (!sc || preset === "none" || !sc.narration) {
+    capEl.classList.remove("visible");
+  } else {
+    const words = sc.narration.trim().split(/\s+/);
+    const localT = Math.max(0, t - sc.start);
+    const dur = Math.max(0.2, (sc.end - sc.start) || sc.duration || 3);
+    const wIdx = Math.min(words.length - 1, Math.floor((localT / dur) * words.length));
+    const perChunk = preset === "rick_center" ? 2 : 3;
+    const chunkStart = Math.floor(wIdx / perChunk) * perChunk;
+    const chunk = words.slice(chunkStart, chunkStart + perChunk);
+    const upper = preset === "hormozi" || preset === "rick" || preset === "neon";
+    const hiColor = preset === "rick_center" ? "#ffffff" : (preset === "zachd" ? "#55aaff" : (preset === "neon" ? "#00f0ff" : "#fbbf24"));
+    capEl.style.bottom = preset === "rick_center" ? "22%" : "9%";
+    capEl.style.fontSize = preset === "rick_center" ? "15px" : "18px";
+    capEl.style.fontFamily = preset === "rick_center" ? "'Arial Black', 'Montserrat', sans-serif" : "";
+    capEl.innerHTML = chunk.map((w, ci) => {
+      const txt = upper ? w.toUpperCase() : w;
+      const isHi = chunkStart + ci === wIdx && (perChunk > 1 || wIdx % 2 === 0);
+      return isHi ? `<span style="color:${hiColor}">${txt}</span>` : `<span style="color:#fff">${txt}</span>`;
+    }).join(" ");
+    capEl.classList.add("visible");
+  }
+}
+
+const BGS = [
+  ["usa_shatter", "USA Map Shatter Physics"], ["usa_colonies", "1750 Colonial Flag Slam"], ["usa_monarchy", "Royal Crown & Pendulum"],
+  ["usa_ww2", "WWII Artillery Blast"], ["usa_nuke", "Fission Chain Reaction"], ["usa_soviet", "Domino Collapse Physics"],
+  ["usa_space", "Space Race Launchpad"], ["usa_tech", "Falling Satellites & Phone"], ["usa_culture", "Hollywood Reel Bounce"],
+  ["usa_dollar", "Tipping Dollar Scale"], ["usa_globe", "Spinning World Globe"], ["usa_domino1776", "1776 Domino Finale"],
+  ["history_map", "1526 Subcontinent Map"], ["heritage_monument", "Heritage Monument Pool"],
+  ["mirror_room", "Mirror Vanish Bath"], ["eye_optics", "Eye Photon Optics"], ["bakery_shop", "Pastel Bakery Counter"],
+  ["blind_street", "Blind Pole Impact"], ["rain_thermal", "Rain & Thermal Cam"], ["modern_lounge", "Modern Living Room"],
+  ["wave_physics", "Wave Physics Lab"],
+  ["dark_bedroom", "Dark Bedroom"], ["kitchen_hall", "Midnight Fridge Hall"], ["lego_floor", "Carpet & Red Lego"],
+  ["eye_macro", "Macro Eyeball HUD"], ["skyline_office", "Skyline Executive Office"], ["bright_office", "Bright Day Shift Office"],
+  ["diner_gray", "1940s Retro Diner"], ["dark_alley", "Night City Alley"], ["backyard_night", "Moonlit Backyard Deck"],
+  ["car_dash_pov", "Car Windshield POV"], ["mailbox_crash", "Suburban Mailbox Crash"],
+  ["city_night", "ATM Night Plaza"], ["atm_insert", "ATM Keypad Insert"], ["server_room", "Server Room (1 AM)"],
+  ["office", "Security Control"], ["monitor_click", "Monitor Freeze Click"], ["house", "Apartment Cash Pile"],
+  ["airplane", "Private Jet"], ["tv", "Live TV Studio"], ["police", "Police Night Sirens"],
+  ["jail_corridor", "Cellblock C-4 Hall"], ["jail", "Prison Bunk Cell"], ["airport", "Airport"],
+  ["lab", "Science Lab"], ["studio_blue", "Studio Blue"], ["space", "Outer Space"],
+  ["mountain", "Mountains"], ["street", "City Street"], ["ocean", "Ocean"], ["stage", "Spotlight Stage"],
+];
+const CAMS = [["push", "Push In"], ["close_up", "Close-Up"], ["orbit", "3D Orbit"], ["wide", "Wide Shot"], ["medium", "Medium Shot"], ["low_angle", "Low Angle"], ["over_table", "Over Desk"], ["over_shoulder", "Over Shoulder"], ["crane", "Crane Wide"], ["dolly_shock", "Dolly Shock"], ["pan_right", "Pan Right"], ["pan_left", "Pan Left"], ["pull", "Pull Back"], ["floor_pov", "Floor POV"], ["dash_pov", "Car Dash POV"], ["atm_close", "ATM Close-Up"], ["slow_mo", "Slow Motion"]];
+const EMOS = [["neutral", "Neutral"], ["happy", "Happy"], ["smirk", "Smirk"], ["laughing", "Laughing"], ["angry", "Angry"], ["shocked", "Shocked"], ["sad", "Sad"], ["serious", "Serious"], ["squint", "Squint / Blinded"]];
+const ACTS = [["talk", "Talking"], ["walk", "Walking"], ["run", "Running"], ["point", "Pointing"], ["slap", "Slap / Slam"], ["sit", "Sitting"], ["cheer", "Celebrating"], ["panic", "Panicking"]];
+const POSES = [["", "Auto (From Action)"], ["point_up", "Point Up (Reveal)"], ["brag_talk", "Brag / Confess"], ["ask_question", "Ask Question"], ["seated", "Seated at Desk"], ["hold_prop", "Hold Mug / Object"], ["hold_phone", "Hold Phone"], ["snap_vanish", "Snap Fingers & Vanish"], ["sneak_tiptoe", "Sneak Tiptoe"], ["grope_blind", "Grope Blindly"], ["stumble_bump", "Stumble & Impact Recoil"], ["flick_switch", "Flick Light Switch"], ["step_over", "Step Over Obstacle"], ["cover_eyes", "Shield / Cover Eyes"], ["shine_light", "Shine Flashlight"], ["hold_bag", "Carry Trash Bag"], ["angry_fists", "Angry Fists"], ["arms_up", "Hands Up Panic"], ["donut_bite", "Eat Donut"]];
+
+function renderStoryboardUI() {
+  const sb = state.storyboard;
+  if (!sb) return;
+  player.setStoryboard(sb);
+  const previewT = Math.min(0.4, (sb.duration || 1) * 0.15);
+  $("animScrub").max = sb.duration || 10;
+  $("animScrub").value = previewT;
+  state.animTime = previewT;
+  updateAnimPreview(previewT);
+  $("animTimeBadge").textContent = `${previewT.toFixed(1)}s / ${(sb.duration || 0).toFixed(1)}s`;
+  $("btnRenderAnimation").disabled = false;
+
+  const list = $("animSceneList");
+  list.innerHTML = "";
+  const optHtml = (pairs, cur) => pairs.map(([v, lbl]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${lbl}</option>`).join("");
+
+  sb.scenes.forEach((sc, idx) => {
+    const el = document.createElement("div");
+    el.className = "scene-card";
+    const hero = sc.characters && sc.characters[0] ? sc.characters[0] : { action: "talk", emotion: "neutral" };
+    el.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <b>Scene ${idx + 1} <span class="badge">${sc.start.toFixed(1)}s – ${sc.end.toFixed(1)}s</span></b>
+        <div class="flex-row" style="gap:6px;">
+          <button class="btn btn-sm" data-act="up" title="Move Up">↑</button>
+          <button class="btn btn-sm" data-act="dn" title="Move Down">↓</button>
+          <button class="btn btn-sm" data-act="jump">👁 Preview</button>
+          <button class="btn btn-sm btn-danger" data-act="del">✕</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Narration</label>
+        <input type="text" data-f="narration" value="${sc.narration.replace(/"/g, "&quot;")}" />
+      </div>
+      <div class="cols-2">
+        <div class="field"><label>Background</label><select data-f="bg">${optHtml(BGS, sc.background)}</select></div>
+        <div class="field"><label>Camera</label><select data-f="cam">${optHtml(CAMS, sc.camera)}</select></div>
+        <div class="field"><label>Mood</label><select data-f="emo">${optHtml(EMOS, hero.emotion)}</select></div>
+        <div class="field"><label>Action</label><select data-f="act">${optHtml(ACTS, hero.action)}</select></div>
+      </div>
+      <div class="field">
+        <label>Character Hand Pose</label>
+        <select data-f="pose">${optHtml(POSES, hero.pose || "")}</select>
+      </div>
+      <div class="cols-2">
+        <div class="field">
+          <label>Props (comma-separated)</label>
+          <input type="text" data-f="props" value="${(sc.props || []).join(", ")}" placeholder="money_stack, golden_ticket, bullet, armor_vest..." />
+        </div>
+        <div class="field">
+          <label>Callout Badge</label>
+          <input type="text" data-f="callout" value="${(sc.callout || "").replace(/"/g, "&quot;")}" placeholder="e.g. 500 m/s, $21M..." />
+        </div>
+      </div>
+      ${sb.style === "realistic_doc" ? `
+      <div class="field">
+        <label>Realistic Visual Search Query (Fresh Photo / AI)</label>
+        <input type="text" data-f="imgq" value="${(sc.image_query || "").replace(/"/g, "&quot;")}" placeholder="e.g. Taj Mahal sunrise Agra|Yamuna river mist" />
+      </div>` : ""}
+    `;
+    el.querySelector('[data-act="up"]').onclick = () => {
+      if (idx === 0) return;
+      [sb.scenes[idx - 1], sb.scenes[idx]] = [sb.scenes[idx], sb.scenes[idx - 1]];
+      recalcStoryboardTimes();
+      renderStoryboardUI();
+    };
+    el.querySelector('[data-act="dn"]').onclick = () => {
+      if (idx >= sb.scenes.length - 1) return;
+      [sb.scenes[idx], sb.scenes[idx + 1]] = [sb.scenes[idx + 1], sb.scenes[idx]];
+      recalcStoryboardTimes();
+      renderStoryboardUI();
+    };
+    el.querySelector('[data-act="jump"]').onclick = () => {
+      state.animTime = sc.start + 0.2;
+      $("animScrub").value = state.animTime;
+      updateAnimPreview(state.animTime);
+      $("animTimeBadge").textContent = `${state.animTime.toFixed(1)}s / ${sb.duration.toFixed(1)}s`;
+    };
+    el.querySelector('[data-act="del"]').onclick = () => {
+      if (sb.scenes.length <= 1) return;
+      sb.scenes.splice(idx, 1);
+      recalcStoryboardTimes();
+      renderStoryboardUI();
+    };
+    el.querySelector('[data-f="narration"]').oninput = (ev) => { sc.narration = ev.target.value; updateAnimPreview(state.animTime); };
+    el.querySelector('[data-f="bg"]').onchange = (ev) => { sc.background = ev.target.value; updateAnimPreview(sc.start + 0.1); };
+    el.querySelector('[data-f="cam"]').onchange = (ev) => { sc.camera = ev.target.value; sc.slow_mo = ev.target.value === "slow_mo"; updateAnimPreview(sc.start + 0.1); };
+    el.querySelector('[data-f="emo"]').onchange = (ev) => { if (sc.characters[0]) sc.characters[0].emotion = ev.target.value; updateAnimPreview(sc.start + 0.1); };
+    el.querySelector('[data-f="act"]').onchange = (ev) => { if (sc.characters[0]) sc.characters[0].action = ev.target.value; updateAnimPreview(sc.start + 0.1); };
+    el.querySelector('[data-f="pose"]').onchange = (ev) => { if (sc.characters[0]) sc.characters[0].pose = ev.target.value; updateAnimPreview(sc.start + 0.1); };
+    el.querySelector('[data-f="props"]').onchange = (ev) => {
+      sc.props = ev.target.value.split(",").map((x) => x.trim()).filter(Boolean);
+      updateAnimPreview(sc.start + 0.1);
+    };
+    el.querySelector('[data-f="callout"]').oninput = (ev) => {
+      sc.callout = ev.target.value;
+      updateAnimPreview(sc.start + 0.2);
+    };
+    const imgqEl = el.querySelector('[data-f="imgq"]');
+    if (imgqEl) {
+      imgqEl.oninput = (ev) => { sc.image_query = ev.target.value; updateAnimPreview(sc.start + 0.2); };
+    }
+    list.appendChild(el);
+  });
+}
+
+function recalcStoryboardTimes() {
+  let c = 0;
+  state.storyboard.scenes.forEach((s, i) => {
+    s.id = i + 1;
+    s.start = Number(c.toFixed(2));
+    c += Number(s.duration || 3.5);
+    s.end = Number(c.toFixed(2));
+  });
+  state.storyboard.duration = Number(c.toFixed(2));
+}
+
+async function generateStoryboard() {
+  const prompt = $("animPrompt").value.trim();
+  const script = $("animScript").value.trim();
+  if (!prompt && !script) return notify("Enter a topic prompt or script first.", "err");
+  const eng = $("animScriptEngine").value;
+  const btn = $("btnBuildStoryboard");
+  const prevHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.textContent = "Directing scenes...";
+  try {
+    state.storyboard = await api("/api/anim/storyboard", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        prompt,
+        script,
+        style: "rick_2d",
+        aspect: $("animAspect").value,
+        target_seconds: parseInt($("animTargetSec").value || 35, 10),
+        script_engine: eng,
+        use_ollama: eng === "ollama",
+        use_opencode: eng === "opencode",
+      }),
+    });
+    renderStoryboardUI();
+    notify(state.storyboard.ai_powered ? "AI Director generated custom storyboard!" : "Storyboard ready!");
+  } catch (err) { notify(err.message, "err"); }
+  finally {
+    btn.disabled = false;
+    btn.innerHTML = prevHtml;
+  }
+}
+
+document.querySelectorAll(".example-chip").forEach((chip) => {
+  chip.onclick = () => {
+    setAnimStyle(chip.dataset.style);
+    $("animPrompt").value = chip.dataset.prompt;
+    $("animTargetSec").value = chip.dataset.seconds || "35";
+    $("animScript").value = "";
+    generateStoryboard();
+  };
+});
+
+$("btnBuildStoryboard").onclick = generateStoryboard;
+$("animPrompt").addEventListener("keydown", (e) => { if (e.key === "Enter") generateStoryboard(); });
+
+$("btnCopyScript").onclick = async () => {
+  if (!state.storyboard || !state.storyboard.scenes.length) return notify("Generate a storyboard first.", "err");
+  const fullText = state.storyboard.scenes.map((s) => s.narration).join("\n");
+  try {
+    await navigator.clipboard.writeText(fullText);
+    notify("Copied full script to clipboard!");
+  } catch (_) {
+    notify("Script ready in scenes panel.");
+  }
+};
+
+$("btnAddScene").onclick = () => {
+  if (!state.storyboard) return;
+  const last = state.storyboard.scenes[state.storyboard.scenes.length - 1];
+  const nextChars = JSON.parse(JSON.stringify(last.characters || []));
+  for (const ch of nextChars) delete ch.invisible;
+  state.storyboard.scenes.push({
+    id: state.storyboard.scenes.length + 1,
+    start: last.end,
+    end: last.end + 3.5,
+    duration: 3.5,
+    narration: "And here is the next big moment in the story.",
+    background: last.background,
+    characters: nextChars,
+    props: [],
+    camera: "medium",
+    sfx: "click",
+    sfx_file: "metalclick.ogg",
+  });
+  recalcStoryboardTimes();
+  renderStoryboardUI();
+};
+
+$("animScrub").oninput = (e) => {
+  if (!state.storyboard) return;
+  state.animTime = parseFloat(e.target.value);
+  updateAnimPreview(state.animTime);
+  $("animTimeBadge").textContent = `${state.animTime.toFixed(1)}s / ${state.storyboard.duration.toFixed(1)}s`;
+};
+
+function jumpSceneDelta(delta) {
+  if (!state.storyboard || !state.storyboard.scenes.length) return;
+  const scenes = state.storyboard.scenes;
+  const cur = player.findSceneAt(state.animTime);
+  const idx = Math.max(0, Math.min(scenes.length - 1, scenes.indexOf(cur) + delta));
+  state.animTime = Number((scenes[idx].start + 0.35).toFixed(2));
+  $("animScrub").value = state.animTime;
+  updateAnimPreview(state.animTime);
+  $("animTimeBadge").textContent = `${state.animTime.toFixed(1)}s / ${state.storyboard.duration.toFixed(1)}s`;
+}
+$("btnAnimPrev").onclick = () => jumpSceneDelta(-1);
+$("btnAnimNext").onclick = () => jumpSceneDelta(1);
+$("animCaptionPreset").onchange = () => { if (state.storyboard) updateAnimPreview(state.animTime); };
+$("animAspect").onchange = () => {
+  if (state.storyboard) {
+    state.storyboard.aspect = $("animAspect").value;
+    player.setStoryboard(state.storyboard);
+    updateAnimPreview(state.animTime);
+  }
+};
+
+$("btnAnimPlay").onclick = () => {
+  if (!state.storyboard) return;
+  state.animPlaying = !state.animPlaying;
+  $("btnAnimPlay").textContent = state.animPlaying ? "⏸ Pause" : "▶ Play";
+  if (state.animPlaying) {
+    let lastTs = performance.now();
+    const tick = (now) => {
+      if (!state.animPlaying) return;
+      const dt = (now - lastTs) / 1000;
+      lastTs = now;
+      state.animTime += dt;
+      if (state.animTime >= state.storyboard.duration) state.animTime = 0;
+      $("animScrub").value = state.animTime;
+      $("animTimeBadge").textContent = `${state.animTime.toFixed(1)}s / ${state.storyboard.duration.toFixed(1)}s`;
+      updateAnimPreview(state.animTime);
+      state.animRaf = requestAnimationFrame(tick);
+    };
+    state.animRaf = requestAnimationFrame(tick);
+  } else if (state.animRaf) {
+    cancelAnimationFrame(state.animRaf);
+  }
+};
+
+$("btnTestVoice").onclick = async () => {
+  const btn = $("btnTestVoice");
+  btn.disabled = true;
+  try {
+    const data = await api("/api/anim/voice-sample", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ voice: $("animVoice").value }),
+    });
+    const audio = $("voiceSamplePlayer");
+    audio.src = data.url;
+    await audio.play();
+  } catch (err) { notify(err.message, "err"); }
+  finally { btn.disabled = false; }
+};
+
+$("animAudioUpload").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const fd = new FormData(); fd.append("file", file);
+    const meta = await api("/api/clipper/upload", { method: "POST", body: fd });
+    state.animAudioUrl = meta.url;
+    $("animCustomAudioBadge").textContent = `Custom: ${file.name}`;
+    $("animCustomAudioBadge").className = "badge badge-green";
+  } catch (err) { notify(err.message, "err"); }
+};
+
+$("btnRenderAnimation").onclick = async () => {
+  if (!state.storyboard) return;
+  const capPreset = $("animCaptionPreset").value;
+  try {
+    const { job_id } = await api("/api/anim/render", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        storyboard: state.storyboard,
+        voice: $("animVoice").value,
+        voice_rate: 10,
+        custom_audio_url: state.animAudioUrl,
+        add_captions: capPreset !== "none",
+        caption_preset: capPreset === "none" ? "hormozi" : capPreset,
+        music_bed: $("animMusicBed").value,
+      }),
+    });
+    trackJob(job_id, (res) => {
+      refreshLibrary();
+      loadPubVideo(res.url, res.filename);
+      const q = res.quality ? ` • Quality ${res.quality.score}/100 (${res.quality.trials} pass${res.quality.trials > 1 ? "es" : ""})` : "";
+      const links = [{ label: "⬇ Download MP4", href: res.url, name: res.filename }];
+      if (res.srt_url) links.push({ label: "SRT", href: res.srt_url, name: "" });
+      notify(`Animation rendered: ${res.filename}${q}`, "ok", 12000, links);
+    });
+  } catch (err) { notify(err.message, "err"); }
+};
+
+// ---- TAB 4: PUBLISH & ACCOUNTS ----
+function loadPubVideo(url, titleHint = "") {
+  $("pubVideoSelect").value = url;
+  const vp = $("pubPlayer");
+  vp.src = url;
+  vp.hidden = false;
+  $("pubEmptyState").style.display = "none";
+  if (titleHint) {
+    $("pubTitle").value = titleHint.replace(/\.[^.]+$/, "").replace(/_/g, " ");
+  }
+}
+
+$("pubVideoSelect").onchange = () => {
+  const v = $("pubVideoSelect").value;
+  if (v) loadPubVideo(v);
+};
+
+async function refreshAccounts() {
+  try {
+    const acc = await api("/api/accounts");
+    const yt = acc.youtube;
+    $("ytStatusBadge").textContent = yt.connected ? "Connected" : (yt.has_secrets ? "Secrets Loaded" : "Not Connected");
+    $("ytStatusBadge").className = yt.connected ? "badge badge-green" : "badge";
+    $("ytAccountInfo").textContent = yt.connected
+      ? `Channel: ${yt.channel_title} (${yt.subscribers || "?"} subscribers)`
+      : (yt.has_secrets ? "Secrets saved. Click Connect YouTube to sign in." : "No YouTube channel connected.");
+
+    const ig = acc.instagram;
+    $("igStatusBadge").textContent = ig.connected ? "Connected" : "Not Connected";
+    $("igStatusBadge").className = ig.connected ? "badge badge-green" : "badge";
+    $("igAccountInfo").textContent = ig.connected ? `Linked: @${ig.username}` : "No Instagram Business/Creator account connected.";
+
+    const hist = acc.history || [];
+    $("pubHistoryList").innerHTML = hist.length
+      ? `<b>Recent Uploads:</b><br>` + hist.slice(0, 5).map((h) => `• [${escHtml((h.platform || "").toUpperCase())}] <a href="${escHtml(h.url)}" target="_blank" style="color:var(--accent-2)">${escHtml(h.title)}</a>`).join("<br>")
+      : "";
+  } catch (err) { console.error(err); }
+}
+
+$("ytSecretsFile").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    await api("/api/accounts/youtube/secrets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ secrets_json: await file.text() }),
+    });
+    await refreshAccounts();
+    notify("client_secrets.json saved. Click Connect YouTube.");
+  } catch (err) { notify(err.message, "err"); }
+};
+
+$("ytTokenFile").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    await api("/api/accounts/youtube/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token_json: await file.text() }),
+    });
+    await refreshAccounts();
+    notify("YouTube OAuth token saved!");
+  } catch (err) { notify(err.message, "err"); }
+};
+
+$("btnConnectYT").onclick = async () => {
+  try {
+    const { job_id } = await api("/api/accounts/youtube/connect", { method: "POST" });
+    trackJob(job_id, () => { refreshAccounts(); notify("YouTube channel connected!"); });
+  } catch (err) { notify(err.message, "err"); }
+};
+
+$("btnDisconnectYT").onclick = async () => {
+  try { await api("/api/accounts/youtube/disconnect", { method: "POST" }); refreshAccounts(); }
+  catch (err) { notify(err.message, "err"); }
+};
+
+$("btnConnectIG").onclick = async () => {
+  try {
+    await api("/api/accounts/instagram/connect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ig_user_id: $("igUserId").value, access_token: $("igToken").value }),
+    });
+    await refreshAccounts();
+    notify("Instagram account linked!");
+  } catch (err) { notify(err.message, "err"); }
+};
+
+$("btnDisconnectIG").onclick = async () => {
+  try { await api("/api/accounts/instagram/disconnect", { method: "POST" }); refreshAccounts(); }
+  catch (err) { notify(err.message, "err"); }
+};
+
+$("btnGenSocialMeta").onclick = async () => {
+  const media_url = $("pubVideoSelect").value;
+  const titleHint = $("pubTitle").value.trim() || (media_url ? media_url.split("/").pop() : "Viral Short");
+  const btn = $("btnGenSocialMeta");
+  btn.disabled = true;
+  try {
+    const res = await api("/api/publish/generate-meta", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title_hint: titleHint,
+        media_url: media_url || null,
+        transcript: state.storyboard ? state.storyboard.scenes.map((s) => s.narration).join(" ") : "",
+      }),
+    });
+    $("pubTitle").value = res.title || titleHint;
+    $("pubDesc").value = res.caption || "";
+    notify("Generated catchy title & hashtags!");
+  } catch (err) { notify(err.message, "err"); }
+  finally { btn.disabled = false; }
+};
+
+$("btnUploadYT").onclick = async () => {
+  const media_url = $("pubVideoSelect").value;
+  if (!media_url) return notify("Select a video to upload.", "err");
+  try {
+    const { job_id } = await api("/api/publish/youtube", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        media_url,
+        title: $("pubTitle").value || "My Short",
+        description: $("pubDesc").value || "",
+        privacy: $("pubPrivacy").value,
+        is_short: $("pubIsShort").checked,
+      }),
+    });
+    trackJob(job_id, (res) => { refreshAccounts(); notify(`Uploaded to YouTube: ${res.url}`); });
+  } catch (err) { notify(err.message, "err"); }
+};
+
+$("btnUploadIG").onclick = async () => {
+  const media_url = $("pubVideoSelect").value;
+  if (!media_url) return notify("Select a video to upload.", "err");
+  try {
+    const { job_id } = await api("/api/publish/instagram", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ media_url, caption: $("pubDesc").value || $("pubTitle").value || "" }),
+    });
+    trackJob(job_id, () => { refreshAccounts(); notify("Uploaded to Instagram Reels!"); });
+  } catch (err) { notify(err.message, "err"); }
+};
+
+init();

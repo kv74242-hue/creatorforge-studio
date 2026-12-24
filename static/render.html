@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>CreatorForge Headless Renderer</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/vendor/three/three.module.min.js",
+      "three/addons/": "/vendor/three/jsm/"
+    }
+  }
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: #000; overflow: hidden; position: relative; }
+    canvas { display: block; }
+    #hud { position: absolute; left: 0; top: 0; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <canvas id="c2d" width="720" height="1280"></canvas>
+  <canvas id="c3d" width="720" height="1280" style="display:none;"></canvas>
+  <canvas id="hud" width="720" height="1280"></canvas>
+  <script type="module">
+    import { StoryboardPlayer } from "/js/renderer_core.js";
+    const params = new URLSearchParams(location.search);
+    const sbUrl = params.get("sb");
+    const c2d = document.getElementById("c2d");
+    const c3d = document.getElementById("c3d");
+    const hud = document.getElementById("hud");
+    const grab = document.createElement("canvas");
+    const grabCtx = grab.getContext("2d", { alpha: false });
+    const player = new StoryboardPlayer(c2d, c3d, hud);
+
+    window.renderAt = (t) => player.renderAt(t);
+    window.renderGrab = (t, q = 0.92) => {
+      player.renderAt(t);
+      if (grab.width !== c2d.width || grab.height !== c2d.height) {
+        grab.width = c2d.width; grab.height = c2d.height;
+      }
+      const src = c3d.style.display !== "none" ? c3d : c2d;
+      grabCtx.drawImage(src, 0, 0);
+      const sc = player.findSceneAt(t);
+      if (sc && sc.callout) grabCtx.drawImage(hud, 0, 0);
+      return grab.toDataURL("image/jpeg", q).slice(23);
+    };
+    window.RENDER_READY = false;
+
+    async function boot() {
+      const resp = await fetch(sbUrl);
+      if (!resp.ok) throw new Error(`Failed to fetch storyboard: ${resp.status}`);
+      const sb = await resp.json();
+      if (!sb || !Array.isArray(sb.scenes) || !sb.scenes.length) {
+        throw new Error("Invalid storyboard payload");
+      }
+      const w = parseInt(params.get("w") || "0", 10) || null;
+      const h = parseInt(params.get("h") || "0", 10) || null;
+      player.setStoryboard(sb, w, h);
+      player.renderAt(0);
+      window.RENDER_READY = true;
+    }
+    boot();
+  </script>
+</body>
+</html>
