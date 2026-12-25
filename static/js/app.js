@@ -238,11 +238,11 @@ function syncByokUI() {
   }
   if (cardTitle && cardDesc) {
     if (isByok) {
-      cardTitle.textContent = `Cinema AI Video (${prov})`;
+      cardTitle.textContent = `Auto + BYOK (${prov})`;
       cardDesc.textContent = "Diffusion-grade video & cinema scenes via your private fal.ai, Runway, Replicate, OpenAI, or Pollinations key.";
     } else {
-      cardTitle.textContent = "Stickman Explainer (Local 3D Physics)";
-      cardDesc.textContent = "Expressive 3D stickman rigs, gravity/collision physics, dynamic cameras, voiceover & SFX — free with zero API keys.";
+      cardTitle.textContent = "Auto (Smart Context AI)";
+      cardDesc.textContent = "Automatically picks real literal scene visuals for countries/history/science or 3D stickman for cartoon physics.";
     }
   }
   const cc = $("byokCinemaControls");

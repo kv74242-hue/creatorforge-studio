@@ -656,7 +656,7 @@ def _build_scene_image_query(line: str, idx: int, topic_low: str) -> tuple[str, 
     if "engineers, doctors, and vaccines" in low:
         return "Bengaluru skyline|Vaccine vial laboratory", ai_prompt, motion
     if "missing nation reshapes" in low:
-        return "India at night from space|Earth from space Asia", ai_prompt, motion
+        return "Earth at night NASA|Blue Marble Earth space", ai_prompt, motion
 
     # Universal topic visual queries
     if re.search(r"\b(coral|reef|shipwreck|glowing reef)\b", low):

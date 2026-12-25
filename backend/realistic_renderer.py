@@ -16,7 +16,7 @@ from .media_tools import generate_ass_captions, probe_media, sanitize_stem, save
 from .story_compiler import SFX_MAP
 
 _BAD_TITLE_WORDS = re.compile(
-    r"\b(logo|icon|flag|coat of arms|emblem|seal|stamp|signature|diagram|chart|graph|pdf|svg|locator|silhouette|button|banner|placeholder|collage|montage|newspaper|cover)\b",
+    r"\b(logo|icon|flag|coat of arms|emblem|seal|stamp|signature|diagram|chart|graph|pdf|svg|locator|silhouette|button|banner|placeholder|collage|montage|newspaper|cover|spacemobile|wordmark)\b",
     re.I,
 )
 _HEADERS = {"User-Agent": "CreatorForgeStudio/1.0 (https://creatorforge.app; contact@creatorforge.app)"}
