@@ -75,7 +75,8 @@ export function buildIndiaMapVanishSet(eng, h) {
   const indiaGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 });
   const indiaMat = new THREE.MeshStandardMaterial({ map: mapTex, roughness: 0.28, metalness: 0.25, emissive: 0x1e293b, emissiveIntensity: 0.25, transparent: true, opacity: 1.0 });
   const indiaMesh = new THREE.Mesh(indiaGeo, indiaMat);
-  indiaMesh.position.set(0, 1.92, -1.2);
+  indiaMesh.position.set(0, 1.48, -1.25);
+  indiaMesh.scale.setScalar(0.78);
   indiaMesh.castShadow = true;
   eng.setGroup.add(indiaMesh);
 

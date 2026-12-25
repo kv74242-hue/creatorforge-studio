@@ -979,13 +979,13 @@ def compile_storyboard(
     if style == "rick_2d" and not script.strip() and re.search(r"\b(india|indian|bharat)\b", prompt, re.I) and re.search(r"\b(never|didn'?t|did not|without|no|existed|exist|vanish\w*|disappear\w*)\b", prompt, re.I) and not re.search(r"\b(mughals?|babur|panipat|1526|akbar|aurangzeb)\b", prompt, re.I):
         india_specs = [
             ("What if India the country suddenly vanished off the world map?", "india_map_vanish", "wide", "impact"),
-            ("Ancient scholars never give the world zero or the decimal number system.", "india_zero_math", "orbit", "bell"),
+            ("Ancient scholars never give the world zero or the decimal number system.", "india_zero_math", "wide", "bell"),
             ("Iconic monuments like the Taj Mahal never rise on the global skyline.", "india_taj_vanish", "wide", "whoosh"),
             ("Indian Ocean spice trade routes snap between Asia, Arabia, and Europe.", "india_spice_ships", "wide", "slam"),
             ("Without ISRO, nobody lands near the Moon's south pole on a tight budget.", "india_isro_moon", "wide", "whoosh"),
-            ("Global tech hubs and hospitals lose millions of engineers and lifesaving vaccines.", "india_tech_health", "orbit", "pop"),
+            ("Global tech hubs and hospitals lose millions of engineers and lifesaving vaccines.", "india_tech_health", "wide", "pop"),
             ("Towering Himalayan peaks and great monsoon rivers reshape all of South Asia.", "india_himalaya", "wide", "whoosh"),
-            ("One missing nation quietly rewrites math, spice, space, code, and medicine forever.", "india_globe_impact", "orbit", "bell"),
+            ("One missing nation quietly rewrites math, spice, space, code, and medicine forever.", "india_globe_impact", "wide", "bell"),
         ]
         scenes_i: list[dict[str, Any]] = []
         cur_i = 0.0

@@ -4680,7 +4680,7 @@ export class RickHybridEngine {
       } else if (a.kind === "indiaMapVanish") {
         const dp = clamp((progress - 0.35) / 0.55);
         a.indiaMesh.rotation.y = Math.sin(localT * 1.1) * 0.24;
-        a.indiaMesh.position.y = 1.92 + Math.sin(localT * 2.0) * 0.05;
+        a.indiaMesh.position.y = 1.48 + Math.sin(localT * 2.0) * 0.05;
         a.indiaMesh.material.opacity = 1 - dp * 0.82;
         a.rings.forEach((r, i) => {
           const s = 1 + ((localT * 0.45 + i * 0.33) % 1.0) * 0.65;
@@ -4689,7 +4689,7 @@ export class RickHybridEngine {
         });
         a.shards.forEach((sh) => {
           sh.obj.material.opacity = dp * 0.92;
-          sh.obj.position.set(sh.vx * dp * 1.35, 1.9 + sh.vy * dp * 1.1, -1.15 + sh.vz * dp);
+          sh.obj.position.set(sh.vx * dp * 1.35, 1.48 + sh.vy * dp * 1.1, -1.15 + sh.vz * dp);
           sh.obj.rotation.set(localT * 2.5, localT * 1.8, localT * 2.1);
         });
       } else if (a.kind === "indiaZeroMath") {
