@@ -390,6 +390,48 @@
             </div>
           </div>
 
+          <div id="byokCinemaControls" hidden style="display:flex; flex-direction:column; gap:10px; padding:12px; border-radius:11px; border:1px solid rgba(167,139,250,0.28); background:rgba(167,139,250,0.05);">
+            <div class="flex-row" style="justify-content:space-between;">
+              <span style="font-size:11.5px; font-weight:600; color:#ddd6fe; letter-spacing:0.04em; text-transform:uppercase;">Cinema Director Controls (BYOK)</span>
+              <span class="badge badge-violet" id="animByokEstimate">Configure a video key to estimate</span>
+            </div>
+            <div class="cols-3">
+              <div class="field">
+                <label>Cinema Style Look</label>
+                <select id="animCinemaStyle">
+                  <option value="cinematic_35mm">35mm Anamorphic Film</option>
+                  <option value="hyperreal_commercial">Hyperreal Commercial</option>
+                  <option value="dark_scifi">Dark Sci-Fi / Cyberpunk</option>
+                  <option value="pixar_3d">High-End 3D Feature</option>
+                  <option value="documentary_archival">Documentary Natural</option>
+                  <option value="anime_feature">Anime Feature Film</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Camera Motion</label>
+                <select id="animCinemaCamera">
+                  <option value="auto">Auto (From Scene)</option>
+                  <option value="dolly_in">Dolly Push-In</option>
+                  <option value="handheld_crash">Handheld Crash Zoom</option>
+                  <option value="fpv_dive">FPV Drone Dive</option>
+                  <option value="slow_orbit">Slow 360 Orbit</option>
+                  <option value="bullet_time">Bullet-Time Freeze</option>
+                  <option value="whip_pan">Whip Pan Reveal</option>
+                  <option value="crane_reveal">Crane Aerial Reveal</option>
+                  <option value="static_tripod">Static Locked Tripod</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Scene Transition</label>
+                <select id="animCinemaTransition">
+                  <option value="fade">Crossfade (0.3s)</option>
+                  <option value="fadeblack">Fade Through Black</option>
+                  <option value="cut">Hard Cut</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
           <div class="flex-row">
             <button class="btn btn-primary" id="btnBuildStoryboard" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m12 3-1.9 5.8L4 10.7l5.1 3.7L7.2 20 12 16.4 16.8 20l-1.9-5.6L20 10.7l-6.1-1.9L12 3z"/></svg>Generate Live Storyboard</button>
             <button class="btn btn-accent" id="btnRenderAnimation" style="flex:1;" disabled><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M7 5l12 7-12 7V5z"/></svg>Render Final MP4</button>
@@ -400,7 +442,10 @@
           <div class="card">
             <div class="card-title">
               <span>Live Interactive Preview</span>
-              <span class="badge badge-gold" id="animTimeBadge">0.0s / 0.0s</span>
+              <div class="flex-row" style="gap:6px;">
+                <span class="badge" id="animResBadge">9:16 &middot; 1080&times;1920</span>
+                <span class="badge badge-gold" id="animTimeBadge">0.0s / 0.0s</span>
+              </div>
             </div>
             <div class="stage" style="min-height:360px;">
               <canvas id="animCanvas2d" width="720" height="1280"></canvas>
@@ -410,19 +455,22 @@
             </div>
             <div class="sub-bar" id="animLiveSub">Generate a storyboard or pick an Example above to preview live.</div>
             <div class="flex-row">
-              <button class="btn btn-sm" id="btnAnimPrev" title="Previous Scene">⏮</button>
-              <button class="btn btn-sm" id="btnAnimPlay">▶ Play</button>
-              <button class="btn btn-sm" id="btnAnimNext" title="Next Scene">⏭</button>
+              <button class="btn btn-sm" id="btnAnimPrev" title="Previous Scene (Left Arrow)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 20 9 12l10-8v16ZM5 19V5"/></svg></button>
+              <button class="btn btn-sm" id="btnAnimPlay" title="Play / Pause (Space)"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l12 7-12 7V5z"/></svg>Play</button>
+              <button class="btn btn-sm" id="btnAnimNext" title="Next Scene (Right Arrow)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4l10 8-10 8V4ZM19 5v14"/></svg></button>
               <input class="grow" type="range" id="animScrub" min="0" max="10" step="0.05" value="0" />
             </div>
+            <div style="font-size:11px; color:var(--dim); text-align:right;">Shortcuts: Space play/pause &middot; &larr;/&rarr; step scene &middot; Esc close modal</div>
           </div>
 
           <div class="card">
-            <div class="card-title">
-              <span>Scene Storyboard</span>
-              <div class="flex-row" style="gap:6px;">
+            <div class="card-title" style="flex-wrap:wrap; gap:8px;">
+              <span style="white-space:nowrap;">Scene Storyboard</span>
+              <div class="flex-row" style="gap:5px; flex-wrap:wrap;">
+                <button class="btn btn-sm" id="btnExportSbJson" title="Export storyboard JSON">Export</button>
+                <label class="btn btn-sm" style="cursor:pointer;" title="Import saved storyboard JSON">Import<input type="file" id="importSbJsonInput" accept=".json" hidden /></label>
                 <button class="btn btn-sm" id="btnCopyScript" title="Copy full narration script">Copy Script</button>
-                <button class="btn btn-sm" id="btnAddScene">+ Add Scene</button>
+                <button class="btn btn-sm" id="btnAddScene">+ Scene</button>
               </div>
             </div>
             <div class="scroll-col" id="animSceneList">

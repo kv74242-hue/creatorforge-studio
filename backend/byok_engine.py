@@ -27,6 +27,45 @@ from .story_compiler import SFX_MAP
 
 _HEADERS = {"User-Agent": "CreatorForgeStudio/2.0"}
 
+CINEMA_STYLE_PRESETS: dict[str, dict[str, str]] = {
+    "cinematic_35mm": {
+        "label": "35mm Anamorphic Film",
+        "prompt": "anamorphic 35mm cinema film, Kodak Vision3 color science, shallow depth of field, volumetric atmospheric haze, natural film grain, theatrical lighting",
+    },
+    "hyperreal_commercial": {
+        "label": "Hyperreal Commercial",
+        "prompt": "ultra-clean luxury commercial cinematography, crisp studio key lighting, glossy specular highlights, razor-sharp focus, ARRI Alexa 65 color grading",
+    },
+    "dark_scifi": {
+        "label": "Dark Sci-Fi / Cyberpunk",
+        "prompt": "moody neo-noir sci-fi cinema, teal and amber rim lighting, rain-slick reflections, volumetric neon fog, high-contrast anamorphic lens flare",
+    },
+    "pixar_3d": {
+        "label": "High-End 3D Feature",
+        "prompt": "feature-film 3D animation, Pixar/DreamWorks quality subsurface scattering, expressive rim lighting, tactile micro-textures, soft global illumination",
+    },
+    "documentary_archival": {
+        "label": "Documentary Natural",
+        "prompt": "authentic handheld documentary cinematography, natural overcast daylight, candid realism, subtle organic 16mm grain, muted archival palette",
+    },
+    "anime_feature": {
+        "label": "Anime Feature Film",
+        "prompt": "theatrical anime film frame, Makoto Shinkai luminous skies, painted cumulus clouds, crisp golden-hour lighting, fluid dynamic camera animation",
+    },
+}
+
+CAMERA_MOTION_PRESETS: dict[str, dict[str, str]] = {
+    "auto": {"label": "Auto (From Scene)", "prompt": ""},
+    "dolly_in": {"label": "Dolly Push-In", "prompt": "smooth motorized dolly push-in towards the main subject"},
+    "handheld_crash": {"label": "Handheld Crash Zoom", "prompt": "urgent handheld cinema camera with subtle crash zoom"},
+    "fpv_dive": {"label": "FPV Drone Dive", "prompt": "sweeping high-speed FPV drone camera diving through the scene"},
+    "slow_orbit": {"label": "Slow 360 Orbit", "prompt": "smooth slow orbital camera arc around the focal subject"},
+    "bullet_time": {"label": "Bullet-Time Freeze", "prompt": "dramatic slow-motion bullet-time arc capturing suspended motion"},
+    "whip_pan": {"label": "Whip Pan Reveal", "prompt": "energetic whip-pan camera sweep revealing the environment"},
+    "crane_reveal": {"label": "Crane Aerial Reveal", "prompt": "majestic rising crane shot revealing epic scale"},
+    "static_tripod": {"label": "Static Locked Tripod", "prompt": "steady locked-off tripod composition with rich subject motion"},
+}
+
 
 def extract_byok_from_headers(headers: Any) -> dict[str, str]:
     """Extract per-request private API keys strictly in memory (never written to disk)."""
@@ -37,6 +76,9 @@ def extract_byok_from_headers(headers: Any) -> dict[str, str]:
         "render_mode": (_g("X-Render-Mode") or "local").lower(),
         "video_provider": (_g("X-Video-Provider") or "auto").lower(),
         "video_model": _g("X-Video-Model"),
+        "cinema_style": _g("X-Cinema-Style") or "cinematic_35mm",
+        "cinema_camera": _g("X-Cinema-Camera") or "auto",
+        "cinema_transition": (_g("X-Cinema-Transition") or "fade").lower(),
         "openai_key": _g("X-OpenAI-Key"),
         "gemini_key": _g("X-Gemini-Key"),
         "groq_key": _g("X-Groq-Key"),
@@ -134,14 +176,25 @@ def test_provider_key(provider: str, api_key: str) -> dict[str, Any]:
         return {"ok": False, "provider": prov, "message": f"Connection error: {exc}"}
 
 
-def build_cinema_prompt(scene: dict[str, Any], title: str) -> str:
+def build_cinema_prompt(
+    scene: dict[str, Any],
+    title: str,
+    *,
+    cinema_style: str = "cinematic_35mm",
+    camera_motion: str = "auto",
+) -> str:
+    custom_ai = str(scene.get("ai_prompt") or "").strip()
+    style_meta = CINEMA_STYLE_PRESETS.get(cinema_style) or CINEMA_STYLE_PRESETS["cinematic_35mm"]
+    cam_meta = CAMERA_MOTION_PRESETS.get(camera_motion) or CAMERA_MOTION_PRESETS["auto"]
+    if custom_ai:
+        return f"{custom_ai}. Style: {style_meta['prompt']}. No text, no watermark, no subtitles."
     narration = str(scene.get("narration") or scene.get("text") or "").strip()
-    cam = str(scene.get("camera") or "wide").replace("_", " ")
+    cam_txt = cam_meta["prompt"] or f"{str(scene.get('camera') or 'wide').replace('_', ' ')} camera movement"
     mood = str(scene.get("emotion") or "dramatic")
     return (
-        f"Ultra-detailed cinematic film shot, {cam} camera movement, {mood} lighting, "
-        f"anamorphic 35mm lens, shallow depth of field, volumetric atmosphere, photorealistic motion. "
-        f"Topic: {title}. Action: {narration}. No text, no watermark, no subtitles."
+        f"{style_meta['prompt']}. Camera: {cam_txt}. Lighting mood: {mood}. "
+        f"Visual continuity for film '{title}'. Shot action: {narration}. "
+        "No on-screen text, no watermark, no subtitles, no distorted faces."
     )
 
 
@@ -279,7 +332,7 @@ def _generate_scene_image_clip(prompt: str, provider: str, key: str, dur: float,
         [
             find_ffmpeg(), "-y", "-v", "error",
             "-loop", "1", "-i", str(img_path),
-            "-vf", f"scale={out_w * 2}:{out_h * 2}:force_original_aspect_ratio=increase,crop={out_w * 2}:{out_h * 2},{zf},eq=contrast=1.06:saturation=1.08,vignette=PI/5,format=yuv420p",
+            "-vf", f"scale={out_w * 2}:{out_h * 2}:force_original_aspect_ratio=increase,crop={out_w * 2}:{out_h * 2},{zf},eq=contrast=1.06:saturation=1.08,vignette=PI/5,noise=alls=4:allf=t,format=yuv420p",
             "-t", f"{dur:.3f}", "-r", str(fps), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-an",
             str(out_mp4),
         ],
@@ -293,8 +346,45 @@ def _fit_clip_duration(src_mp4: Path, out_mp4: Path, dur: float, out_w: int, out
         [
             find_ffmpeg(), "-y", "-v", "error",
             "-stream_loop", "-1", "-i", str(src_mp4),
-            "-vf", f"scale={out_w}:{out_h}:force_original_aspect_ratio=increase,crop={out_w}:{out_h},eq=contrast=1.04:saturation=1.06,format=yuv420p,setsar=1",
+            "-vf", f"scale={out_w}:{out_h}:force_original_aspect_ratio=increase,crop={out_w}:{out_h},eq=contrast=1.04:saturation=1.06,noise=alls=3:allf=t,format=yuv420p,setsar=1",
             "-t", f"{dur:.3f}", "-r", str(fps), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-an",
+            str(out_mp4),
+        ],
+        check=True,
+    )
+
+
+def _stitch_cinema_segments(seg_paths: list[Path], durations: list[float], transition: str, work_dir: Path, out_mp4: Path, fps: int) -> None:
+    """Concatenate scenes with optional FFmpeg xfade crossfades while preserving exact timeline duration."""
+    if len(seg_paths) == 1 or transition == "cut":
+        concat_txt = work_dir / "concat.txt"
+        concat_txt.write_text("\n".join(f"file '{p.as_posix()}'" for p in seg_paths), encoding="utf-8")
+        subprocess.run(
+            [find_ffmpeg(), "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c", "copy", str(out_mp4)],
+            check=True,
+        )
+        return
+
+    xf_type = "fadeblack" if transition == "fadeblack" else "fade"
+    fade_dur = min(0.32, min(durations) * 0.25)
+    inputs: list[str] = []
+    for p in seg_paths:
+        inputs += ["-i", str(p)]
+    fc: list[str] = []
+    prev = "[0:v]"
+    offset = 0.0
+    for i in range(1, len(seg_paths)):
+        offset += max(0.2, durations[i - 1] - fade_dur)
+        lbl = "[vx]" if i == len(seg_paths) - 1 else f"[vx{i}]"
+        fc.append(f"{prev}[{i}:v]xfade=transition={xf_type}:duration={fade_dur:.3f}:offset={offset:.3f}{lbl}")
+        prev = lbl
+    subprocess.run(
+        [
+            find_ffmpeg(), "-y", "-v", "error",
+            *inputs,
+            "-filter_complex", ";".join(fc),
+            "-map", "[vx]", "-r", str(fps),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-an",
             str(out_mp4),
         ],
         check=True,
@@ -330,13 +420,23 @@ def render_byok_cinema_pipeline(
     title = str(storyboard.get("title") or "CreatorForge Cinema Short")
     aspect = "9:16" if out_h > out_w else "16:9"
     model = byok.get("video_model") or ""
+    cinema_style = byok.get("cinema_style") or "cinematic_35mm"
+    cinema_camera = byok.get("cinema_camera") or "auto"
+    transition = (byok.get("cinema_transition") or "fade").lower()
+    if transition not in ("fade", "fadeblack", "cut"):
+        transition = "fade"
+    raw_durs = [max(0.8, float(sc.get("duration") or 3.0)) for sc in scenes]
+    fade_pad = 0.0 if (transition == "cut" or len(scenes) <= 1) else min(0.32, min(raw_durs) * 0.25)
     seg_paths: list[Path] = []
+    fit_durs: list[float] = []
 
     for idx, scene in enumerate(scenes):
-        dur = max(0.8, float(scene.get("duration") or 3.0))
+        base_dur = raw_durs[idx]
+        pad = fade_pad if idx < len(scenes) - 1 else 0.0
+        dur = round(base_dur + pad, 3)
         pct = 26 + int(52 * (idx / max(1, len(scenes))))
-        jobs.update(job_id, progress=pct, message=f"Generating scene {idx + 1}/{len(scenes)} via {provider}...")
-        c_prompt = build_cinema_prompt(scene, title)
+        jobs.update(job_id, progress=pct, message=f"Generating scene {idx + 1}/{len(scenes)} via {provider} ({cinema_style})...")
+        c_prompt = build_cinema_prompt(scene, title, cinema_style=cinema_style, camera_motion=cinema_camera)
         raw_mp4 = work_dir / f"byok_raw_{idx}.mp4"
         fit_mp4 = work_dir / f"byok_fit_{idx}.mp4"
 
@@ -353,15 +453,11 @@ def render_byok_cinema_pipeline(
             _generate_scene_image_clip(c_prompt, provider, key, dur, out_w, out_h, fps, 101 + idx * 37, work_dir, idx, fit_mp4)
 
         seg_paths.append(fit_mp4)
+        fit_durs.append(dur)
 
     jobs.update(job_id, progress=82, message="Stitching cinema video, voiceover, SFX & captions...")
-    concat_txt = work_dir / "concat.txt"
-    concat_txt.write_text("\n".join(f"file '{p.as_posix()}'" for p in seg_paths), encoding="utf-8")
     merged_v = work_dir / "merged_v.mp4"
-    subprocess.run(
-        [find_ffmpeg(), "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c", "copy", str(merged_v)],
-        check=True,
-    )
+    _stitch_cinema_segments(seg_paths, fit_durs, transition, work_dir, merged_v, fps)
 
     ass_path: Path | None = None
     if add_captions and words:
@@ -420,7 +516,16 @@ def render_byok_cinema_pipeline(
     res = probe_media(final_mp4)
     res["url"] = f"/media/animations/{final_mp4.name}"
     res["storyboard"] = storyboard
-    res["quality"] = {"score": 98, "trials": 1, "refinements": [], "engine": f"byok_{provider}", "model": model or "default"}
+    res["quality"] = {
+        "score": 98,
+        "trials": 1,
+        "refinements": [],
+        "engine": f"byok_{provider}",
+        "model": model or "default",
+        "cinema_style": cinema_style,
+        "cinema_camera": cinema_camera,
+        "transition": transition,
+    }
     sidecar = save_media_sidecar(final_mp4, quality=res["quality"], words=words)
     if sidecar.get("srt_url"):
         res["srt_url"] = sidecar["srt_url"]

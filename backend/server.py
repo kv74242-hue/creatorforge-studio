@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .anim_renderer import render_animation_job
-from .byok_engine import extract_byok_from_headers, test_provider_key
+from .byok_engine import CAMERA_MOTION_PRESETS, CINEMA_STYLE_PRESETS, extract_byok_from_headers, test_provider_key
 from .config import (
     ANIMATIONS_DIR,
     CAPTIONED_DIR,
@@ -269,6 +269,8 @@ def api_health() -> dict[str, Any]:
         "version": "2.0.0",
         "mode": "hybrid_local_byok",
         "byok_providers": ["fal", "runway", "replicate", "openai", "gemini", "groq", "pollinations"],
+        "cinema_styles": CINEMA_STYLE_PRESETS,
+        "cinema_cameras": CAMERA_MOTION_PRESETS,
         "presets": CAPTION_PRESETS,
     }
 

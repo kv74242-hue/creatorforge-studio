@@ -781,6 +781,8 @@ const RickGradeShader = {
       vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
       col *= mix(0.76, 1.04, smoothstep(1.04, 0.32, length(d)));
       col += vec3(1.0, 0.96, 0.88) * uFlash * 0.20;
+      float grain = (fract(sin(dot(vUv * 1280.0 + vec2(uFlash * 17.0, uWhip * 31.0), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.016;
+      col = clamp(col + grain, 0.0, 1.0);
       gl_FragColor = vec4(col, 1.0);
     }
   `,

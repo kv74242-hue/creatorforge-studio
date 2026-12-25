@@ -100,6 +100,9 @@ async function api(url, opts = {}) {
   headers.set("X-Render-Mode", byok.mode);
   if (byok.videoProvider) headers.set("X-Video-Provider", byok.videoProvider);
   if (byok.videoModel) headers.set("X-Video-Model", byok.videoModel);
+  if (byok.cinemaStyle) headers.set("X-Cinema-Style", byok.cinemaStyle);
+  if (byok.cinemaCamera) headers.set("X-Cinema-Camera", byok.cinemaCamera);
+  if (byok.cinemaTransition) headers.set("X-Cinema-Transition", byok.cinemaTransition);
   const keyHeaders = {
     fal: "X-Fal-Key",
     runway: "X-Runway-Key",
@@ -152,11 +155,14 @@ function bindDropZone(zoneEl, onFile) {
   });
 }
 
+const PLAY_ICO = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l12 7-12 7V5z"/></svg>Play';
+const PAUSE_ICO = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>Pause';
+
 // ---- Navigation ----
 function switchTab(name) {
   if (name !== "animate" && state.animPlaying) {
     state.animPlaying = false;
-    $("btnAnimPlay").textContent = "▶ Play";
+    $("btnAnimPlay").innerHTML = PLAY_ICO;
     if (state.animRaf) cancelAnimationFrame(state.animRaf);
   }
   document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
@@ -177,10 +183,13 @@ function loadByokConfig() {
       mode: parsed.mode === "byok" ? "byok" : "local",
       videoProvider: parsed.videoProvider || "auto",
       videoModel: parsed.videoModel || "",
+      cinemaStyle: parsed.cinemaStyle || "cinematic_35mm",
+      cinemaCamera: parsed.cinemaCamera || "auto",
+      cinemaTransition: parsed.cinemaTransition || "fade",
       keys: parsed.keys || {},
     };
   } catch (_) {
-    return { mode: "local", videoProvider: "auto", videoModel: "", keys: {} };
+    return { mode: "local", videoProvider: "auto", videoModel: "", cinemaStyle: "cinematic_35mm", cinemaCamera: "auto", cinemaTransition: "fade", keys: {} };
   }
 }
 
@@ -235,6 +244,27 @@ function syncByokUI() {
       cardDesc.textContent = "Expressive 3D stickman rigs, gravity/collision physics, dynamic cameras, voiceover & SFX — free with zero API keys.";
     }
   }
+  const cc = $("byokCinemaControls");
+  if (cc) cc.hidden = !isByok;
+  if ($("animCinemaStyle")) $("animCinemaStyle").value = cfg.cinemaStyle || "cinematic_35mm";
+  if ($("animCinemaCamera")) $("animCinemaCamera").value = cfg.cinemaCamera || "auto";
+  if ($("animCinemaTransition")) $("animCinemaTransition").value = cfg.cinemaTransition || "fade";
+  updateByokEstimate();
+}
+
+function updateByokEstimate() {
+  const est = $("animByokEstimate");
+  if (!est) return;
+  const cfg = loadByokConfig();
+  const prov = activeVideoProviderLabel(cfg);
+  if (prov === "No Key Configured") {
+    est.textContent = "Add a private video key to estimate";
+    return;
+  }
+  const n = state.storyboard && state.storyboard.scenes ? state.storyboard.scenes.length : Math.max(4, Math.round(parseInt($("animTargetSec")?.value || "35", 10) / 4));
+  const secPerScene = prov.includes("Image") || prov.includes("Flux") ? 8 : 38;
+  const mins = Math.max(1, Math.ceil((n * secPerScene) / 60));
+  est.textContent = `${n} scenes · ~${mins} min via ${prov}`;
 }
 
 function openByokModal() {
@@ -274,9 +304,11 @@ function wireByokControls() {
   }
   if ($("btnSaveByok")) {
     $("btnSaveByok").onclick = () => {
+      const prev = loadByokConfig();
       const keys = {};
       BYOK_FIELDS.forEach((p) => { keys[p] = ($(`key_${p}`)?.value || "").trim(); });
       saveByokConfig({
+        ...prev,
         mode: $("byokRenderMode").value === "byok" ? "byok" : "local",
         videoProvider: $("byokVideoProvider").value || "auto",
         videoModel: ($("byokVideoModel").value || "").trim(),
@@ -286,6 +318,17 @@ function wireByokControls() {
       notify("Private API settings saved in browser only.");
     };
   }
+  ["animCinemaStyle", "animCinemaCamera", "animCinemaTransition"].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener("change", () => {
+      const cfg = loadByokConfig();
+      if (id === "animCinemaStyle") cfg.cinemaStyle = el.value;
+      if (id === "animCinemaCamera") cfg.cinemaCamera = el.value;
+      if (id === "animCinemaTransition") cfg.cinemaTransition = el.value;
+      saveByokConfig(cfg);
+    });
+  });
   if ($("btnClearByok")) {
     $("btnClearByok").onclick = () => {
       saveByokConfig({ mode: "local", videoProvider: "auto", videoModel: "", keys: {} });
@@ -1014,6 +1057,7 @@ async function generateStoryboard() {
       }),
     });
     renderStoryboardUI();
+    updateByokEstimate();
     notify(state.storyboard.ai_powered ? "AI Director generated custom storyboard!" : "Storyboard ready!");
   } catch (err) { notify(err.message, "err"); }
   finally {
@@ -1088,9 +1132,42 @@ function jumpSceneDelta(delta) {
 $("btnAnimPrev").onclick = () => jumpSceneDelta(-1);
 $("btnAnimNext").onclick = () => jumpSceneDelta(1);
 $("animCaptionPreset").onchange = () => { if (state.storyboard) updateAnimPreview(state.animTime); };
+$("btnExportSbJson").onclick = () => {
+  if (!state.storyboard) return notify("Generate a storyboard first.", "err");
+  const blob = new Blob([JSON.stringify(state.storyboard, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${(state.storyboard.title || "storyboard").replace(/[^\w-]+/g, "_")}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  notify("Exported storyboard JSON.");
+};
+
+$("importSbJsonInput").onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  try {
+    const parsed = JSON.parse(await f.text());
+    if (!parsed || !Array.isArray(parsed.scenes) || !parsed.scenes.length) {
+      throw new Error("Invalid storyboard JSON (missing scenes).");
+    }
+    state.storyboard = parsed;
+    if (parsed.title) $("animPrompt").value = parsed.title;
+    if (parsed.aspect) $("animAspect").value = parsed.aspect;
+    renderStoryboardUI();
+    updateByokEstimate();
+    notify(`Loaded ${parsed.scenes.length} scenes from ${f.name}`);
+  } catch (err) {
+    notify(err.message, "err");
+  }
+};
+
 $("animAspect").onchange = () => {
+  const asp = $("animAspect").value;
+  if ($("animResBadge")) $("animResBadge").textContent = asp === "16:9" ? "16:9 · 1920×1080" : "9:16 · 1080×1920";
   if (state.storyboard) {
-    state.storyboard.aspect = $("animAspect").value;
+    state.storyboard.aspect = asp;
     player.setStoryboard(state.storyboard);
     updateAnimPreview(state.animTime);
   }
@@ -1099,7 +1176,7 @@ $("animAspect").onchange = () => {
 $("btnAnimPlay").onclick = () => {
   if (!state.storyboard) return;
   state.animPlaying = !state.animPlaying;
-  $("btnAnimPlay").textContent = state.animPlaying ? "⏸ Pause" : "▶ Play";
+  $("btnAnimPlay").innerHTML = state.animPlaying ? PAUSE_ICO : PLAY_ICO;
   if (state.animPlaying) {
     let lastTs = performance.now();
     const tick = (now) => {
@@ -1118,6 +1195,19 @@ $("btnAnimPlay").onclick = () => {
     cancelAnimationFrame(state.animRaf);
   }
 };
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("byokModal") && !$("byokModal").hidden) {
+    $("byokModal").hidden = true;
+    return;
+  }
+  const tag = (e.target && e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select") return;
+  if (!$("tab-animate")?.classList.contains("active") || !state.storyboard) return;
+  if (e.code === "Space") { e.preventDefault(); $("btnAnimPlay").click(); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); jumpSceneDelta(-1); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); jumpSceneDelta(1); }
+});
 
 $("btnTestVoice").onclick = async () => {
   const btn = $("btnTestVoice");

@@ -664,7 +664,15 @@ class CreatorForgeTests(unittest.TestCase):
                     "byok_stitch_test",
                     storyboard={"title": "BYOK Stitch Unit", "scenes": scenes},
                     scenes=scenes,
-                    byok={"render_mode": "byok", "video_provider": "fal", "fal_key": "mock:key", "video_model": "fal-ai/kling-video/v1.6/standard/text-to-video"},
+                    byok={
+                        "render_mode": "byok",
+                        "video_provider": "fal",
+                        "fal_key": "mock:key",
+                        "video_model": "fal-ai/kling-video/v1.6/standard/text-to-video",
+                        "cinema_style": "dark_scifi",
+                        "cinema_camera": "fpv_dive",
+                        "cinema_transition": "fade",
+                    },
                     vo_wav=vo,
                     words=words,
                     total_dur=2.4,
@@ -682,11 +690,21 @@ class CreatorForgeTests(unittest.TestCase):
                 self.assertEqual(res["height"], 1920)
                 self.assertTrue(res["has_audio"])
                 self.assertEqual(res["quality"]["engine"], "byok_fal")
+                self.assertEqual(res["quality"]["cinema_style"], "dark_scifi")
+                self.assertEqual(res["quality"]["cinema_camera"], "fpv_dive")
+                self.assertEqual(res["quality"]["transition"], "fade")
                 self.assertTrue(Path(res["path"]).stat().st_size > 15000)
+                # Confirm duration preserved across xfade crossfade overlap
+                self.assertGreaterEqual(res["duration"], 2.2)
             finally:
                 stem = Path(res["path"]).stem
                 for f in ANIMATIONS_DIR.glob(f"{stem}*"):
                     f.unlink(missing_ok=True)
+
+            from backend.byok_engine import build_cinema_prompt
+            cp = build_cinema_prompt({"narration": "A drone drops through neon rain.", "ai_prompt": "Macro raindrops hitting neon glass"}, "Neon Test", cinema_style="dark_scifi", camera_motion="fpv_dive")
+            self.assertIn("Macro raindrops", cp)
+            self.assertIn("neo-noir", cp)
 
 
 if __name__ == "__main__":
