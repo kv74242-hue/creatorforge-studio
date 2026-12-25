@@ -539,7 +539,7 @@ def render_realistic_doc_pipeline(
     ff_proc = subprocess.Popen(ff_cmd, stdin=subprocess.PIPE, stderr=log_fh)
 
     total_frames = max(1, int(round(total_dur * fps)))
-    fade_sec = 0.36
+    fade_sec = 0.65
 
     # Precompute scene index lookup
     s_bounds = [(float(s["start"]), float(s["end"])) for s in scenes]

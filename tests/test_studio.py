@@ -749,26 +749,28 @@ class CreatorForgeTests(unittest.TestCase):
         self.assertIn('"-ar", "48000"', byok_src)
 
     def test_india_country_routing_and_ai_free_retry(self) -> None:
-        sb = compile_storyboard(prompt="what if india didn't exist", style="rick_2d", target_seconds=35, script_engine="builtin")
+        sb = compile_storyboard(prompt="what if india didn't exist", style="rick_2d", target_seconds=44, script_engine="builtin")
         bgs = [s["background"] for s in sb["scenes"]]
         txt = " ".join(s["narration"] for s in sb["scenes"]).lower()
-        self.assertIn("history_map", bgs)
-        self.assertIn("heritage_monument", bgs)
-        self.assertIn("ocean", bgs)
-        self.assertIn("space", bgs)
+        self.assertEqual(bgs, ["india_map_vanish", "india_zero_math", "india_taj_vanish", "india_spice_ships", "india_isro_moon", "india_tech_health", "india_himalaya", "india_globe_impact"])
         self.assertNotIn("pushes past normal limits", txt)
         self.assertNotIn("looks completely ordinary", txt)
-        self.assertIn("1.4 billion", txt)
+        self.assertIn("isro", txt)
+        self.assertIn("taj mahal", txt)
 
     def test_auto_context_router_picks_real_visuals_for_india_and_48k_doc(self) -> None:
         from pathlib import Path
-        sb_india = compile_storyboard(prompt="What if India didn't exist?", style="auto", target_seconds=35, script_engine="builtin")
-        self.assertEqual(sb_india["style"], "realistic_doc")
-        self.assertTrue(sb_india.get("auto_reason"))
-        queries = [s.get("image_query", "") for s in sb_india["scenes"]]
-        self.assertTrue(all(bool(q) for q in queries))
-        self.assertTrue(any("Taj Mahal" in q for q in queries))
-        self.assertTrue(any("Chandrayaan" in q for q in queries))
+        sb_india = compile_storyboard(prompt="What if India didn't exist?", style="auto", target_seconds=44, script_engine="builtin")
+        self.assertEqual(sb_india["style"], "rick_2d")
+        self.assertEqual(len(sb_india["scenes"]), 8)
+        self.assertEqual(sb_india["scenes"][0]["background"], "india_map_vanish")
+        self.assertTrue(all(len(s["characters"]) == 0 for s in sb_india["scenes"]))
+        self.assertEqual(len({s["background"] for s in sb_india["scenes"]}), 8)
+
+        sb_doc = compile_storyboard(prompt="What if Japan didn't exist?", style="auto", target_seconds=35, script_engine="builtin")
+        self.assertEqual(sb_doc["style"], "realistic_doc")
+        self.assertTrue(sb_doc.get("auto_reason"))
+        self.assertTrue(all(bool(s.get("image_query")) for s in sb_doc["scenes"]))
 
         sb_stick = compile_storyboard(prompt="How a broke bartender used a midnight ATM glitch", style="auto", script_engine="builtin")
         self.assertEqual(sb_stick["style"], "rick_2d")

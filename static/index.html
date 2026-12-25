@@ -311,14 +311,18 @@
               <span>Shows actual scene-by-scene photos, maps, monuments &amp; paintings matching every narrated line</span>
             </button>
             <button class="style-card" data-style="rick_2d" type="button">
-              <b>Stickman 3D (Physics Cartoon)</b>
-              <span>Expressive 3D stickman rigs, gravity/collision physics, dynamic cameras, voiceover &amp; SFX</span>
+              <b>Stickman &amp; 3D Physics</b>
+              <span>3D motion graphics, stickman rigs, gravity/collision physics, voiceover &amp; SFX</span>
+            </button>
+            <button class="style-card" data-style="kinetic" type="button">
+              <b>Kinetic Motion Cards</b>
+              <span>Bold animated typography, data charts, stats &amp; fast fact-based explainers</span>
             </button>
           </div>
 
           <div class="seg-group" style="align-items:center;">
             <span style="font-size:12px; color:var(--muted); margin-right:4px;">Examples:</span>
-            <button class="seg-pill example-chip" data-style="auto" data-seconds="35" data-prompt="What if India didn't exist?">India Didn't Exist (Real Visuals)</button>
+            <button class="seg-pill example-chip" data-style="auto" data-seconds="44" data-prompt="What if India didn't exist?">India Didn't Exist (3D Animated)</button>
             <button class="seg-pill example-chip" data-style="rick_2d" data-seconds="48" data-prompt="What if the USA didn't exist?">USA Didn't Exist (Stickman)</button>
             <button class="seg-pill example-chip" data-style="rick_2d" data-seconds="60" data-prompt="What if the Mughals never invaded India?">Mughal India (1 Min)</button>
             <button class="seg-pill example-chip" data-style="rick_2d" data-prompt="What if you can turn invisible at will">Turn Invisible</button>
@@ -381,7 +385,7 @@
               <audio id="voiceSamplePlayer" hidden></audio>
             </div>
             <div class="field">
-              <label>Captions &amp; Music Bed</label>
+              <label>Captions, Pace &amp; Music Bed</label>
               <div class="flex-row" style="gap:6px;">
                 <select class="grow" id="animCaptionPreset">
                   <option value="rick_center" selected>Rick Clips Story (Word Pop)</option>
@@ -390,7 +394,12 @@
                   <option value="zachd">Zach D Clean</option>
                   <option value="none">No Captions</option>
                 </select>
-                <select id="animMusicBed" style="width:128px;">
+                <select id="animVoiceRate" style="width:116px;" title="Narration speed">
+                  <option value="-8">Slow (-8%)</option>
+                  <option value="-2" selected>Balanced</option>
+                  <option value="5">Fast (+5%)</option>
+                </select>
+                <select id="animMusicBed" style="width:112px;">
                   <option value="warm">Warm Bed</option>
                   <option value="tense">Tense Pulse</option>
                   <option value="none">No Music</option>

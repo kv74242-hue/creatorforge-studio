@@ -893,6 +893,9 @@ function updateAnimPreview(t) {
 }
 
 const BGS = [
+  ["india_map_vanish", "India 3D Map Vanish"], ["india_zero_math", "India Zero & Decimal Orbit"], ["india_taj_vanish", "Taj Mahal 3D Dissolve"],
+  ["india_spice_ships", "Indian Ocean Spice Ships"], ["india_isro_moon", "ISRO Chandrayaan-3 Launch"], ["india_tech_health", "India Tech & Vaccine Core"],
+  ["india_himalaya", "Himalayas & Flowing River"], ["india_globe_impact", "India Global Impact Globe"],
   ["usa_shatter", "USA Map Shatter Physics"], ["usa_colonies", "1750 Colonial Flag Slam"], ["usa_monarchy", "Royal Crown & Pendulum"],
   ["usa_ww2", "WWII Artillery Blast"], ["usa_nuke", "Fission Chain Reaction"], ["usa_soviet", "Domino Collapse Physics"],
   ["usa_space", "Space Race Launchpad"], ["usa_tech", "Falling Satellites & Phone"], ["usa_culture", "Hollywood Reel Bounce"],
@@ -1086,7 +1089,9 @@ async function generateStoryboard() {
     });
     renderStoryboardUI();
     updateByokEstimate();
-    const chosenLabel = state.storyboard.style === "realistic_doc" ? "Real Visuals (Photos/Maps)" : "Stickman 3D Physics";
+    const chosenLabel = state.storyboard.style === "realistic_doc"
+      ? "Real Visuals (Photos/Maps)"
+      : (state.storyboard.style === "kinetic" ? "Kinetic Motion Cards" : "3D Animated / Physics");
     notify(state.storyboard.auto_reason ? `Auto → ${chosenLabel}: ${state.storyboard.auto_reason}` : (state.storyboard.ai_powered ? "AI Director generated custom storyboard!" : "Storyboard ready!"), "ok", 6500);
   } catch (err) { notify(err.message, "err"); }
   finally {
@@ -1293,7 +1298,7 @@ $("btnRenderAnimation").onclick = async () => {
       body: JSON.stringify({
         storyboard: state.storyboard,
         voice: $("animVoice").value,
-        voice_rate: 10,
+        voice_rate: parseInt($("animVoiceRate")?.value ?? "-2", 10),
         custom_audio_url: state.animAudioUrl,
         add_captions: capPreset !== "none",
         caption_preset: capPreset === "none" ? "hormozi" : capPreset,

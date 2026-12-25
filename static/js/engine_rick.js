@@ -41,6 +41,16 @@ import {
   buildUsaGlobeSet,
   buildUsaDomino1776Set,
 } from "/js/engine_usa_physics.js";
+import {
+  buildIndiaMapVanishSet,
+  buildIndiaZeroMathSet,
+  buildIndiaTajVanishSet,
+  buildIndiaSpiceShipsSet,
+  buildIndiaIsroMoonSet,
+  buildIndiaTechHealthSet,
+  buildIndiaHimalayaSet,
+  buildIndiaGlobeImpactSet,
+} from "/js/engine_india_physics.js";
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -4106,6 +4116,7 @@ export class RickHybridEngine {
     else if (bg === "history_map") setKind = "history_map";
     else if (bg === "heritage_monument") setKind = "heritage_monument";
     else if (/^usa_(shatter|colonies|monarchy|ww2|nuke|soviet|space|tech|culture|dollar|globe|domino1776)$/.test(bg)) setKind = bg;
+    else if (/^india_(map_vanish|zero_math|taj_vanish|spice_ships|isro_moon|tech_health|himalaya|globe_impact)$/.test(bg)) setKind = bg;
     else if (bg === "dark_bedroom") setKind = "dark_bedroom";
     else if (bg === "kitchen_hall") setKind = "kitchen_hall";
     else if (bg === "lego_floor") setKind = "lego_floor";
@@ -4192,6 +4203,14 @@ export class RickHybridEngine {
     else if (setKind === "usa_dollar") buildUsaDollarSet(this, physicsHelpers);
     else if (setKind === "usa_globe") buildUsaGlobeSet(this, physicsHelpers);
     else if (setKind === "usa_domino1776") buildUsaDomino1776Set(this, physicsHelpers);
+    else if (setKind === "india_map_vanish") buildIndiaMapVanishSet(this, physicsHelpers);
+    else if (setKind === "india_zero_math") buildIndiaZeroMathSet(this, physicsHelpers);
+    else if (setKind === "india_taj_vanish") buildIndiaTajVanishSet(this, physicsHelpers);
+    else if (setKind === "india_spice_ships") buildIndiaSpiceShipsSet(this, physicsHelpers);
+    else if (setKind === "india_isro_moon") buildIndiaIsroMoonSet(this, physicsHelpers);
+    else if (setKind === "india_tech_health") buildIndiaTechHealthSet(this, physicsHelpers);
+    else if (setKind === "india_himalaya") buildIndiaHimalayaSet(this, physicsHelpers);
+    else if (setKind === "india_globe_impact") buildIndiaGlobeImpactSet(this, physicsHelpers);
     else if (setKind === "scenic_ocean") this._buildScenicOutdoorSet(true, txt);
     else if (setKind === "scenic_mountain") this._buildScenicOutdoorSet(false, txt);
     else this._buildJailSet(false);
@@ -4658,6 +4677,84 @@ export class RickHybridEngine {
           const ang = p.ang + localT * 1.3;
           p.obj.position.set(Math.cos(ang) * rad, 2.08 + p.elev * (0.8 + progress * 0.4), -1.95 + Math.sin(ang) * rad * 0.75);
         }
+      } else if (a.kind === "indiaMapVanish") {
+        const dp = clamp((progress - 0.35) / 0.55);
+        a.indiaMesh.rotation.y = Math.sin(localT * 1.1) * 0.24;
+        a.indiaMesh.position.y = 1.92 + Math.sin(localT * 2.0) * 0.05;
+        a.indiaMesh.material.opacity = 1 - dp * 0.82;
+        a.rings.forEach((r, i) => {
+          const s = 1 + ((localT * 0.45 + i * 0.33) % 1.0) * 0.65;
+          r.scale.setScalar(s);
+          r.material.opacity = (1 - ((localT * 0.45 + i * 0.33) % 1.0)) * 0.6;
+        });
+        a.shards.forEach((sh) => {
+          sh.obj.material.opacity = dp * 0.92;
+          sh.obj.position.set(sh.vx * dp * 1.35, 1.9 + sh.vy * dp * 1.1, -1.15 + sh.vz * dp);
+          sh.obj.rotation.set(localT * 2.5, localT * 1.8, localT * 2.1);
+        });
+      } else if (a.kind === "indiaZeroMath") {
+        a.zeroRing.rotation.y = localT * 0.95;
+        a.halo.rotation.x = Math.PI * 0.35 + localT * 0.6;
+        const peel = clamp((progress - 0.45) / 0.5);
+        a.digits.forEach((d) => {
+          const ang = d.ang + localT * 0.85;
+          const rad = 1.32 + peel * 1.1;
+          d.obj.position.set(Math.cos(ang) * rad, 1.85 + Math.sin(ang) * rad * 0.85, -1.25 + Math.sin(ang * 2) * 0.22);
+          d.obj.material.opacity = 1 - peel * 0.72;
+        });
+      } else if (a.kind === "indiaTajVanish") {
+        const dp = clamp((progress - 0.38) / 0.58);
+        a.tajGrp.rotation.y = Math.sin(localT * 0.45) * 0.14;
+        a.marble.opacity = 1 - dp * 0.78;
+        a.trim.opacity = 1 - dp * 0.78;
+        a.embers.forEach((em) => {
+          const cyc = (localT * 0.45 + em.phase) % 1.0;
+          em.obj.position.set(em.baseX + Math.sin(localT * 2 + em.phase * 6) * 0.12, 0.3 + cyc * 3.1, -1.5);
+          em.obj.material.opacity = Math.sin(cyc * Math.PI) * 0.9;
+        });
+      } else if (a.kind === "indiaSpiceShips") {
+        a.ships.forEach((s) => {
+          s.grp.position.x = s.sx + Math.sin(localT * 0.9 + s.idx) * 0.14;
+          s.grp.position.y = 0.05 + Math.sin(localT * 2.4 + s.idx * 2) * 0.06;
+          s.grp.rotation.z = Math.sin(localT * 1.9 + s.idx) * 0.07;
+        });
+        const broken = progress > 0.45;
+        a.arcDots.forEach((d, idx) => {
+          d.obj.material.color.setHex(broken ? 0xef4444 : 0xfacc15);
+          d.obj.visible = !broken || (Math.abs(idx - 4) > 1);
+          d.obj.scale.setScalar(0.85 + 0.25 * Math.sin(localT * 5 + d.t * 8));
+        });
+      } else if (a.kind === "indiaIsroMoon") {
+        const rise = ease(clamp(progress / 0.85));
+        a.rGrp.position.set(lerp(-0.68, 0.06, rise * 0.65), lerp(0.18, 2.02, rise), -1.45);
+        a.rGrp.rotation.z = -rise * 0.36;
+        a.moon.position.y = 2.18;
+        a.flame.scale.set(1, 0.85 + Math.sin(localT * 30) * 0.25, 1);
+        a.moon.rotation.y = localT * 0.25;
+        a.puffs.forEach((sf) => {
+          const cyc = (localT * 0.9 + sf.phase) % 1.0;
+          sf.obj.position.set(-0.68 + Math.sin(localT * 4 + sf.phase * 8) * 0.32 * cyc, 0.15 + cyc * 0.95, -1.4);
+          sf.obj.scale.setScalar(0.45 + cyc * 1.45);
+          sf.obj.material.opacity = (1 - cyc) * 0.65;
+        });
+      } else if (a.kind === "indiaTechHealth") {
+        a.chip.rotation.y = localT * 0.65;
+        a.chip.rotation.x = Math.sin(localT * 0.9) * 0.16;
+        a.vials.forEach((v) => {
+          const ang = v.ang + localT * 0.9;
+          v.grp.position.set(Math.cos(ang) * 1.05, 1.75 + Math.sin(ang * 2) * 0.18, -1.15 + Math.sin(ang) * 0.55);
+          v.grp.rotation.z = Math.sin(localT * 2 + v.ang) * 0.2;
+        });
+      } else if (a.kind === "indiaHimalaya") {
+        a.river.material.emissiveIntensity = 0.28 + Math.sin(localT * 3.0) * 0.14;
+      } else if (a.kind === "indiaGlobeImpact") {
+        a.globe.rotation.y = localT * 0.55;
+        a.ringS.rotation.z = localT * 0.45;
+        a.ringG.rotation.y = 0.7 - localT * 0.35;
+        a.badges.forEach((b) => {
+          const ang = b.ang + localT * 0.55;
+          b.obj.position.set(Math.cos(ang) * 1.38, 1.85 + Math.sin(ang) * 0.95, -1.45 + Math.sin(ang) * 0.45);
+        });
       } else if (a.kind === "zeroGFloat") {
         const bY = a.baseY !== undefined ? a.baseY : 0.32;
         const hG = a.heightGain !== undefined ? a.heightGain : (1.25 + (a.phase % 0.6));

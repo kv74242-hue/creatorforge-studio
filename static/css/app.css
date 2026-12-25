@@ -328,7 +328,7 @@ textarea { resize: vertical; min-height: 74px; line-height: 1.48; }
 .word-chip small { font-size: 10.5px; color: var(--dim); }
 
 /* Style Cards */
-.style-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.style-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .style-card {
   background: var(--panel-2); border: 1px solid var(--border);
   border-radius: 11px; padding: 12px 14px; cursor: pointer;

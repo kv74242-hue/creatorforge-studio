@@ -85,7 +85,7 @@ PROP_KEYWORDS = [
     (re.compile(r"\b(spark|explosion|boom|fire|heat|blast)\b", re.I), "sparks"),
 ]
 
-VALID_BACKGROUNDS = {"atm_insert", "server_room", "monitor_click", "police", "jail_corridor", "airport", "airplane", "office", "house", "tv", "jail", "lab", "studio_blue", "space", "street", "city_night", "ocean", "stage", "mountain", "dark_bedroom", "dark_alley", "eye_lab", "bright_office", "kitchen_hall", "lego_floor", "eye_macro", "skyline_office", "diner_gray", "backyard_night", "car_dash_pov", "mailbox_crash", "mirror_room", "eye_optics", "bakery_shop", "blind_street", "rain_thermal", "modern_lounge", "wave_physics", "history_map", "heritage_monument", "usa_shatter", "usa_colonies", "usa_monarchy", "usa_ww2", "usa_nuke", "usa_soviet", "usa_space", "usa_tech", "usa_culture", "usa_dollar", "usa_globe", "usa_domino1776"}
+VALID_BACKGROUNDS = {"atm_insert", "server_room", "monitor_click", "police", "jail_corridor", "airport", "airplane", "office", "house", "tv", "jail", "lab", "studio_blue", "space", "street", "city_night", "ocean", "stage", "mountain", "dark_bedroom", "dark_alley", "eye_lab", "bright_office", "kitchen_hall", "lego_floor", "eye_macro", "skyline_office", "diner_gray", "backyard_night", "car_dash_pov", "mailbox_crash", "mirror_room", "eye_optics", "bakery_shop", "blind_street", "rain_thermal", "modern_lounge", "wave_physics", "history_map", "heritage_monument", "usa_shatter", "usa_colonies", "usa_monarchy", "usa_ww2", "usa_nuke", "usa_soviet", "usa_space", "usa_tech", "usa_culture", "usa_dollar", "usa_globe", "usa_domino1776", "india_map_vanish", "india_zero_math", "india_taj_vanish", "india_spice_ships", "india_isro_moon", "india_tech_health", "india_himalaya", "india_globe_impact"}
 VALID_CAMERAS = {"wide", "medium", "closeup", "close_up", "atm_close", "low_angle", "over_shoulder", "orbit", "crane", "dolly_shock", "push", "pull", "zoom_in", "zoom_out", "pan_right", "pan_left", "shake", "slow_mo", "floor_pov", "dash_pov"}
 VALID_ACTIONS = {"talk", "walk", "run", "point", "slap", "sit", "cheer", "panic", "swipe"}
 VALID_EMOTIONS = {"neutral", "happy", "smirk", "laughing", "angry", "shocked", "sad", "serious", "squint"}
@@ -949,8 +949,12 @@ def split_script_lines(script: str) -> list[str]:
 def detect_best_visual_style(prompt: str, script: str = "") -> tuple[str, str]:
     """Context-aware router: choose literal real-scene visuals vs stickman 3D physics."""
     text = f"{prompt} {script}".lower()
+    if re.search(r"\b(india|indian|bharat)\b", text) and re.search(r"\b(never|didn'?t|did not|without|no|existed|exist|vanish\w*|disappear\w*)\b", text) and not re.search(r"\b(mughals?|babur|panipat|1526|akbar|aurangzeb)\b", text):
+        return "rick_2d", "Matched bespoke 8-scene 3D animated India explainer (map, zero math, Taj Mahal, spice ships, ISRO Moon, tech & vaccines, Himalayas, globe)."
     if re.search(r"\b(stickman|stick figure|cartoon|doodle|rick clips|domino\w*|atm glitch|bartender|turn\w*\s+invisib|noise[- ]?cancel\w*|gravity reversed)\b", text):
         return "rick_2d", "Matched animated stickman/physics explainer prompt."
+    if re.search(r"\b(top \d+|facts?|statistics|stats|percent|vs\.?|versus|ranked|ranking|tips?|habits?|lessons?|money mistakes|comparison|listicle|how much)\b", text):
+        return "kinetic", "Matched data/listicle/fact prompt — routing to Kinetic Motion Cards."
     if re.search(r"\b(india|indian|bharat|china|japan|russia|britain|france|germany|brazil|pakistan|europe|africa|asia|country|countries|nation|history|historical|mughal\w*|empire|taj mahal|monument\w*|isro|nasa|moon|mars|underwater|ocean\w*|reef|shipwreck|dinosaur\w*|animal\w*|wildlife|nature|volcano|space|galaxy|bitcoin|crypto|blockchain|economy|documentary|real|realistic|photo|medicine|vaccine|science|climate|food|culture|war|revolution)\b", text):
         return "realistic_doc", "Matched real-world/history/science topic — showing literal scene-by-scene imagery."
     return "realistic_doc", "Defaulting to literal scene-by-scene visuals matching each narrated line."
@@ -971,6 +975,49 @@ def compile_storyboard(
     auto_reason = ""
     if style == "auto" or not style:
         style, auto_reason = detect_best_visual_style(prompt, script)
+    # Direct 8-scene bespoke 3D animated explainer for "What if India didn't exist?" (no stickmen clutter, no random photos!)
+    if style == "rick_2d" and not script.strip() and re.search(r"\b(india|indian|bharat)\b", prompt, re.I) and re.search(r"\b(never|didn'?t|did not|without|no|existed|exist|vanish\w*|disappear\w*)\b", prompt, re.I) and not re.search(r"\b(mughals?|babur|panipat|1526|akbar|aurangzeb)\b", prompt, re.I):
+        india_specs = [
+            ("What if India the country suddenly vanished off the world map?", "india_map_vanish", "wide", "impact"),
+            ("Ancient scholars never give the world zero or the decimal number system.", "india_zero_math", "orbit", "bell"),
+            ("Iconic monuments like the Taj Mahal never rise on the global skyline.", "india_taj_vanish", "wide", "whoosh"),
+            ("Indian Ocean spice trade routes snap between Asia, Arabia, and Europe.", "india_spice_ships", "wide", "slam"),
+            ("Without ISRO, nobody lands near the Moon's south pole on a tight budget.", "india_isro_moon", "wide", "whoosh"),
+            ("Global tech hubs and hospitals lose millions of engineers and lifesaving vaccines.", "india_tech_health", "orbit", "pop"),
+            ("Towering Himalayan peaks and great monsoon rivers reshape all of South Asia.", "india_himalaya", "wide", "whoosh"),
+            ("One missing nation quietly rewrites math, spice, space, code, and medicine forever.", "india_globe_impact", "orbit", "bell"),
+        ]
+        scenes_i: list[dict[str, Any]] = []
+        cur_i = 0.0
+        for idx_i, (narr, bg_i, cam_i, sfx_i) in enumerate(india_specs):
+            di = round(max(4.0, len(narr.split()) / 2.2), 2)
+            scenes_i.append({
+                "id": idx_i + 1,
+                "start": round(cur_i, 2),
+                "end": round(cur_i + di, 2),
+                "duration": di,
+                "narration": narr,
+                "background": bg_i,
+                "characters": [],
+                "props": [],
+                "callout": "",
+                "camera": cam_i,
+                "slow_mo": False,
+                "sfx": sfx_i,
+                "sfx_file": SFX_MAP.get(sfx_i, "metalclick.ogg"),
+            })
+            cur_i += di
+        return {
+            "title": prompt.strip()[:60] or "What if India didn't exist?",
+            "style": "rick_2d",
+            "aspect": aspect,
+            "fps": 24,
+            "duration": round(cur_i, 2),
+            "ai_powered": True,
+            "auto_reason": auto_reason or "Matched bespoke 3D animated India explainer (zero random photos).",
+            "scenes": scenes_i,
+        }
+
     # Direct 12-scene physics-choreographed stickman showcase for "What if USA didn't exist?"
     if style == "rick_2d" and not script.strip() and re.search(r"\b(usa|united states|america)\b", prompt, re.I) and re.search(r"\b(never|didn'?t|did not|without|no|existed|exist)\b", prompt, re.I):
         usa_specs = [
