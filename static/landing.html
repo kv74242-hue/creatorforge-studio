@@ -278,7 +278,7 @@
       <div>
         <div class="eyebrow"><span class="pulse"></span>Hybrid Studio v2.0 &middot; Local Free or Private Key</div>
         <h1>Direct cinema AI videos <em>your way.</em></h1>
-        <p class="lead">Run 100% locally for free with our 3D physics stickman engine, or connect your own private API key for diffusion-grade Kling, Runway Gen-4, and Replicate video generation.</p>
+        <p class="lead">Run 100% locally for free with <strong>Cinema 2.5D Depth-Parallax</strong> (Depth Anything V2) and 3D physics explainers, or connect your own private API key for Kling, Runway Gen-4, and Replicate video generation.</p>
 
         <div class="cta-row">
           <a class="btn btn-primary btn-lg" id="heroPrimaryCta" href="/?tab=animate">
@@ -293,7 +293,7 @@
           <button type="button" data-mode="byok">BYOK Cinema AI (Private Key)</button>
         </div>
         <p class="engine-note" id="engineNote">
-          <strong>Zero API fees:</strong> Renders 1080&times;1920 3D physics stickman explainers, Edge TTS voiceover, Whisper captions, and SFX right on your machine or self-hosted server.
+          <strong>Zero API fees:</strong> Renders 1080&times;1920 Cinema 2.5D Depth-Parallax shorts (local Depth Anything V2), 3D physics explainers, Edge TTS voiceover, Whisper captions, and SFX right on your machine.
         </p>
       </div>
 
@@ -313,6 +313,7 @@
           <span class="chip">Runway &middot; Gen-4 Turbo</span>
           <span class="chip">Replicate &middot; Video-01</span>
           <span class="chip">OpenAI &amp; Gemini</span>
+          <span class="chip">Depth Anything V2 &middot; 2.5D</span>
           <span class="chip">Local 3D Physics</span>
         </div>
       </div>
@@ -332,6 +333,7 @@
           <h3>Local Free Mode</h3>
           <p>Instant zero-cost production using local Chromium WebGL, neural Edge TTS, faster-whisper alignment, and FFmpeg.</p>
           <ul class="list">
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Cinema 2.5D Depth-Parallax (local Depth Anything V2 + VFX)</li>
             <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>3D physics stickman explainer engine (gravity, dominoes, springs)</li>
             <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Zero API keys, zero credit burn, unlimited retries</li>
             <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Full Clipper, Captions, Library &amp; Publish tools included</li>
@@ -452,7 +454,7 @@
       var note = document.getElementById('engineNote');
       var cta = document.getElementById('heroPrimaryCta');
       var copy = {
-        local: '<strong>Zero API fees:</strong> Renders 1080&times;1920 3D physics stickman explainers, Edge TTS voiceover, Whisper captions, and SFX right on your machine or self-hosted server.',
+        local: '<strong>Zero API fees:</strong> Renders 1080&times;1920 Cinema 2.5D Depth-Parallax shorts (local Depth Anything V2), 3D physics explainers, Edge TTS voiceover, Whisper captions, and SFX right on your machine.',
         byok: '<strong>Cinema diffusion quality:</strong> Bring your own fal.ai (Kling / Hailuo), Runway Gen-4, Replicate, OpenAI, or Gemini key. Keys are stored only in your browser and sent per-request.'
       };
       document.querySelectorAll('.engine-switch button').forEach(function (btn) {
