@@ -1,0 +1,32 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "static",
+  "rewrites": [
+    {
+      "source": "/api/demo/video",
+      "destination": "/demo.mp4"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://YOUR-BACKEND-URL.onrender.com/api/:path*"
+    },
+    {
+      "source": "/media/:path*",
+      "destination": "https://YOUR-BACKEND-URL.onrender.com/media/:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/demo.mp4",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, immutable" }
+      ]
+    },
+    {
+      "source": "/vendor/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=604800, immutable" }
+      ]
+    }
+  ]
+}
