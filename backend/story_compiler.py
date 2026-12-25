@@ -642,7 +642,7 @@ def _build_scene_image_query(line: str, idx: int, topic_low: str) -> tuple[str, 
 
     # Pinpoint curated unique queries for India alternate history (real photos/paintings matching every line)
     if "india the country suddenly never existed" in low or "india didn't exist" in low:
-        return "Map of India|Satellite image of India", ai_prompt, motion
+        return "Geography of India|India Gate", ai_prompt, motion
     if "1.4 billion lives" in low or "south asia's map" in low:
         return "Mumbai skyline|India Gate New Delhi", ai_prompt, motion
     if "zero and decimal math" in low or "ancient scholars" in low:
@@ -652,7 +652,7 @@ def _build_scene_image_query(line: str, idx: int, topic_low: str) -> tuple[str, 
     if "indian ocean maritime routes" in low or "global spice trade" in low:
         return "Dhow sailing ship|Indian spices market", ai_prompt, motion
     if "isro" in low or "moon's south pole" in low:
-        return "Chandrayaan-3 launch|LVM3 ISRO rocket", ai_prompt, motion
+        return "LVM3|Satish Dhawan Space Centre|PSLV", ai_prompt, motion
     if "engineers, doctors, and vaccines" in low:
         return "Bengaluru skyline|Vaccine vial laboratory", ai_prompt, motion
     if "missing nation reshapes" in low:

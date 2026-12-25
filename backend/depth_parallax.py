@@ -111,6 +111,16 @@ def make_base_grid(out_w: int, out_h: int) -> tuple[np.ndarray, np.ndarray]:
     return np.meshgrid(xs, ys)
 
 
+def prepare_dof_blend(base_bgr: np.ndarray, depth_map: np.ndarray) -> np.ndarray:
+    """Pre-blend a subtle optical bokeh softening onto distant background (`depth < 0.30`)."""
+    soft = cv2.GaussianBlur(base_bgr, (0, 0), 3.4)
+    # Near (`d >= 0.30`) stays 100% razor sharp; far sky/horizon (`d -> 0`) gets gentle cinema lens DOF
+    far_w = np.clip((0.30 - depth_map) / 0.30, 0.0, 1.0) * 0.58
+    far_w3 = far_w[:, :, None]
+    out = base_bgr.astype(np.float32) * (1.0 - far_w3) + soft.astype(np.float32) * far_w3
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
 def render_parallax_frame(
     base_bgr: np.ndarray,
     depth_map: np.ndarray,
@@ -131,35 +141,35 @@ def render_parallax_frame(
 
     # Camera offset in normalized screen units + zoom factor
     if mode == "zoom_in":
-        zoom = 1.04 + 0.16 * t + whip_z
-        cam_x = 0.03 * np.sin(t * np.pi)
-        cam_y = -0.025 * t
-        dolly = 0.085 * t
+        zoom = 1.04 + 0.19 * t + whip_z
+        cam_x = 0.05 * np.sin(t * np.pi)
+        cam_y = -0.03 * t
+        dolly = 0.115 * t
     elif mode == "zoom_out":
-        zoom = 1.18 - 0.14 * t + whip_z
-        cam_x = -0.028 * np.sin(t * np.pi)
-        cam_y = 0.02 * (1.0 - t)
-        dolly = 0.085 * (1.0 - t)
+        zoom = 1.21 - 0.17 * t + whip_z
+        cam_x = -0.045 * np.sin(t * np.pi)
+        cam_y = 0.025 * (1.0 - t)
+        dolly = 0.115 * (1.0 - t)
     elif mode == "pan_right":
-        zoom = 1.07 + 0.04 * t + whip_z * 0.6
-        cam_x = -0.08 + 0.16 * t
-        cam_y = 0.01 * np.sin(t * np.pi)
-        dolly = 0.035 * t
-    elif mode == "pan_left":
-        zoom = 1.07 + 0.04 * t + whip_z * 0.6
-        cam_x = 0.08 - 0.16 * t
-        cam_y = -0.01 * np.sin(t * np.pi)
-        dolly = 0.035 * t
-    elif mode == "tilt_up":
-        zoom = 1.08 + 0.06 * t + whip_z * 0.6
-        cam_x = 0.018 * np.sin(t * np.pi)
-        cam_y = 0.065 - 0.13 * t
+        zoom = 1.08 + 0.05 * t + whip_z * 0.6
+        cam_x = -0.11 + 0.22 * t
+        cam_y = 0.012 * np.sin(t * np.pi)
         dolly = 0.05 * t
+    elif mode == "pan_left":
+        zoom = 1.08 + 0.05 * t + whip_z * 0.6
+        cam_x = 0.11 - 0.22 * t
+        cam_y = -0.012 * np.sin(t * np.pi)
+        dolly = 0.05 * t
+    elif mode == "tilt_up":
+        zoom = 1.09 + 0.07 * t + whip_z * 0.6
+        cam_x = 0.024 * np.sin(t * np.pi)
+        cam_y = 0.08 - 0.16 * t
+        dolly = 0.07 * t
     else:  # drift
-        zoom = 1.05 + 0.10 * t + whip_z
-        cam_x = -0.05 + 0.10 * t
-        cam_y = 0.03 - 0.06 * t
-        dolly = 0.06 * t
+        zoom = 1.06 + 0.12 * t + whip_z
+        cam_x = -0.07 + 0.14 * t
+        cam_y = 0.04 - 0.08 * t
+        dolly = 0.085 * t
 
     # Continuous handheld cinema breathing sway
     cam_x += float(np.sin(t_global * 0.85) * 0.010 + np.cos(t_global * 1.7) * 0.003)
@@ -193,8 +203,8 @@ def render_parallax_frame(
 
     # Apply true 3D depth parallax: near (`d->1`) moves MORE & scales slightly faster than far (`d->0`)
     centered_d = d - 0.35
-    par_x = -cam_x * centered_d * (crop_w * 0.125)
-    par_y = -cam_y * centered_d * (crop_h * 0.085)
+    par_x = -cam_x * centered_d * (crop_w * 0.165)
+    par_y = -cam_y * centered_d * (crop_h * 0.115)
     dolly_scale = 1.0 - centered_d * dolly
     map_x = (cx + (sx0 - cx) * dolly_scale + par_x).astype(np.float32)
     map_y = (cy + (sy0 - cy) * dolly_scale + par_y).astype(np.float32)

@@ -11,7 +11,7 @@ import httpx
 import numpy as np
 
 from .config import ANIMATIONS_DIR, SFX_DIR, find_ffmpeg
-from .depth_parallax import estimate_depth_map, make_base_grid, render_parallax_frame
+from .depth_parallax import estimate_depth_map, make_base_grid, prepare_dof_blend, render_parallax_frame
 from .jobs import jobs
 from .media_tools import generate_ass_captions, probe_media, sanitize_stem, save_media_sidecar
 from .story_compiler import SFX_MAP
@@ -507,8 +507,10 @@ def render_realistic_doc_pipeline(
         sources.append(src)
         sc["visual_source"] = src
         base_img = _prepare_oversampled_base(img_p, out_w, out_h)
-        bases.append(base_img)
         dm = estimate_depth_map(base_img)
+        if dm is not None:
+            base_img = prepare_dof_blend(base_img, dm)
+        bases.append(base_img)
         depths.append(dm)
         sc["depth_parallax"] = dm is not None
 
