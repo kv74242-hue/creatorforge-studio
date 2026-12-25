@@ -610,35 +610,51 @@ def _build_scene_image_query(line: str, idx: int, topic_low: str) -> tuple[str, 
     motion = motions[idx % len(motions)]
     ai_prompt = f"photorealistic cinematic documentary photography, {line}, dramatic natural lighting, 35mm film lens, ultra detailed, no text, no watermark"
 
-    # Pinpoint curated unique historical photography/painting queries for Mughal India alternate history
-    if re.search(r"\b(babur|khyber)\b", low):
-        return "Babur Mughal emperor painting|Khyber Pass mountains|Mughal miniature army", ai_prompt, motion
-    if "taj mahal" in low:
-        return "Taj Mahal sunrise Agra|Taj Mahal reflection Yamuna", ai_prompt, motion
-    if re.search(r"\b(rajput alliances|delhi sultanate|southern kings)\b", low):
-        return "Amer Fort Jaipur Rajasthan|Qutb Minar Delhi|Hampi Vijayanagara ruins", ai_prompt, motion
-    if re.search(r"\b(chola temples|sandstone palaces)\b", low):
-        return "Brihadeeswarar Temple Thanjavur|Hawa Mahal Jaipur palace", ai_prompt, motion
-    if re.search(r"\b(world gdp|fine textiles|artisans)\b", low):
-        return "Indian spice market bazaar|Banarasi silk textiles India", ai_prompt, motion
-    if re.search(r"\b(city streets|indian cuisine)\b", low):
-        return "Old Delhi Chandni Chowk street|Indian street food market", ai_prompt, motion
-    if re.search(r"\b(biryani|samosas)\b", low):
-        return "Hyderabadi biryani|Indian samosa food", ai_prompt, motion
-    if re.search(r"\b(persian loanwords|northern speech|television)\b", low):
-        return "Sanskrit palm leaf manuscript|Devanagari antique manuscript India", ai_prompt, motion
-    if re.search(r"\b(indian navies|coastal ports)\b", low):
-        return "Traditional Indian wooden dhow sailing ship|Arabian Sea sailing boat", ai_prompt, motion
-    if re.search(r"\b(himalayan mountain|fertile river)\b", low):
-        return "Himalayas glacial river valley|Ladakh green mountain valley", ai_prompt, motion
-    if re.search(r"\b(east india ships|fractured rival)\b", low):
-        return "East Indiaman sailing ship painting|17th century tall ship ocean", ai_prompt, motion
-    if re.search(r"\b(trade offices|cotton treaties)\b", low):
-        return "Antique maritime map compass|Old parchment scroll wax seal", ai_prompt, motion
-    if re.search(r"\b(maratha stone fortresses|colonial rule)\b", low):
-        return "Sindhudurg Fort Maharashtra|Raigad Fort Maratha|Murud Janjira fort", ai_prompt, motion
-    if re.search(r"\b(stopping one battle|1526 rewrites)\b", low):
-        return "Historical map of India 1600|Mughal Empire map 1526|Red Fort Delhi ramparts", ai_prompt, motion
+    # Pinpoint curated unique historical photography/painting queries ONLY when topic is actually about Mughal India
+    is_mughal_topic = bool(re.search(r"\b(mughals?|babur|panipat|1526|akbar|aurangzeb|taj mahal)\b", topic_low))
+    if is_mughal_topic:
+        if re.search(r"\b(babur|khyber)\b", low):
+            return "Babur Mughal emperor painting|Khyber Pass mountains|Mughal miniature army", ai_prompt, motion
+        if "taj mahal" in low:
+            return "Taj Mahal sunrise Agra|Taj Mahal reflection Yamuna", ai_prompt, motion
+        if re.search(r"\b(rajput alliances|delhi sultanate|southern kings)\b", low):
+            return "Amer Fort Jaipur Rajasthan|Qutb Minar Delhi|Hampi Vijayanagara ruins", ai_prompt, motion
+        if re.search(r"\b(chola temples|sandstone palaces)\b", low):
+            return "Brihadeeswarar Temple Thanjavur|Hawa Mahal Jaipur palace", ai_prompt, motion
+        if re.search(r"\b(world gdp|fine textiles|artisans)\b", low):
+            return "Indian spice market bazaar|Banarasi silk textiles India", ai_prompt, motion
+        if re.search(r"\b(city streets|indian cuisine)\b", low):
+            return "Old Delhi Chandni Chowk street|Indian street food market", ai_prompt, motion
+        if re.search(r"\b(biryani|samosas)\b", low):
+            return "Hyderabadi biryani|Indian samosa food", ai_prompt, motion
+        if re.search(r"\b(persian loanwords|northern speech|television)\b", low):
+            return "Sanskrit palm leaf manuscript|Devanagari antique manuscript India", ai_prompt, motion
+        if re.search(r"\b(indian navies|coastal ports)\b", low):
+            return "Traditional Indian wooden dhow sailing ship|Arabian Sea sailing boat", ai_prompt, motion
+        if re.search(r"\b(himalayan mountain|fertile river)\b", low):
+            return "Himalayas glacial river valley|Ladakh green mountain valley", ai_prompt, motion
+        if re.search(r"\b(east india ships|fractured rival)\b", low):
+            return "East Indiaman sailing ship painting|17th century tall ship ocean", ai_prompt, motion
+        if re.search(r"\b(trade offices|cotton treaties)\b", low):
+            return "Antique maritime map compass|Old parchment scroll wax seal", ai_prompt, motion
+        if re.search(r"\b(maratha stone fortresses|colonial rule)\b", low):
+            return "Sindhudurg Fort Maharashtra|Raigad Fort Maratha|Murud Janjira fort", ai_prompt, motion
+        if re.search(r"\b(stopping one battle|1526 rewrites)\b", low):
+            return "Historical map of India 1600|Mughal Empire map 1526|Red Fort Delhi ramparts", ai_prompt, motion
+
+    # Pinpoint curated unique queries for Roman Empire topics
+    if re.search(r"\b(roman|rome|caesar|augustus|colosseum|byzantine)\b", topic_low):
+        rome_pool = [
+            "Colosseum|Roman Forum",
+            "Roman Empire map|Roman Republic",
+            "Pantheon Rome|Arch of Constantine",
+            "Roman aqueduct|Pont du Gard",
+            "Roman road|Appian Way",
+            "Constantinople|Hagia Sophia",
+            "Roman Senate|Justinian I",
+            "Trevi Fountain|St. Peter's Basilica",
+        ]
+        return rome_pool[idx % len(rome_pool)], ai_prompt, motion
 
     # Pinpoint curated unique queries for India alternate history (real photos/paintings matching every line)
     if "india the country suddenly never existed" in low or "india didn't exist" in low:
@@ -692,17 +708,28 @@ def _build_scene_image_query(line: str, idx: int, topic_low: str) -> tuple[str, 
     if "1776 rewrites" in low:
         return "Declaration of Independence painting Trumbull|Independence Hall Philadelphia sunset", ai_prompt, motion
 
-    # Universal automatic keyword extraction for ANY other topic
+    # Universal topic-anchored keyword extraction for ANY other topic
     stop = {
         "the", "and", "that", "with", "from", "into", "about", "what", "when", "where",
         "would", "could", "should", "never", "still", "every", "turns", "their", "there",
         "inside", "across", "along", "behind", "through", "before", "after", "really",
         "imagine", "first", "instead", "today", "tomorrow", "completely", "forever",
         "seconds", "minutes", "hours", "years", "people", "world", "things", "something",
+        "wait", "global", "history", "shifts", "split", "second", "classic", "iconic",
+        "strategic", "major", "rival", "alternate", "rewrites", "centuries", "everyday",
+        "life", "earth", "busy", "modern", "entire", "local", "prosperous", "didn", "existed",
+        "exist", "fell", "fall", "without", "happens", "happened", "live", "trace", "balance",
     }
-    toks = [w for w in re.sub(r"[^\w\s]", " ", line).split() if len(w) > 3 and w.lower() not in stop]
-    primary = " ".join(toks[:4]) if toks else topic_low[:40]
-    secondary = " ".join(toks[:2]) if len(toks) >= 2 else primary
+    topic_toks = [w for w in re.sub(r"[^\w\s]", " ", topic_low).split() if len(w) > 3 and w not in stop]
+    anchor = " ".join(topic_toks[:2])
+    toks = [w for w in re.sub(r"[^\w\s]", " ", line).split() if len(w) > 3 and w.lower() not in stop and w.lower() not in topic_toks[:2]]
+    if anchor and toks:
+        primary = f"{anchor} {' '.join(toks[:2])}"
+    elif toks:
+        primary = " ".join(toks[:4])
+    else:
+        primary = anchor or topic_low[:40]
+    secondary = anchor or (" ".join(toks[:2]) if toks else primary)
     return f"{primary}|{secondary}", ai_prompt, motion
 
 

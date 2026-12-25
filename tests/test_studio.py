@@ -778,6 +778,16 @@ class CreatorForgeTests(unittest.TestCase):
         self.assertIn("loudnorm=I=-16:TP=-1.5:LRA=7,aresample=48000", doc_src)
         self.assertIn('"-ar", "48000"', doc_src)
 
+    def test_roman_empire_never_leaks_mughal_queries(self) -> None:
+        sb_rome = compile_storyboard(prompt="What if the Roman Empire never fell?", style="auto", target_seconds=36, script_engine="builtin")
+        self.assertEqual(sb_rome["style"], "realistic_doc")
+        all_q = " ".join(str(s.get("image_query") or "") for s in sb_rome["scenes"]).lower()
+        self.assertNotIn("delhi", all_q)
+        self.assertNotIn("sanskrit", all_q)
+        self.assertNotIn("devanagari", all_q)
+        self.assertIn("colosseum", all_q)
+        self.assertIn("aqueduct", all_q)
+
     def test_depth_parallax_map_and_warp(self) -> None:
         import numpy as np
         from backend.depth_parallax import estimate_depth_map, make_base_grid, render_parallax_frame
