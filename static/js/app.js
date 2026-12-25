@@ -973,7 +973,10 @@ function renderStoryboardUI() {
       </div>
       ${isByokMode ? `
       <div class="field">
-        <label style="color:#ddd6fe;">AI Cinema Prompt Override (Optional)</label>
+        <div class="flex-row" style="justify-content:space-between; gap:6px;">
+          <label style="color:#ddd6fe; margin:0;">AI Cinema Prompt Override (Optional)</label>
+          <button class="btn btn-sm" type="button" data-act="copy_ai_prompt" style="padding:3px 8px; font-size:11px;">Copy Prompt</button>
+        </div>
         <input type="text" data-f="ai_prompt" value="${escHtml(sc.ai_prompt || "")}" placeholder="Auto-directed from narration + style look, or type exact shot prompt..." />
       </div>` : ""}
       ${sb.style === "realistic_doc" ? `
@@ -1023,6 +1026,19 @@ function renderStoryboardUI() {
     const aiPromptEl = el.querySelector('[data-f="ai_prompt"]');
     if (aiPromptEl) {
       aiPromptEl.oninput = (ev) => { sc.ai_prompt = ev.target.value; };
+    }
+    const copyAiBtn = el.querySelector('[data-act="copy_ai_prompt"]');
+    if (copyAiBtn) {
+      copyAiBtn.onclick = async () => {
+        const cfg = loadByokConfig();
+        const styleLbl = ($("animCinemaStyle")?.selectedOptions?.[0]?.textContent || cfg.cinemaStyle).trim();
+        const camLbl = ($("animCinemaCamera")?.selectedOptions?.[0]?.textContent || cfg.cinemaCamera).trim();
+        const compiled = (sc.ai_prompt && sc.ai_prompt.trim())
+          ? `${sc.ai_prompt.trim()}. Style: ${styleLbl}. Camera: ${camLbl}. No text, no watermark.`
+          : `${styleLbl}. Camera: ${camLbl}. Mood: ${(sc.characters && sc.characters[0]?.emotion) || "dramatic"}. Film: '${sb.title || "Short"}'. Action: ${sc.narration}. No text, no watermark.`;
+        try { await navigator.clipboard.writeText(compiled); notify("Copied compiled cinema prompt!"); }
+        catch (_) { notify("Prompt ready to copy."); }
+      };
     }
     const imgqEl = el.querySelector('[data-f="imgq"]');
     if (imgqEl) {
