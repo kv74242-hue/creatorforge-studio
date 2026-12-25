@@ -506,6 +506,33 @@ def _offline_fallback_lines(prompt: str, style: str, target_seconds: int) -> lis
                 "Inside natural science labs, evolutionary models show small mammals staying underground.",
                 "News anchors on television show why modern cities might never have existed.",
             ]
+    elif re.search(r"\b(underwater|breathe.*water|ocean\w*|sea|submarine|shark|coral|trench|drown|gills|scuba)\b", low):
+        lines = [
+            f"{topic}?" if is_q else f"Imagine the second {cond}.",
+            "On the coastline, crowds step right into deep blue ocean waves without air tanks.",
+            "Under the open sea, explorers swim beside glowing reefs and towering shipwrecks.",
+            "Inside marine science labs, pressure gauges show how human lungs absorb dissolved oxygen.",
+            "Ocean freighters and coastal cities adapt fast as underwater travel opens wide.",
+            "Turns out the deep ocean holds far more room than all dry land combined.",
+        ]
+    elif re.search(r"\b(bitcoin|crypto\w*|blockchain|ledger|mining|wallet|ethereum|satoshi|decentralized)\b", low):
+        lines = [
+            f"{topic}?" if is_q else f"Imagine how money shifts the day {cond}.",
+            "Instead of one central bank office, thousands of servers verify every transaction together.",
+            "Every payment locks inside a public digital chain inside glowing server rooms.",
+            "On live television, market analysts track sharp price swings across global exchanges.",
+            "Inside skyline finance offices, old ledgers compete against instant borderless transfers.",
+            "One mathematical rule quietly lets strangers trade value with zero middleman.",
+        ]
+    elif re.search(r"\b(ai|artificial intelligence|robot\w*|android|chatbot|automation|neural|algorithm)\b", low):
+        lines = [
+            f"{topic}?" if is_q else f"Imagine waking up in a world where {cond}.",
+            "Inside bright server rooms, neural models process millions of signals every second.",
+            "Across busy skyline offices, automated software drafts plans, designs, and code live.",
+            "Researchers in the science lab test how fast machine accuracy keeps compounding.",
+            "On news broadcasts, anchors debate which everyday jobs vanish and which explode.",
+            "One software leap quietly rewrites how humans learn, build, and work forever.",
+        ]
     else:
         if style == "zach_3d":
             hook = f"{topic}?" if is_q else f"Have you ever wondered about {cond}?"
@@ -520,20 +547,20 @@ def _offline_fallback_lines(prompt: str, style: str, target_seconds: int) -> lis
             ]
         else:
             if is_q:
-                hook_line = f"{topic} — the real science behind it is way wilder than you think."
-                payoff_line = "One hidden rule of physics quietly explains something everyone notices every single day."
+                hook_line = f"{topic} — the surprising reality is way wilder than you think."
+                payoff_line = f"That is how one simple rule explains {subj} every single day."
             elif had_cond:
-                hook_line = f"Nobody expected what happened the day {cond} actually became real."
-                payoff_line = f"Turns out {cond} proves one small physics shift can flip our whole world."
+                hook_line = f"Nobody expected what happened the moment {cond}."
+                payoff_line = f"Turns out {cond} sets off a chain reaction nobody can ignore."
             else:
-                hook_line = f"Most people never notice the hidden chain reaction behind {topic}."
-                payoff_line = f"Turns out {subj} follows a simple rule of physics hidden right in plain sight."
+                hook_line = f"Most people completely miss what really drives {topic}."
+                payoff_line = f"Once you see how {subj} actually works, you never unsee it."
             lines = [
                 hook_line,
-                "At first everything across your living room and sunny neighborhood street looked completely normal.",
-                "Zooming closer reveals opposing pressure waves and hidden forces colliding right under our noses.",
-                "Then tests in the science lab uncovered a chain reaction accelerating millisecond by millisecond.",
-                "News anchors rushed live on television as crowds outside watched the wild breakdown unfold.",
+                f"At first, {subj} looks completely ordinary from the street outside.",
+                f"Look inside the system and the first clue about {subj} jumps right off the screen.",
+                f"Inside the lab, experts test how fast {subj} pushes past normal limits.",
+                f"News anchors break down live on television how {subj} affects everyone.",
                 payoff_line,
             ]
     return lines[:n_beats]
@@ -753,8 +780,8 @@ def _try_free_pollinations(prompt: str, style: str, target_seconds: int) -> list
     try:
         r = httpx.post(
             "https://text.pollinations.ai/openai",
-            json={"messages": [{"role": "user", "content": sys_prompt}], "model": "openai-fast", "seed": 42},
-            timeout=5.0,
+            json={"messages": [{"role": "user", "content": sys_prompt}], "model": "openai"},
+            timeout=25.0,
         )
         if r.status_code == 200:
             body = r.json()
@@ -929,7 +956,11 @@ def compile_storyboard(
         elif script_engine == "opencode" or use_opencode:
             ai_scenes = _try_opencode(prompt, style, target_seconds)
         elif script_engine == "ai_free":
-            ai_scenes = _try_cloud_api_director(prompt, style, target_seconds, byok_keys) or _try_free_pollinations(prompt, style, target_seconds)
+            ai_scenes = (
+                _try_cloud_api_director(prompt, style, target_seconds, byok_keys)
+                or _try_free_pollinations(prompt, style, target_seconds)
+                or _try_opencode(prompt, style, target_seconds)
+            )
 
     if ai_scenes:
         raw_items = ai_scenes
@@ -1067,9 +1098,35 @@ def compile_storyboard(
         else:
             pose = ""
         hero_wardrobe = str(item.get("wardrobe") or "")
+        # Pick deterministic topic-unique character styling so every video has its own distinct cast!
+        _seed_key = f"{prompt}|{script[:60]}".lower()
+        _h = sum(ord(ch) * (i + 1) for i, ch in enumerate(_seed_key))
+        _cast_palettes = [
+            ("#0d9488", "hoodie", "parted", "#f59e0b", "fro"),      # teal explorer + amber co-star
+            ("#dc2626", "suit", "parted", "#2563eb", "none"),       # crimson exec + blue co-star
+            ("#166534", "suit", "fro", "#d97706", "parted"),        # emerald strategist + gold co-star
+            ("#7c3aed", "hoodie", "none", "#ec4899", "parted"),     # violet creator + rose co-star
+            ("#0284c7", "hoodie", "parted", "#dc2626", "fro"),      # sky engineer + red co-star
+            ("#b45309", "bartender", "parted", "#334155", "none"),  # amber host + slate co-star
+            ("#be123c", "hoodie", "fro", "#0ea5e9", "parted"),      # rose scientist + cyan co-star
+        ]
+        _topic_low = f"{prompt} {line}".lower()
+        if re.search(r"\b(ocean|underwater|sea|submarine|shark|water|gills)\b", _topic_low):
+            _pal = _cast_palettes[0]
+        elif re.search(r"\b(bitcoin|crypto|finance|bank|money|market|stock|ledger)\b", _topic_low):
+            _pal = _cast_palettes[2]
+        elif re.search(r"\b(ai|robot|software|internet|server|space|mars|galaxy|quantum)\b", _topic_low):
+            _pal = _cast_palettes[3]
+        elif re.search(r"\b(history|empire|king|war|ancient|mughal|rome|dynasty)\b", _topic_low):
+            _pal = _cast_palettes[1]
+        else:
+            _pal = _cast_palettes[_h % len(_cast_palettes)]
+        _hero_col, _hero_ward, _hero_hair_def, _co_col, _co_hair_def = _pal
+
         if hero_wardrobe not in ("jail", "guard", "suit", "hoodie", "bartender"):
-            hero_wardrobe = "jail" if is_jail_line else ("guard" if is_guard_line and bg == "office" else ("suit" if bg in ("office", "airplane", "tv") else ("hoodie" if bg in ("house", "dark_bedroom", "kitchen_hall", "lego_floor", "skyline_office", "diner_gray", "backyard_night", "bright_office", "dark_alley", "mirror_room", "bakery_shop", "blind_street", "rain_thermal", "modern_lounge") else "hoodie")))
-        hero_hair = str(item.get("hair_style") or "parted")
+            hero_wardrobe = "jail" if is_jail_line else ("guard" if is_guard_line and bg == "office" else ("suit" if bg in ("office", "airplane", "tv") else _hero_ward))
+        hero_hair = str(item.get("hair_style") or _hero_hair_def)
+        hero_shirt = "#f59e0b" if is_jail_line else (str(item.get("color") or "").strip() if str(item.get("color") or "").startswith("#") else _hero_col)
         invis_val = item.get("invisible")
         if invis_val is True:
             invis_val = "ghost"
@@ -1086,8 +1143,8 @@ def compile_storyboard(
         hero_char = {
                 "id": "hero",
                 "name": "Hero",
-                "color": "#f59e0b" if is_jail_line else "#3b82f6",
-                "shirt": "#3b82f6",
+                "color": hero_shirt,
+                "shirt": hero_shirt,
                 "wardrobe": hero_wardrobe,
                 "hair_style": hero_hair,
                 "pose": pose,
@@ -1116,9 +1173,11 @@ def compile_storyboard(
             chars.append({
                 "id": "cellmate" if is_cellmate else ("guard" if is_guard_line else "other"),
                 "name": "Cellmate" if is_cellmate else ("Guard" if is_guard_line else ("Boss" if is_villain else "Friend")),
-                "color": "#f59e0b" if is_cellmate else ("#94a3b8" if is_guard_line else ("#991B1B" if is_villain else "#D97706")),
+                "color": "#f59e0b" if is_cellmate else ("#94a3b8" if is_guard_line else ("#991B1B" if is_villain else _co_col)),
+                "shirt": "#f59e0b" if is_cellmate else ("#94a3b8" if is_guard_line else ("#991B1B" if is_villain else _co_col)),
                 "wardrobe": "jail" if is_cellmate else ("guard" if is_guard_line else "suit"),
-                "hair": "fro" if is_cellmate else "",
+                "hair_style": "fro" if is_cellmate else _co_hair_def,
+                "hair": "fro" if is_cellmate else _co_hair_def,
                 "mustache": is_villain or is_guard_line,
                 "shades": is_guard_line,
                 "pose": sec_pose,

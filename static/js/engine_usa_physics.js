@@ -89,7 +89,7 @@ export function buildUsaColoniesSet(eng, h) {
   mapDeck.position.set(0, 0.10, -0.75); mapDeck.receiveShadow = true; eng.setGroup.add(mapDeck);
 
   const banner = new THREE.Mesh(makeBevelBox(2.45, 0.56, 0.08, 0.02), makeLabelMat(THREE, makeCanvasTex, "1750: DIVIDED CONTINENT", "#0f172a", "#fde047", "#f59e0b", 448, 96, 36));
-  banner.position.set(0, 2.88, -2.0); eng.setGroup.add(banner);
+  banner.position.set(0, 3.35, -2.0); eng.setGroup.add(banner);
 
   const flags = [];
   const specs = [

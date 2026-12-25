@@ -719,6 +719,35 @@ class CreatorForgeTests(unittest.TestCase):
             self.assertEqual(out, {"ok": True})
             self.assertEqual(m_exec.call_args.kwargs.get("byok"), {"render_mode": "byok", "fal_key": "k"})
 
+    def test_unique_cast_and_topic_accurate_fallback_and_48k_audio(self) -> None:
+        from pathlib import Path
+        sb_ocean = compile_storyboard(prompt="What if humans could breathe underwater?", style="rick_2d", script_engine="builtin")
+        sb_btc = compile_storyboard(prompt="How does Bitcoin actually work?", style="rick_2d", script_engine="builtin")
+        sb_ai = compile_storyboard(prompt="What if AI robots ran every city?", style="rick_2d", script_engine="builtin")
+
+        ocean_txt = " ".join(s["narration"] for s in sb_ocean["scenes"]).lower()
+        btc_txt = " ".join(s["narration"] for s in sb_btc["scenes"]).lower()
+        self.assertNotIn("opposing pressure waves", ocean_txt)
+        self.assertNotIn("opposing pressure waves", btc_txt)
+        self.assertIn("ocean", [s["background"] for s in sb_ocean["scenes"]])
+        self.assertIn("server_room", [s["background"] for s in sb_btc["scenes"]])
+
+        c_ocean = sb_ocean["scenes"][0]["characters"][0]
+        c_btc = sb_btc["scenes"][0]["characters"][0]
+        c_ai = sb_ai["scenes"][0]["characters"][0]
+        # Distinct topics must no longer recycle the exact same blue hoodie character
+        self.assertEqual(len({(c_ocean["color"], c_ocean["wardrobe"], c_ocean["hair_style"]),
+                              (c_btc["color"], c_btc["wardrobe"], c_btc["hair_style"]),
+                              (c_ai["color"], c_ai["wardrobe"], c_ai["hair_style"])}), 3)
+
+        # Ensure FFmpeg loudnorm is always followed by 48000 Hz resample so players never mute 96 kHz AAC
+        anim_src = Path("backend/anim_renderer.py").read_text(encoding="utf-8")
+        byok_src = Path("backend/byok_engine.py").read_text(encoding="utf-8")
+        self.assertIn("loudnorm=I=-16:TP=-1.5:LRA=7,aresample=48000", anim_src)
+        self.assertIn("loudnorm=I=-16:TP=-1.5:LRA=7,aresample=48000", byok_src)
+        self.assertIn('"-ar", "48000"', anim_src)
+        self.assertIn('"-ar", "48000"', byok_src)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -483,7 +483,7 @@ def render_byok_cinema_pipeline(
 
     v_filter = f"[0:v]ass='{str(ass_path).replace(chr(92), '/').replace(':', chr(92) + ':')}'[vout]" if ass_path and ass_path.exists() else "[0:v]copy[vout]"
     fc = [v_filter]
-    vo_chain = "[1:a]aresample=48000,aformat=channel_layouts=stereo,highpass=f=80,acompressor=threshold=-20dB:ratio=2.4:attack=12:release=140,loudnorm=I=-16:TP=-1.5:LRA=7"
+    vo_chain = "[1:a]aresample=48000,aformat=channel_layouts=stereo,highpass=f=80,acompressor=threshold=-20dB:ratio=2.4:attack=12:release=140,loudnorm=I=-16:TP=-1.5:LRA=7,aresample=48000"
     has_beds = bool(sfx_labels) or music_bed in ("warm", "tense")
     fc.append(f"{vo_chain},asplit=2[vo_sc][vo_mix]" if has_beds else f"{vo_chain}[vo_mix]")
     mix_sources = ["[vo_mix]"]
@@ -509,7 +509,7 @@ def render_byok_cinema_pipeline(
         "-filter_complex", ";".join(fc),
         "-map", "[vout]", "-map", "[aout]",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
+        "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
         str(final_mp4),
     ]
     subprocess.run(cmd, check=True)
