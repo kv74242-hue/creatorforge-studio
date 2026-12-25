@@ -706,6 +706,19 @@ class CreatorForgeTests(unittest.TestCase):
             self.assertIn("Macro raindrops", cp)
             self.assertIn("neo-noir", cp)
 
+    def test_render_animation_job_forwards_byok(self) -> None:
+        from unittest.mock import patch
+        from backend.anim_renderer import render_animation_job
+
+        with patch("backend.anim_renderer._execute_render_animation_job", return_value={"ok": True}) as m_exec:
+            out = render_animation_job(
+                "fwd_test",
+                storyboard={"title": "Test", "scenes": [{"id": 1, "narration": "Hi", "duration": 2.0}]},
+                byok={"render_mode": "byok", "fal_key": "k"},
+            )
+            self.assertEqual(out, {"ok": True})
+            self.assertEqual(m_exec.call_args.kwargs.get("byok"), {"render_mode": "byok", "fal_key": "k"})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -279,6 +279,7 @@ def render_animation_job(
             music_bed=music_bed,
             auto_optimize=auto_optimize,
             server_port=server_port,
+            byok=byok,
         )
     finally:
         if os.environ.get("CREATORFORGE_KEEP_TEMP") != "1":
@@ -300,6 +301,7 @@ def _execute_render_animation_job(
     music_bed: str,
     auto_optimize: bool,
     server_port: int,
+    byok: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     fps = int(storyboard.get("fps") or 24)
     aspect = storyboard.get("aspect") or "9:16"
