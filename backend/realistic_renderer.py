@@ -336,55 +336,65 @@ def _prepare_oversampled_base(img_path: Path, out_w: int, out_h: int) -> np.ndar
         y0 = max(0, int((rh - pad_h) * 0.38))
         canvas = resized[y0:y0 + pad_h, x0:x0 + pad_w]
 
-    # Unified subtle cinema color grade: richer contrast, gentle warmth & crispness
-    f = canvas.astype(np.float32)
-    f = (f - 128.0) * 1.07 + 125.0
-    f[:, :, 2] *= 1.04  # warm highlights (BGR red)
-    f[:, :, 0] *= 0.96  # subtle cool shadow balance (BGR blue)
-    return np.clip(f, 0, 255).astype(np.uint8)
+    # Unified Netflix/Vox cinema color grade: richer contrast, teal-shadow / warm-gold highlight split-tone + micro clarity
+    blur = cv2.GaussianBlur(canvas, (0, 0), 1.4)
+    sharp = cv2.addWeighted(canvas, 1.18, blur, -0.18, 0)
+    f = sharp.astype(np.float32) / 255.0
+    luma = 0.114 * f[:, :, 0] + 0.587 * f[:, :, 1] + 0.299 * f[:, :, 2]
+    # Gentle S-curve contrast lift
+    f = np.clip((f - 0.5) * 1.12 + 0.49, 0.0, 1.0)
+    # Split tone: cool teal deep shadows, warm amber sunlit highlights (BGR order)
+    shadow_w = np.clip(1.0 - luma * 2.0, 0.0, 1.0)[:, :, None]
+    hi_w = np.clip((luma - 0.42) * 1.72, 0.0, 1.0)[:, :, None]
+    f += shadow_w * np.array([0.032, 0.012, -0.016], dtype=np.float32)[None, None, :]
+    f += hi_w * np.array([-0.022, 0.014, 0.042], dtype=np.float32)[None, None, :]
+    return np.clip(f * 255.0, 0.0, 255.0).astype(np.uint8)
 
 
-def _sample_ken_burns(base: np.ndarray, out_w: int, out_h: int, progress: float, mode: str) -> np.ndarray:
-    """Extract smooth subpixel-interpolated Ken Burns crop from supersampled base canvas."""
+def _sample_ken_burns(base: np.ndarray, out_w: int, out_h: int, progress: float, mode: str, t_global: float = 0.0) -> np.ndarray:
+    """Extract smooth subpixel-interpolated cinema camera crop with organic breathing sway & entry whip-zoom."""
     bh, bw = base.shape[:2]
-    # Ease-in-out curve for cinematic documentary camera glide
     p = max(0.0, min(1.0, progress))
     t = p * p * (3.0 - 2.0 * p)
 
-    max_dx = max(0.0, bw - out_w)
-    max_dy = max(0.0, bh - out_h)
+    # Subtle energetic entry zoom-settle for seamless shot momentum
+    whip_z = 0.065 * ((1.0 - min(1.0, p / 0.12)) ** 2) if p < 0.12 else 0.0
 
     if mode == "zoom_in":
-        z = 1.0 + 0.14 * t
+        z = 1.01 + 0.18 * t + whip_z
         cw, ch = min(bw, bw / z), min(bh, bh / z)
-        cx, cy = bw * 0.5, bh * (0.48 - 0.02 * t)
+        cx, cy = bw * 0.5, bh * (0.49 - 0.03 * t)
     elif mode == "zoom_out":
-        z = 1.15 - 0.14 * t
+        z = 1.19 - 0.16 * t + whip_z
         cw, ch = min(bw, bw / z), min(bh, bh / z)
-        cx, cy = bw * 0.5, bh * 0.48
+        cx, cy = bw * 0.5, bh * 0.47
     elif mode == "pan_right":
-        cw, ch = out_w * 1.04, out_h * 1.04
+        cw, ch = out_w * 1.02, out_h * 1.02
         scale = min(bw / cw, bh / ch)
         if scale < 1.0:
             cw, ch = cw * scale, ch * scale
-        cx = cw * 0.5 + (bw - cw) * (0.08 + 0.84 * t)
-        cy = bh * 0.48
+        cx = cw * 0.5 + (bw - cw) * (0.06 + 0.88 * t)
+        cy = bh * 0.47
     elif mode == "pan_left":
-        cw, ch = out_w * 1.04, out_h * 1.04
+        cw, ch = out_w * 1.02, out_h * 1.02
         scale = min(bw / cw, bh / ch)
         if scale < 1.0:
             cw, ch = cw * scale, ch * scale
-        cx = cw * 0.5 + (bw - cw) * (0.92 - 0.84 * t)
-        cy = bh * 0.48
+        cx = cw * 0.5 + (bw - cw) * (0.94 - 0.88 * t)
+        cy = bh * 0.47
     elif mode == "tilt_up":
-        cw, ch = min(bw, out_w * 1.08), min(bh, out_h * 1.08)
+        cw, ch = min(bw, out_w * 1.06), min(bh, out_h * 1.06)
         cx = bw * 0.5
-        cy = ch * 0.5 + max(0.0, bh - ch) * (0.90 - 0.80 * t)
+        cy = ch * 0.5 + max(0.0, bh - ch) * (0.92 - 0.84 * t)
     else:  # drift
-        z = 1.03 + 0.09 * t
+        z = 1.04 + 0.11 * t + whip_z
         cw, ch = min(bw, bw / z), min(bh, bh / z)
-        cx = cw * 0.5 + max(0.0, bw - cw) * (0.25 + 0.50 * t)
-        cy = ch * 0.5 + max(0.0, bh - ch) * (0.55 - 0.25 * t)
+        cx = cw * 0.5 + max(0.0, bw - cw) * (0.22 + 0.56 * t)
+        cy = ch * 0.5 + max(0.0, bh - ch) * (0.56 - 0.28 * t)
+
+    # Organic cinema handheld breathing sway (continuous across frames)
+    cx += np.sin(t_global * 0.85) * out_w * 0.008 + np.cos(t_global * 1.7) * out_w * 0.0025
+    cy += np.cos(t_global * 0.72) * out_h * 0.006 + np.sin(t_global * 1.4) * out_h * 0.002
 
     # Enforce output aspect ratio inside crop window
     dst_ar = out_w / max(1, out_h)
@@ -401,6 +411,53 @@ def _sample_ken_burns(base: np.ndarray, out_w: int, out_h: int, progress: float,
     sy = out_h / ch
     mat = np.array([[sx, 0.0, -x0 * sx], [0.0, sy, -y0 * sy]], dtype=np.float32)
     return cv2.warpAffine(base, mat, (out_w, out_h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+
+
+def _init_cinema_particles(out_w: int, out_h: int, seed: int, count: int = 26) -> list[tuple[float, float, float, float, float, tuple[int, int, int]]]:
+    """Generate continuous floating warm golden/cyan bokeh particles spanning all scenes."""
+    rng = np.random.default_rng(seed + 77)
+    palette = [(115, 210, 255), (165, 225, 255), (255, 210, 140), (200, 240, 255)]
+    parts = []
+    for i in range(count):
+        bx = float(rng.uniform(0.0, out_w))
+        by = float(rng.uniform(0.0, out_h))
+        r = float(rng.uniform(out_w * 0.004, out_w * 0.018))
+        vx = float(rng.uniform(-16.0, 22.0))
+        vy = float(rng.uniform(-34.0, -12.0))
+        col = palette[i % len(palette)]
+        parts.append((bx, by, r, vx, vy, col))
+    return parts
+
+
+def _composite_cinema_fx(
+    frame: np.ndarray,
+    t: float,
+    leak_strength: float,
+    particles: list[tuple[float, float, float, float, float, tuple[int, int, int]]],
+    leak_grad_x: np.ndarray,
+) -> np.ndarray:
+    """Fast continuous atmospheric bokeh particles + warm anamorphic transition light leak."""
+    h, w = frame.shape[:2]
+    # Draw soft bokeh particles on a downscaled overlay (4x faster & naturally blurred!)
+    ow, oh = max(1, w // 4), max(1, h // 4)
+    ov = np.zeros((oh, ow, 3), dtype=np.uint8)
+    for bx, by, r, vx, vy, col in particles:
+        px = int(((bx + vx * t + np.sin(t * 0.9 + by * 0.01) * 18.0) % w) * 0.25)
+        py = int(((by + vy * t) % h) * 0.25)
+        rr = max(1, int(round(r * 0.25)))
+        pulse = 0.55 + 0.45 * np.sin(t * 2.1 + bx * 0.02)
+        c = (int(col[0] * pulse * 0.52), int(col[1] * pulse * 0.52), int(col[2] * pulse * 0.52))
+        cv2.circle(ov, (px, py), rr, c, -1, lineType=cv2.LINE_AA)
+    ov = cv2.GaussianBlur(ov, (0, 0), 2.2)
+    ov_full = cv2.resize(ov, (w, h), interpolation=cv2.INTER_LINEAR)
+    out = cv2.add(frame, ov_full)
+
+    # Subtle warm anamorphic flare sweep right across transitions
+    if leak_strength > 0.01:
+        amp = float(min(1.0, leak_strength)) * 0.42
+        leak = (leak_grad_x * amp).astype(np.uint8)
+        out = cv2.add(out, leak)
+    return out
 
 
 def _build_vignette_mask(out_w: int, out_h: int) -> np.ndarray:
@@ -545,6 +602,13 @@ def render_realistic_doc_pipeline(
     s_bounds = [(float(s["start"]), float(s["end"])) for s in scenes]
     motions = [str(s.get("motion") or _MOTION_CYCLE[idx % len(_MOTION_CYCLE)]) for idx, s in enumerate(scenes)]
 
+    # Precompute continuous bokeh particle field + warm anamorphic transition flare gradient
+    particles = _init_cinema_particles(out_w, out_h, topic_seed, count=28)
+    gx = np.linspace(0.0, 1.0, out_w, dtype=np.float32)
+    gy = np.linspace(0.0, 1.0, out_h, dtype=np.float32)
+    flare_m = np.exp(-((gx[None, :] - 0.22) ** 2) / 0.14) * np.exp(-((gy[:, None] - 0.38) ** 2) / 0.22)
+    leak_grad_x = (flare_m[:, :, None] * np.array([35.0, 130.0, 255.0], dtype=np.float32)[None, None, :]).astype(np.float32)
+
     try:
         for fn in range(total_frames):
             t = fn / fps
@@ -556,15 +620,21 @@ def render_realistic_doc_pipeline(
             st_t, en_t = s_bounds[cur_i]
             dur = max(0.2, en_t - st_t)
             prog = max(0.0, min(1.0, (t - st_t) / dur))
-            frame = _sample_ken_burns(bases[cur_i], out_w, out_h, prog, motions[cur_i])
+            frame = _sample_ken_burns(bases[cur_i], out_w, out_h, prog, motions[cur_i], t_global=t)
 
-            # Smoothstep cross-dissolve into next scene over the final 0.65s
+            # Smoothstep cross-dissolve into next scene + gentle warm flare pulse across cut
             rem = en_t - t
+            leak_s = 0.0
             if cur_i + 1 < len(scenes) and rem < fade_sec:
                 lin = max(0.0, min(1.0, 1.0 - rem / fade_sec))
                 alpha = lin * lin * (3.0 - 2.0 * lin)
-                nxt_frame = _sample_ken_burns(bases[cur_i + 1], out_w, out_h, 0.04 * lin, motions[cur_i + 1])
+                nxt_frame = _sample_ken_burns(bases[cur_i + 1], out_w, out_h, 0.04 * lin, motions[cur_i + 1], t_global=t)
                 frame = cv2.addWeighted(frame, 1.0 - alpha, nxt_frame, alpha, 0.0)
+                leak_s = float(np.sin(lin * np.pi)) * 0.85
+            elif cur_i > 0 and (t - st_t) < 0.35:
+                leak_s = float(1.0 - (t - st_t) / 0.35) * 0.32
+
+            frame = _composite_cinema_fx(frame, t, leak_s, particles, leak_grad_x)
 
             assert ff_proc.stdin is not None
             ff_proc.stdin.write(frame.tobytes())
