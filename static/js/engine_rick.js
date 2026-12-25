@@ -4677,11 +4677,16 @@ export class RickHybridEngine {
           const ang = p.ang + localT * 1.3;
           p.obj.position.set(Math.cos(ang) * rad, 2.08 + p.elev * (0.8 + progress * 0.4), -1.95 + Math.sin(ang) * rad * 0.75);
         }
+      } else if (a.kind === "indiaBokeh") {
+        for (const it of a.items) {
+          it.obj.position.y = it.by + Math.sin(localT * it.sp + it.ph) * 0.22;
+          it.obj.position.x = it.bx + Math.cos(localT * it.sp * 0.7 + it.ph) * 0.14;
+        }
       } else if (a.kind === "indiaMapVanish") {
         const dp = clamp((progress - 0.35) / 0.55);
         a.indiaMesh.rotation.y = Math.sin(localT * 1.1) * 0.24;
         a.indiaMesh.position.y = 1.48 + Math.sin(localT * 2.0) * 0.05;
-        a.indiaMesh.material.opacity = 1 - dp * 0.82;
+        if (a.indiaMat) a.indiaMat.opacity = 1 - dp * 0.82;
         a.rings.forEach((r, i) => {
           const s = 1 + ((localT * 0.45 + i * 0.33) % 1.0) * 0.65;
           r.scale.setScalar(s);
@@ -4698,8 +4703,8 @@ export class RickHybridEngine {
         const peel = clamp((progress - 0.45) / 0.5);
         a.digits.forEach((d) => {
           const ang = d.ang + localT * 0.85;
-          const rad = 1.32 + peel * 1.1;
-          d.obj.position.set(Math.cos(ang) * rad, 1.85 + Math.sin(ang) * rad * 0.85, -1.25 + Math.sin(ang * 2) * 0.22);
+          const rad = 1.12 + peel * 0.92;
+          d.obj.position.set(Math.cos(ang) * rad, 1.54 + Math.sin(ang) * rad * 0.78, -1.25 + Math.sin(ang * 2) * 0.20);
           d.obj.material.opacity = 1 - peel * 0.72;
         });
       } else if (a.kind === "indiaTajVanish") {
@@ -4707,6 +4712,8 @@ export class RickHybridEngine {
         a.tajGrp.rotation.y = Math.sin(localT * 0.45) * 0.14;
         a.marble.opacity = 1 - dp * 0.78;
         a.trim.opacity = 1 - dp * 0.78;
+        if (a.recess) a.recess.opacity = 1 - dp * 0.78;
+        if (a.innerGlow && a.innerGlow.material) a.innerGlow.material.opacity = (1 - dp * 0.78) * 0.42;
         a.embers.forEach((em) => {
           const cyc = (localT * 0.45 + em.phase) % 1.0;
           em.obj.position.set(em.baseX + Math.sin(localT * 2 + em.phase * 6) * 0.12, 0.3 + cyc * 3.1, -1.5);
@@ -4726,9 +4733,9 @@ export class RickHybridEngine {
         });
       } else if (a.kind === "indiaIsroMoon") {
         const rise = ease(clamp(progress / 0.85));
-        a.rGrp.position.set(lerp(-0.68, 0.06, rise * 0.65), lerp(0.18, 2.02, rise), -1.45);
-        a.rGrp.rotation.z = -rise * 0.36;
-        a.moon.position.y = 2.18;
+        a.rGrp.position.set(lerp(-0.68, 0.04, rise * 0.65), lerp(0.18, 1.48, rise), -1.45);
+        a.rGrp.rotation.z = -rise * 0.38;
+        a.moon.position.y = 2.04;
         a.flame.scale.set(1, 0.85 + Math.sin(localT * 30) * 0.25, 1);
         a.moon.rotation.y = localT * 0.25;
         a.puffs.forEach((sf) => {
@@ -4742,7 +4749,7 @@ export class RickHybridEngine {
         a.chip.rotation.x = Math.sin(localT * 0.9) * 0.16;
         a.vials.forEach((v) => {
           const ang = v.ang + localT * 0.9;
-          v.grp.position.set(Math.cos(ang) * 1.05, 1.75 + Math.sin(ang * 2) * 0.18, -1.15 + Math.sin(ang) * 0.55);
+          v.grp.position.set(Math.cos(ang) * 1.24, 0.98 + Math.sin(ang * 2) * 0.12, -1.10 + Math.sin(ang) * 0.45);
           v.grp.rotation.z = Math.sin(localT * 2 + v.ang) * 0.2;
         });
       } else if (a.kind === "indiaHimalaya") {
@@ -4753,7 +4760,7 @@ export class RickHybridEngine {
         a.ringG.rotation.y = 0.7 - localT * 0.35;
         a.badges.forEach((b) => {
           const ang = b.ang + localT * 0.55;
-          b.obj.position.set(Math.cos(ang) * 1.38, 1.85 + Math.sin(ang) * 0.95, -1.45 + Math.sin(ang) * 0.45);
+          b.obj.position.set(Math.cos(ang) * 1.12, 1.56 + Math.sin(ang) * 0.52, -1.55 + Math.sin(ang) * 1.06);
         });
       } else if (a.kind === "zeroGFloat") {
         const bY = a.baseY !== undefined ? a.baseY : 0.32;
@@ -4875,7 +4882,7 @@ export class RickHybridEngine {
     }
 
     const grade = String(sceneData.grade || "").toLowerCase();
-    this.gradePass.uniforms.uWhip.value = (!this._sameSetCut && progress < 0.022) ? (1 - progress / 0.022) * 0.12 : 0;
+    this.gradePass.uniforms.uWhip.value = (!this._sameSetCut && progress < 0.048) ? (1 - progress / 0.048) * 0.18 : 0;
     this.gradePass.uniforms.uGray.value = grade === "live_gray" ? ease(clamp((progress - 0.22) * 1.65)) * 0.96 : (grade === "grayscale" ? 0.94 : 0);
     this.gradePass.uniforms.uNight.value = grade === "night_vision" ? 0.24 : 0;
     this.gradePass.uniforms.uFlash.value = grade === "blinding" ? (0.34 + Math.sin(localT * 8.0) * 0.14) : (grade === "headbeam_flash" ? ease(clamp((progress - 0.65) * 2.8)) * 0.85 : 0);

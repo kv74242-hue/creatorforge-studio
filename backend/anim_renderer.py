@@ -339,9 +339,9 @@ def _execute_render_animation_job(
         is_rick_andrew = (storyboard.get("style") == "rick_2d") and ("andrew" in (voice or "").lower())
         vo_filter = (
             "aresample=48000,asetrate=48000*0.91,aresample=48000,atempo=1.0989,"
-            "silenceremove=stop_periods=-1:stop_duration=0.22:stop_threshold=-49dB"
+            "silenceremove=stop_periods=-1:stop_duration=0.11:stop_threshold=-44dB"
             if is_rick_andrew
-            else "silenceremove=stop_periods=-1:stop_duration=0.22:stop_threshold=-49dB"
+            else "silenceremove=stop_periods=-1:stop_duration=0.11:stop_threshold=-44dB"
         )
         subprocess.run(
             [
@@ -351,7 +351,7 @@ def _execute_render_animation_job(
             ],
             check=True,
         )
-        total_dur = round(max(1.5, float(probe_media(vo_wav)["duration"] or 3.0) + 0.55), 3)
+        total_dur = round(max(1.5, float(probe_media(vo_wav)["duration"] or 3.0) + 0.30), 3)
         # Pad tiny tail breath so final frame never cuts abruptly on final syllable
         padded_final = work_dir / "vo_pad.wav"
         subprocess.run(
