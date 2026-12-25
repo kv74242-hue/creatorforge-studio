@@ -1207,12 +1207,19 @@ $("animAspect").onchange = () => {
   }
 };
 
-function speakPreviewLine(text) {
+function speakPreviewContinuous(startIdx = 0) {
   try {
-    if (!$("chkPreviewVoice")?.checked || !("speechSynthesis" in window) || !text) return;
+    if (!$("chkPreviewVoice")?.checked || !("speechSynthesis" in window) || !state.storyboard?.scenes?.length) return;
     window.speechSynthesis.cancel();
+    const text = state.storyboard.scenes
+      .slice(Math.max(0, startIdx))
+      .map((s) => String(s.narration || "").trim())
+      .filter(Boolean)
+      .join(" ");
+    if (!text) return;
     const u = new SpeechSynthesisUtterance(text);
-    u.rate = 1.06;
+    const ratePct = parseFloat($("animVoiceRate")?.value || "-2") || 0;
+    u.rate = Math.max(0.75, Math.min(1.4, 1.0 + ratePct / 100));
     window.speechSynthesis.speak(u);
   } catch (_) {}
 }
@@ -1223,17 +1230,17 @@ $("btnAnimPlay").onclick = () => {
   $("btnAnimPlay").innerHTML = state.animPlaying ? PAUSE_ICO : PLAY_ICO;
   if (state.animPlaying) {
     let lastTs = performance.now();
-    let lastSpokenId = null;
+    const curSc0 = player.findSceneAt(state.animTime);
+    const startIdx = curSc0 ? Math.max(0, state.storyboard.scenes.findIndex((s) => s.id === curSc0.id)) : 0;
+    speakPreviewContinuous(startIdx);
     const tick = (now) => {
       if (!state.animPlaying) return;
       const dt = (now - lastTs) / 1000;
       lastTs = now;
       state.animTime += dt;
-      if (state.animTime >= state.storyboard.duration) { state.animTime = 0; lastSpokenId = null; }
-      const curSc = player.findSceneAt(state.animTime);
-      if (curSc && curSc.id !== lastSpokenId) {
-        lastSpokenId = curSc.id;
-        speakPreviewLine(curSc.narration);
+      if (state.animTime >= state.storyboard.duration) {
+        state.animTime = 0;
+        speakPreviewContinuous(0);
       }
       $("animScrub").value = state.animTime;
       $("animTimeBadge").textContent = `${state.animTime.toFixed(1)}s / ${state.storyboard.duration.toFixed(1)}s`;

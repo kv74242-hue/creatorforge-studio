@@ -558,11 +558,12 @@ def render_realistic_doc_pipeline(
             prog = max(0.0, min(1.0, (t - st_t) / dur))
             frame = _sample_ken_burns(bases[cur_i], out_w, out_h, prog, motions[cur_i])
 
-            # Smooth cross-dissolve into next scene over the final 0.36s
+            # Smoothstep cross-dissolve into next scene over the final 0.65s
             rem = en_t - t
             if cur_i + 1 < len(scenes) and rem < fade_sec:
-                alpha = max(0.0, min(1.0, 1.0 - rem / fade_sec))
-                nxt_frame = _sample_ken_burns(bases[cur_i + 1], out_w, out_h, 0.02 * (1.0 - rem / fade_sec), motions[cur_i + 1])
+                lin = max(0.0, min(1.0, 1.0 - rem / fade_sec))
+                alpha = lin * lin * (3.0 - 2.0 * lin)
+                nxt_frame = _sample_ken_burns(bases[cur_i + 1], out_w, out_h, 0.04 * lin, motions[cur_i + 1])
                 frame = cv2.addWeighted(frame, 1.0 - alpha, nxt_frame, alpha, 0.0)
 
             assert ff_proc.stdin is not None

@@ -4733,8 +4733,8 @@ export class RickHybridEngine {
         });
       } else if (a.kind === "indiaIsroMoon") {
         const rise = ease(clamp(progress / 0.85));
-        a.rGrp.position.set(lerp(-0.68, 0.04, rise * 0.65), lerp(0.18, 1.48, rise), -1.45);
-        a.rGrp.rotation.z = -rise * 0.38;
+        a.rGrp.position.set(lerp(-0.68, -0.02, rise * 0.65), lerp(0.10, 1.18, rise), -1.45);
+        a.rGrp.rotation.z = -rise * 0.36;
         a.moon.position.y = 2.04;
         a.flame.scale.set(1, 0.85 + Math.sin(localT * 30) * 0.25, 1);
         a.moon.rotation.y = localT * 0.25;
@@ -4745,8 +4745,8 @@ export class RickHybridEngine {
           sf.obj.material.opacity = (1 - cyc) * 0.65;
         });
       } else if (a.kind === "indiaTechHealth") {
-        a.chip.rotation.y = localT * 0.65;
-        a.chip.rotation.x = Math.sin(localT * 0.9) * 0.16;
+        a.chip.rotation.y = Math.sin(localT * 1.15) * 0.34;
+        a.chip.rotation.x = Math.sin(localT * 0.85) * 0.14;
         a.vials.forEach((v) => {
           const ang = v.ang + localT * 0.9;
           v.grp.position.set(Math.cos(ang) * 1.24, 0.98 + Math.sin(ang * 2) * 0.12, -1.10 + Math.sin(ang) * 0.45);
@@ -4945,6 +4945,18 @@ export class RickHybridEngine {
     this.setGroup.add(lampPole, lampGlobe, benchGroup);
     this._addStreetTree(-2.1, 0, -2.5, 1.25, false);
     this._addStreetTree(2.0, 0, -2.6, 1.35, false);
+    const ambItems = [];
+    const ambGeo = new THREE.SphereGeometry(0.032, 6, 6);
+    const ambMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7, transparent: true, opacity: 0.38 });
+    for (let ai = 0; ai < 14; ai++) {
+      const m = new THREE.Mesh(ambGeo, ambMat);
+      const bx = -2.2 + ((ai * 0.61) % 4.4);
+      const by = 0.6 + ((ai * 0.43) % 2.4);
+      m.position.set(bx, by, -1.6 - (ai % 3) * 0.6);
+      this.setGroup.add(m);
+      ambItems.push({ obj: m, bx, by, sp: 0.55 + (ai % 4) * 0.18, ph: ai * 0.9 });
+    }
+    this.animObjs.push({ kind: "indiaBokeh", items: ambItems });
 
     // Parked hatchback + street cone (both lift off in Zero-G scenes!)
     const streetCar = new THREE.Group();
@@ -5005,6 +5017,7 @@ export class RickHybridEngine {
         puff.scale.set(1.25, 0.72, 0.85); puff.position.set(ox, oy, 0); cl.add(puff);
       }
       cl.position.set(cx, cy, cz); cl.scale.setScalar(cs); this.setGroup.add(cl);
+      this.animObjs.push({ kind: "indiaBokeh", items: [{ obj: cl, bx: cx, by: cy, sp: 0.42 + cs * 0.1, ph: cx * 1.7 }] });
     }
     if (isOcean) {
       const waveMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.24 });
