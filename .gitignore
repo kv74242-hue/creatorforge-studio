@@ -12,5 +12,6 @@ data/animations/
 data/captioned/
 data/temp/
 data/accounts/
+data/models/
 .DS_Store
 Thumbs.db

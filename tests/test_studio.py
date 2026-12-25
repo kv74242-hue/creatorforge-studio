@@ -761,11 +761,10 @@ class CreatorForgeTests(unittest.TestCase):
     def test_auto_context_router_picks_real_visuals_for_india_and_48k_doc(self) -> None:
         from pathlib import Path
         sb_india = compile_storyboard(prompt="What if India didn't exist?", style="auto", target_seconds=44, script_engine="builtin")
-        self.assertEqual(sb_india["style"], "rick_2d")
+        self.assertEqual(sb_india["style"], "realistic_doc")
         self.assertEqual(len(sb_india["scenes"]), 8)
-        self.assertEqual(sb_india["scenes"][0]["background"], "india_map_vanish")
-        self.assertTrue(all(len(s["characters"]) == 0 for s in sb_india["scenes"]))
-        self.assertEqual(len({s["background"] for s in sb_india["scenes"]}), 8)
+        self.assertTrue(all(bool(s.get("image_query")) for s in sb_india["scenes"]))
+        self.assertTrue(sb_india.get("auto_reason"))
 
         sb_doc = compile_storyboard(prompt="What if Japan didn't exist?", style="auto", target_seconds=35, script_engine="builtin")
         self.assertEqual(sb_doc["style"], "realistic_doc")
@@ -778,6 +777,21 @@ class CreatorForgeTests(unittest.TestCase):
         doc_src = Path("backend/realistic_renderer.py").read_text(encoding="utf-8")
         self.assertIn("loudnorm=I=-16:TP=-1.5:LRA=7,aresample=48000", doc_src)
         self.assertIn('"-ar", "48000"', doc_src)
+
+    def test_depth_parallax_map_and_warp(self) -> None:
+        import numpy as np
+        from backend.depth_parallax import estimate_depth_map, make_base_grid, render_parallax_frame
+        img = np.zeros((320, 180, 3), dtype=np.uint8)
+        img[80:280, 40:140] = (180, 190, 210)
+        dm = estimate_depth_map(img)
+        if dm is not None:
+            self.assertEqual(dm.shape, (320, 180))
+            self.assertEqual(dm.dtype, np.float32)
+            self.assertGreaterEqual(float(dm.min()), 0.0)
+            self.assertLessEqual(float(dm.max()), 1.0)
+            grid = make_base_grid(144, 256)
+            out = render_parallax_frame(img, dm, grid, 144, 256, 0.5, "pan_right", t_global=1.2)
+            self.assertEqual(out.shape, (256, 144, 3))
 
 
 if __name__ == "__main__":

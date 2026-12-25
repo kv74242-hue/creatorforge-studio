@@ -950,7 +950,7 @@ def detect_best_visual_style(prompt: str, script: str = "") -> tuple[str, str]:
     """Context-aware router: choose literal real-scene visuals vs stickman 3D physics."""
     text = f"{prompt} {script}".lower()
     if re.search(r"\b(india|indian|bharat)\b", text) and re.search(r"\b(never|didn'?t|did not|without|no|existed|exist|vanish\w*|disappear\w*)\b", text) and not re.search(r"\b(mughals?|babur|panipat|1526|akbar|aurangzeb)\b", text):
-        return "rick_2d", "Matched bespoke 8-scene 3D animated India explainer (map, zero math, Taj Mahal, spice ships, ISRO Moon, tech & vaccines, Himalayas, globe)."
+        return "realistic_doc", "Matched India alternate-history topic — routing to Cinema 2.5D Depth-Parallax (pick 3D Animated anytime for custom motion-graphics scenes)."
     if re.search(r"\b(stickman|stick figure|cartoon|doodle|rick clips|domino\w*|atm glitch|bartender|turn\w*\s+invisib|noise[- ]?cancel\w*|gravity reversed)\b", text):
         return "rick_2d", "Matched animated stickman/physics explainer prompt."
     if re.search(r"\b(top \d+|facts?|statistics|stats|percent|vs\.?|versus|ranked|ranking|tips?|habits?|lessons?|money mistakes|comparison|listicle|how much)\b", text):

@@ -11,6 +11,7 @@ import httpx
 import numpy as np
 
 from .config import ANIMATIONS_DIR, SFX_DIR, find_ffmpeg
+from .depth_parallax import estimate_depth_map, make_base_grid, render_parallax_frame
 from .jobs import jobs
 from .media_tools import generate_ass_captions, probe_media, sanitize_stem, save_media_sidecar
 from .story_compiler import SFX_MAP
@@ -490,11 +491,12 @@ def render_realistic_doc_pipeline(
     used_urls: set[str] = set()
     topic_seed = abs(hash(str(storyboard.get("title") or ""))) % 10000 + int(time.time()) % 997
     bases: list[np.ndarray] = []
+    depths: list[np.ndarray | None] = []
     sources: list[str] = []
 
     for i, sc in enumerate(scenes):
         pct = 26 + int((i / max(1, len(scenes))) * 24)
-        jobs.update(job_id, progress=pct, message=f"Fetching realistic visual {i + 1}/{len(scenes)}...")
+        jobs.update(job_id, progress=pct, message=f"Fetching visual & estimating 3D depth {i + 1}/{len(scenes)}...")
         img_p = work_dir / f"scene_{i + 1:02d}.jpg"
         src = fetch_scene_visual(
             sc, i, img_p,
@@ -504,7 +506,11 @@ def render_realistic_doc_pipeline(
         )
         sources.append(src)
         sc["visual_source"] = src
-        bases.append(_prepare_oversampled_base(img_p, out_w, out_h))
+        base_img = _prepare_oversampled_base(img_p, out_w, out_h)
+        bases.append(base_img)
+        dm = estimate_depth_map(base_img)
+        depths.append(dm)
+        sc["depth_parallax"] = dm is not None
 
     ass_path: Path | None = None
     if add_captions and words:
@@ -602,12 +608,19 @@ def render_realistic_doc_pipeline(
     s_bounds = [(float(s["start"]), float(s["end"])) for s in scenes]
     motions = [str(s.get("motion") or _MOTION_CYCLE[idx % len(_MOTION_CYCLE)]) for idx, s in enumerate(scenes)]
 
-    # Precompute continuous bokeh particle field + warm anamorphic transition flare gradient
+    # Precompute continuous bokeh particle field, depth grid & warm anamorphic transition flare
+    grid_xy = make_base_grid(out_w, out_h)
     particles = _init_cinema_particles(out_w, out_h, topic_seed, count=28)
     gx = np.linspace(0.0, 1.0, out_w, dtype=np.float32)
     gy = np.linspace(0.0, 1.0, out_h, dtype=np.float32)
     flare_m = np.exp(-((gx[None, :] - 0.22) ** 2) / 0.14) * np.exp(-((gy[:, None] - 0.38) ** 2) / 0.22)
     leak_grad_x = (flare_m[:, :, None] * np.array([35.0, 130.0, 255.0], dtype=np.float32)[None, None, :]).astype(np.float32)
+
+    def _sample_scene(idx: int, prog_v: float, t_g: float) -> np.ndarray:
+        dm = depths[idx]
+        if dm is not None:
+            return render_parallax_frame(bases[idx], dm, grid_xy, out_w, out_h, prog_v, motions[idx], t_global=t_g)
+        return _sample_ken_burns(bases[idx], out_w, out_h, prog_v, motions[idx], t_global=t_g)
 
     try:
         for fn in range(total_frames):
@@ -620,7 +633,7 @@ def render_realistic_doc_pipeline(
             st_t, en_t = s_bounds[cur_i]
             dur = max(0.2, en_t - st_t)
             prog = max(0.0, min(1.0, (t - st_t) / dur))
-            frame = _sample_ken_burns(bases[cur_i], out_w, out_h, prog, motions[cur_i], t_global=t)
+            frame = _sample_scene(cur_i, prog, t)
 
             # Smoothstep cross-dissolve into next scene + gentle warm flare pulse across cut
             rem = en_t - t
@@ -628,7 +641,7 @@ def render_realistic_doc_pipeline(
             if cur_i + 1 < len(scenes) and rem < fade_sec:
                 lin = max(0.0, min(1.0, 1.0 - rem / fade_sec))
                 alpha = lin * lin * (3.0 - 2.0 * lin)
-                nxt_frame = _sample_ken_burns(bases[cur_i + 1], out_w, out_h, 0.04 * lin, motions[cur_i + 1], t_global=t)
+                nxt_frame = _sample_scene(cur_i + 1, 0.04 * lin, t)
                 frame = cv2.addWeighted(frame, 1.0 - alpha, nxt_frame, alpha, 0.0)
                 leak_s = float(np.sin(lin * np.pi)) * 0.85
             elif cur_i > 0 and (t - st_t) < 0.35:
