@@ -760,6 +760,23 @@ class CreatorForgeTests(unittest.TestCase):
         self.assertNotIn("looks completely ordinary", txt)
         self.assertIn("1.4 billion", txt)
 
+    def test_auto_context_router_picks_real_visuals_for_india_and_48k_doc(self) -> None:
+        from pathlib import Path
+        sb_india = compile_storyboard(prompt="What if India didn't exist?", style="auto", target_seconds=35, script_engine="builtin")
+        self.assertEqual(sb_india["style"], "realistic_doc")
+        self.assertTrue(sb_india.get("auto_reason"))
+        queries = [s.get("image_query", "") for s in sb_india["scenes"]]
+        self.assertTrue(all(bool(q) for q in queries))
+        self.assertTrue(any("Taj Mahal" in q for q in queries))
+        self.assertTrue(any("Chandrayaan" in q for q in queries))
+
+        sb_stick = compile_storyboard(prompt="How a broke bartender used a midnight ATM glitch", style="auto", script_engine="builtin")
+        self.assertEqual(sb_stick["style"], "rick_2d")
+
+        doc_src = Path("backend/realistic_renderer.py").read_text(encoding="utf-8")
+        self.assertIn("loudnorm=I=-16:TP=-1.5:LRA=7,aresample=48000", doc_src)
+        self.assertIn('"-ar", "48000"', doc_src)
+
 
 if __name__ == "__main__":
     unittest.main()

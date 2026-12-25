@@ -480,7 +480,7 @@ def render_realistic_doc_pipeline(
     fc: list[str] = [f"[0:v]{','.join(v_steps)}[vout]"]
 
     has_beds = bool(sfx_labels) or (music_bed in ("warm", "tense"))
-    vo_chain = "[1:a]aresample=48000,aformat=channel_layouts=stereo,highpass=f=80,equalizer=f=185:t=q:w=1.1:g=2.0,equalizer=f=3000:t=q:w=1.2:g=2.0,acompressor=threshold=-20dB:ratio=2.4:attack=12:release=140,loudnorm=I=-16:TP=-1.5:LRA=7"
+    vo_chain = "[1:a]aresample=48000,aformat=channel_layouts=stereo,highpass=f=80,equalizer=f=185:t=q:w=1.1:g=2.0,equalizer=f=3000:t=q:w=1.2:g=2.0,acompressor=threshold=-20dB:ratio=2.4:attack=12:release=140,loudnorm=I=-16:TP=-1.5:LRA=7,aresample=48000"
     if has_beds:
         fc.append(f"{vo_chain},asplit=2[vo_sc][vo_mix]")
     else:
@@ -532,7 +532,7 @@ def render_realistic_doc_pipeline(
         "-filter_complex", ";".join(fc),
         "-map", "[vout]", "-map", "[aout]",
         "-c:v", "libx264", "-preset", "fast", "-crf", "22", "-threads", "0", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+        "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k", "-movflags", "+faststart",
         str(final_mp4),
     ]
     log_fh = ff_log.open("w", encoding="utf-8", errors="ignore")

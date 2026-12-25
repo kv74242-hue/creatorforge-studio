@@ -640,6 +640,32 @@ def _build_scene_image_query(line: str, idx: int, topic_low: str) -> tuple[str, 
     if re.search(r"\b(stopping one battle|1526 rewrites)\b", low):
         return "Historical map of India 1600|Mughal Empire map 1526|Red Fort Delhi ramparts", ai_prompt, motion
 
+    # Pinpoint curated unique queries for India alternate history (real photos/paintings matching every line)
+    if "india the country suddenly never existed" in low or "india didn't exist" in low:
+        return "Map of India|Satellite image of India", ai_prompt, motion
+    if "1.4 billion lives" in low or "south asia's map" in low:
+        return "Mumbai skyline|India Gate New Delhi", ai_prompt, motion
+    if "zero and decimal math" in low or "ancient scholars" in low:
+        return "Bakhshali manuscript|Aryabhata", ai_prompt, motion
+    if "taj mahal and carved temples" in low:
+        return "Taj Mahal|Brihadeeswarar Temple", ai_prompt, motion
+    if "indian ocean maritime routes" in low or "global spice trade" in low:
+        return "Dhow sailing ship|Indian spices market", ai_prompt, motion
+    if "isro" in low or "moon's south pole" in low:
+        return "Chandrayaan-3 launch|LVM3 ISRO rocket", ai_prompt, motion
+    if "engineers, doctors, and vaccines" in low:
+        return "Bengaluru skyline|Vaccine vial laboratory", ai_prompt, motion
+    if "missing nation reshapes" in low:
+        return "India at night from space|Earth from space Asia", ai_prompt, motion
+
+    # Universal topic visual queries
+    if re.search(r"\b(coral|reef|shipwreck|glowing reef)\b", low):
+        return "Coral reef underwater|Shipwreck underwater ocean", ai_prompt, motion
+    if re.search(r"\b(breathe underwater|dissolved oxygen|scuba)\b", low):
+        return "Scuba diver underwater ocean|Blue ocean underwater rays", ai_prompt, motion
+    if re.search(r"\b(bitcoin|blockchain|ledger)\b", low):
+        return "Bitcoin coin macro|Server room data center", ai_prompt, motion
+
     # Pinpoint curated unique queries for USA alternate history
     if "united states of america never existed" in low:
         return "Statue of Liberty New York sunrise|Manhattan skyline dramatic dawn", ai_prompt, motion
@@ -920,11 +946,21 @@ def split_script_lines(script: str) -> list[str]:
     return [s.strip() for s in sentences if s.strip()]
 
 
+def detect_best_visual_style(prompt: str, script: str = "") -> tuple[str, str]:
+    """Context-aware router: choose literal real-scene visuals vs stickman 3D physics."""
+    text = f"{prompt} {script}".lower()
+    if re.search(r"\b(stickman|stick figure|cartoon|doodle|rick clips|domino\w*|atm glitch|bartender|turn\w*\s+invisib|noise[- ]?cancel\w*|gravity reversed)\b", text):
+        return "rick_2d", "Matched animated stickman/physics explainer prompt."
+    if re.search(r"\b(india|indian|bharat|china|japan|russia|britain|france|germany|brazil|pakistan|europe|africa|asia|country|countries|nation|history|historical|mughal\w*|empire|taj mahal|monument\w*|isro|nasa|moon|mars|underwater|ocean\w*|reef|shipwreck|dinosaur\w*|animal\w*|wildlife|nature|volcano|space|galaxy|bitcoin|crypto|blockchain|economy|documentary|real|realistic|photo|medicine|vaccine|science|climate|food|culture|war|revolution)\b", text):
+        return "realistic_doc", "Matched real-world/history/science topic — showing literal scene-by-scene imagery."
+    return "realistic_doc", "Defaulting to literal scene-by-scene visuals matching each narrated line."
+
+
 def compile_storyboard(
     *,
     prompt: str = "",
     script: str = "",
-    style: str = "rick_2d",
+    style: str = "auto",
     aspect: str = "9:16",
     target_seconds: int = 35,
     script_engine: str = "ai_free",
@@ -932,6 +968,9 @@ def compile_storyboard(
     use_opencode: bool = False,
     byok_keys: dict[str, str] | None = None,
 ) -> dict[str, Any]:
+    auto_reason = ""
+    if style == "auto" or not style:
+        style, auto_reason = detect_best_visual_style(prompt, script)
     # Direct 12-scene physics-choreographed stickman showcase for "What if USA didn't exist?"
     if style == "rick_2d" and not script.strip() and re.search(r"\b(usa|united states|america)\b", prompt, re.I) and re.search(r"\b(never|didn'?t|did not|without|no|existed|exist)\b", prompt, re.I):
         usa_specs = [
@@ -1279,5 +1318,6 @@ def compile_storyboard(
         "fps": 24,
         "duration": round(cursor, 2),
         "ai_powered": bool(ai_scenes),
+        "auto_reason": auto_reason,
         "scenes": scenes,
     }

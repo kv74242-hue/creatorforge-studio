@@ -11,7 +11,7 @@ const state = {
   capAudioUrl: null,
   capWords: [],
   storyboard: null,
-  animStyle: "rick_2d",
+  animStyle: "auto",
   animAudioUrl: null,
   animPlaying: false,
   animTime: 0,
@@ -1076,7 +1076,7 @@ async function generateStoryboard() {
       body: JSON.stringify({
         prompt,
         script,
-        style: "rick_2d",
+        style: state.animStyle || "auto",
         aspect: $("animAspect").value,
         target_seconds: parseInt($("animTargetSec").value || 35, 10),
         script_engine: eng,
@@ -1086,7 +1086,8 @@ async function generateStoryboard() {
     });
     renderStoryboardUI();
     updateByokEstimate();
-    notify(state.storyboard.ai_powered ? "AI Director generated custom storyboard!" : "Storyboard ready!");
+    const chosenLabel = state.storyboard.style === "realistic_doc" ? "Real Visuals (Photos/Maps)" : "Stickman 3D Physics";
+    notify(state.storyboard.auto_reason ? `Auto → ${chosenLabel}: ${state.storyboard.auto_reason}` : (state.storyboard.ai_powered ? "AI Director generated custom storyboard!" : "Storyboard ready!"), "ok", 6500);
   } catch (err) { notify(err.message, "err"); }
   finally {
     btn.disabled = false;
@@ -1096,7 +1097,7 @@ async function generateStoryboard() {
 
 document.querySelectorAll(".example-chip").forEach((chip) => {
   chip.onclick = () => {
-    setAnimStyle(chip.dataset.style);
+    setAnimStyle(chip.dataset.style || "auto");
     $("animPrompt").value = chip.dataset.prompt;
     $("animTargetSec").value = chip.dataset.seconds || "35";
     $("animScript").value = "";

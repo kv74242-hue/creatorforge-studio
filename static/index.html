@@ -302,15 +302,24 @@
 
         <div class="card">
           <div class="style-cards" id="animStyleCards">
-            <button class="style-card active" data-style="rick_2d">
-              <b id="animEngineCardTitle">Stickman Explainer (Local 3D Physics)</b>
-              <span id="animEngineCardDesc">Expressive 3D stickman rigs, gravity/collision physics, dynamic cameras, voiceover &amp; SFX &mdash; free with zero API keys</span>
+            <button class="style-card active" data-style="auto" type="button">
+              <b id="animEngineCardTitle">Auto (Smart Context AI)</b>
+              <span id="animEngineCardDesc">Automatically picks real literal scene visuals for countries/history/science or 3D stickman for cartoon physics</span>
+            </button>
+            <button class="style-card" data-style="realistic_doc" type="button">
+              <b>Real Visuals (Free Documentary)</b>
+              <span>Shows actual scene-by-scene photos, maps, monuments &amp; paintings matching every narrated line</span>
+            </button>
+            <button class="style-card" data-style="rick_2d" type="button">
+              <b>Stickman 3D (Physics Cartoon)</b>
+              <span>Expressive 3D stickman rigs, gravity/collision physics, dynamic cameras, voiceover &amp; SFX</span>
             </button>
           </div>
 
           <div class="seg-group" style="align-items:center;">
             <span style="font-size:12px; color:var(--muted); margin-right:4px;">Examples:</span>
-            <button class="seg-pill example-chip" data-style="rick_2d" data-seconds="48" data-prompt="What if the USA didn't exist?">USA Didn't Exist (Physics)</button>
+            <button class="seg-pill example-chip" data-style="auto" data-seconds="35" data-prompt="What if India didn't exist?">India Didn't Exist (Real Visuals)</button>
+            <button class="seg-pill example-chip" data-style="rick_2d" data-seconds="48" data-prompt="What if the USA didn't exist?">USA Didn't Exist (Stickman)</button>
             <button class="seg-pill example-chip" data-style="rick_2d" data-seconds="60" data-prompt="What if the Mughals never invaded India?">Mughal India (1 Min)</button>
             <button class="seg-pill example-chip" data-style="rick_2d" data-prompt="What if you can turn invisible at will">Turn Invisible</button>
             <button class="seg-pill example-chip" data-style="rick_2d" data-prompt="How do noise-canceling headphones work?">Noise-Canceling Waves</button>
