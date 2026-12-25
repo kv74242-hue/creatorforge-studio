@@ -47,6 +47,7 @@ BACKGROUND_KEYWORDS = [
     (re.compile(r"\b(backyard|bushes|raccoon|high beams?|headlights?|alleyway|streetlight|raindrop|puddle)\b", re.I), "dark_alley"),
     (re.compile(r"\b(night|midnight|dark|alley|secret|crime|atm|bartender|card)\b", re.I), "city_night"),
     (re.compile(r"\b(streets?|city|road|cars?|traffic|stores?|outside|walk|crosswalk)\b", re.I), "street"),
+    (re.compile(r"\b(india|indian|bharat|south asia|delhi|mumbai|kolkata|chennai|bengaluru|countries|country|nations?|continent)\b", re.I), "history_map"),
     (re.compile(r"\b(stage|crowd|audience|spotlight|speech|present)\b", re.I), "stage"),
 ]
 
@@ -506,6 +507,26 @@ def _offline_fallback_lines(prompt: str, style: str, target_seconds: int) -> lis
                 "Inside natural science labs, evolutionary models show small mammals staying underground.",
                 "News anchors on television show why modern cities might never have existed.",
             ]
+    elif re.search(r"\b(india|indian|bharat)\b", low) and re.search(r"\b(never|didn'?t|did not|without|no|existed|exist|vanish\w*|disappear\w*)\b", low):
+        lines = [
+            "What if India the country suddenly never existed on the world map?",
+            "First, South Asia's map breaks open and 1.4 billion lives disappear from global history.",
+            "Ancient scholars never pass the concept of zero and decimal math to the rest of Earth.",
+            "Iconic marble monuments like the Taj Mahal and carved temples never rise on the skyline.",
+            "Global spice trade and Indian Ocean maritime routes collapse across Asia and Europe.",
+            "No ISRO means nobody lands near the Moon's south pole on a shoestring budget.",
+            "Inside global tech offices and hospitals, millions of engineers, doctors, and vaccines vanish.",
+            "One missing nation reshapes math, food, medicine, space travel, and world culture forever.",
+        ]
+    elif re.search(r"\b(india|indian|bharat)\b", low):
+        lines = [
+            f"{topic}?" if is_q else f"Here is what makes {topic} reshape the modern world.",
+            "Across South Asia's sprawling map, India connects over 1.4 billion people and hundreds of languages.",
+            "Historic stone forts, Chola temples, and the Taj Mahal anchor thousands of years of heritage.",
+            "Along the Indian Ocean coastline, maritime trade links spice, textile, and tech hubs worldwide.",
+            "In space, ISRO sends low-cost rockets all the way to Mars orbit and the Moon's south pole.",
+            "Inside global offices and newsrooms, Indian software and medicine drive everyday life across continents.",
+        ]
     elif re.search(r"\b(underwater|breathe.*water|ocean\w*|sea|submarine|shark|coral|trench|drown|gills|scuba)\b", low):
         lines = [
             f"{topic}?" if is_q else f"Imagine the second {cond}.",
@@ -549,20 +570,36 @@ def _offline_fallback_lines(prompt: str, style: str, target_seconds: int) -> lis
             if is_q:
                 hook_line = f"{topic} — the surprising reality is way wilder than you think."
                 payoff_line = f"That is how one simple rule explains {subj} every single day."
-            elif had_cond:
-                hook_line = f"Nobody expected what happened the moment {cond}."
-                payoff_line = f"Turns out {cond} sets off a chain reaction nobody can ignore."
+                lines = [
+                    hook_line,
+                    "Step back and look at how people encounter it every single day across busy streets.",
+                    "Look closer behind the scenes and the real trade-offs jump straight onto the screen.",
+                    "Inside the lab and strategy rooms, experts track how quickly the effects multiply.",
+                    "News anchors break down live on television why it matters to billions of people.",
+                    payoff_line,
+                ]
+            elif had_cond or re.search(r"\b(didn'?t exist|never existed|vanish\w*|disappear\w*|without)\b", low):
+                hook_line = f"What would actually happen if {cond}?"
+                payoff_line = f"One huge change like that ripples across borders, science, and everyday life."
+                lines = [
+                    hook_line,
+                    "Zoom out on the world map first and watch trade routes, cities, and daily routines shift.",
+                    "Global markets and busy city offices scramble to fill the sudden gap left behind.",
+                    "Scientists and historians inside the lab measure how fast alliances and technology adapt.",
+                    "News anchors broadcast live on television as countries rethink resources and borders.",
+                    payoff_line,
+                ]
             else:
-                hook_line = f"Most people completely miss what really drives {topic}."
-                payoff_line = f"Once you see how {subj} actually works, you never unsee it."
-            lines = [
-                hook_line,
-                f"At first, {subj} looks completely ordinary from the street outside.",
-                f"Look inside the system and the first clue about {subj} jumps right off the screen.",
-                f"Inside the lab, experts test how fast {subj} pushes past normal limits.",
-                f"News anchors break down live on television how {subj} affects everyone.",
-                payoff_line,
-            ]
+                hook_line = f"Most people completely miss the real story behind {topic}."
+                payoff_line = f"Once you understand {subj}, you see the whole picture completely differently."
+                lines = [
+                    hook_line,
+                    "Step back and look at how people encounter it every single day across busy streets.",
+                    "Look closer behind the scenes and the real trade-offs jump straight onto the screen.",
+                    "Inside the lab and strategy rooms, experts track how quickly the effects multiply.",
+                    "News anchors break down live on television why it matters to billions of people.",
+                    payoff_line,
+                ]
     return lines[:n_beats]
 
 
@@ -777,20 +814,22 @@ def _try_cloud_api_director(prompt: str, style: str, target_seconds: int, byok_k
 
 def _try_free_pollinations(prompt: str, style: str, target_seconds: int) -> list[dict[str, Any]] | None:
     sys_prompt = _build_ai_director_prompt(prompt, style, target_seconds)
-    try:
-        r = httpx.post(
-            "https://text.pollinations.ai/openai",
-            json={"messages": [{"role": "user", "content": sys_prompt}], "model": "openai"},
-            timeout=25.0,
-        )
-        if r.status_code == 200:
-            body = r.json()
-            raw = body["choices"][0]["message"]["content"] if isinstance(body, dict) and "choices" in body else r.text
-            scenes = _extract_json_scenes(raw)
-            if scenes:
-                return scenes
-    except Exception:
-        pass
+    for attempt in range(2):
+        try:
+            r = httpx.post(
+                "https://text.pollinations.ai/openai",
+                json={"messages": [{"role": "user", "content": sys_prompt}], "model": "openai"},
+                timeout=38.0,
+            )
+            if r.status_code == 200:
+                body = r.json()
+                raw = body["choices"][0]["message"]["content"] if isinstance(body, dict) and "choices" in body else r.text
+                scenes = _extract_json_scenes(raw)
+                if scenes:
+                    return scenes
+        except Exception:
+            if attempt == 0:
+                continue
     return None
 
 

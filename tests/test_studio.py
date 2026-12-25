@@ -748,6 +748,18 @@ class CreatorForgeTests(unittest.TestCase):
         self.assertIn('"-ar", "48000"', anim_src)
         self.assertIn('"-ar", "48000"', byok_src)
 
+    def test_india_country_routing_and_ai_free_retry(self) -> None:
+        sb = compile_storyboard(prompt="what if india didn't exist", style="rick_2d", target_seconds=35, script_engine="builtin")
+        bgs = [s["background"] for s in sb["scenes"]]
+        txt = " ".join(s["narration"] for s in sb["scenes"]).lower()
+        self.assertIn("history_map", bgs)
+        self.assertIn("heritage_monument", bgs)
+        self.assertIn("ocean", bgs)
+        self.assertIn("space", bgs)
+        self.assertNotIn("pushes past normal limits", txt)
+        self.assertNotIn("looks completely ordinary", txt)
+        self.assertIn("1.4 billion", txt)
+
 
 if __name__ == "__main__":
     unittest.main()

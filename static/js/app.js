@@ -164,6 +164,7 @@ function switchTab(name) {
     state.animPlaying = false;
     $("btnAnimPlay").innerHTML = PLAY_ICO;
     if (state.animRaf) cancelAnimationFrame(state.animRaf);
+    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (_) {}
   }
   document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${name}`));
@@ -1200,26 +1201,43 @@ $("animAspect").onchange = () => {
   }
 };
 
+function speakPreviewLine(text) {
+  try {
+    if (!$("chkPreviewVoice")?.checked || !("speechSynthesis" in window) || !text) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.06;
+    window.speechSynthesis.speak(u);
+  } catch (_) {}
+}
+
 $("btnAnimPlay").onclick = () => {
   if (!state.storyboard) return;
   state.animPlaying = !state.animPlaying;
   $("btnAnimPlay").innerHTML = state.animPlaying ? PAUSE_ICO : PLAY_ICO;
   if (state.animPlaying) {
     let lastTs = performance.now();
+    let lastSpokenId = null;
     const tick = (now) => {
       if (!state.animPlaying) return;
       const dt = (now - lastTs) / 1000;
       lastTs = now;
       state.animTime += dt;
-      if (state.animTime >= state.storyboard.duration) state.animTime = 0;
+      if (state.animTime >= state.storyboard.duration) { state.animTime = 0; lastSpokenId = null; }
+      const curSc = player.findSceneAt(state.animTime);
+      if (curSc && curSc.id !== lastSpokenId) {
+        lastSpokenId = curSc.id;
+        speakPreviewLine(curSc.narration);
+      }
       $("animScrub").value = state.animTime;
       $("animTimeBadge").textContent = `${state.animTime.toFixed(1)}s / ${state.storyboard.duration.toFixed(1)}s`;
       updateAnimPreview(state.animTime);
       state.animRaf = requestAnimationFrame(tick);
     };
     state.animRaf = requestAnimationFrame(tick);
-  } else if (state.animRaf) {
-    cancelAnimationFrame(state.animRaf);
+  } else {
+    if (state.animRaf) cancelAnimationFrame(state.animRaf);
+    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (_) {}
   }
 };
 
