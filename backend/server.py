@@ -56,7 +56,7 @@ from .social_upload import (
 from .story_compiler import SFX_MAP, compile_storyboard, generate_social_metadata
 from .tts_tools import FREE_VOICES
 
-app = FastAPI(title="CreatorForge Studio", version="1.0.0")
+app = FastAPI(title="CreatorForge Studio", version="2.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -283,9 +283,10 @@ def api_test_key(req: TestKeyReq) -> dict[str, Any]:
 @app.get("/api/demo/video")
 def api_demo_video() -> FileResponse:
     candidates = [
-        Path(r"C:\Users\ketan\Downloads\What_If_USA_Didnt_Exist_Stickman.mp4"),
+        STATIC_DIR / "demo.mp4",
         *sorted(ANIMATIONS_DIR.glob("What_if_USA_didnt_exist*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True),
         *sorted(ANIMATIONS_DIR.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True),
+        Path(r"C:\Users\ketan\Downloads\What_If_USA_Didnt_Exist_Stickman.mp4"),
     ]
     for c in candidates:
         if c.exists() and c.stat().st_size > 100000:
