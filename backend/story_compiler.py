@@ -468,25 +468,54 @@ def _offline_fallback_lines(prompt: str, style: str, target_seconds: int) -> lis
             "Unless strong Maratha stone fortresses modernize fast and halt European colonial rule.",
             "Stopping one battle in 1526 rewrites five full centuries of modern history.",
         ]
-    elif re.search(r"\b(empire\w*|dynast\w*|kingdom\w*|invad\w*|invasion|conquer\w*|rome|roman|ottoman|ashoka|maurya|history|ancient|colonial)\b", low):
+    elif re.search(r"\b(rome|roman|caesar|augustus|colosseum|byzantine)\b", low):
+        lines = [
+            f"What if the Roman Empire never collapsed in 476 AD?",
+            "Instead of fracturing into feudal kingdoms, Rome holds a unified empire stretching from Britain to the Nile.",
+            "Engineers keep extending stone aqueducts, paved highways, and concrete harbors across every province.",
+            "Under the Pantheon's dome and across the Roman Senate, Latin stays Europe's single language of law and science.",
+            "Constantinople remains the rich crossroads linking Mediterranean ships straight into Asian silk routes.",
+            "Without a thousand-year medieval split, an industrial revolution could arrive centuries ahead of schedule.",
+            "One surviving empire rewrites modern borders, languages, architecture, and global technology forever.",
+        ]
+    elif re.search(r"\b(japan|japanese|tokyo|samurai|kyoto|shogun)\b", low):
+        lines = [
+            f"What if Japan never existed on the Pacific map?",
+            "First, the volcanic archipelago off East Asia vanishes, reshaping Pacific currents and maritime trade.",
+            "Centuries of samurai craft, Kyoto temples, and woodblock art never influence global design.",
+            "Modern manufacturing loses pioneers behind bullet trains, precision robotics, and everyday electronics.",
+            "Global pop culture disappears overnight without anime, manga, and classic Japanese video games.",
+            "Major shipping lanes from Korea, China, and North America rewire across an open Pacific Ocean.",
+            "One island nation missing changes technology, storytelling, food, and Asian history forever.",
+        ]
+    elif re.search(r"\b(egypt|egyptian|pharaoh|pyramid|giza|nile|cleopatra)\b", low):
+        lines = [
+            f"What if ancient Egypt never rose along the Nile?",
+            "Without the Nile's annual flood farming, one of Earth's earliest superpowers never feeds millions.",
+            "The Great Pyramid of Giza, Luxor temples, and painted royal tombs never stand against the desert.",
+            "Early papyrus scrolls, hieroglyphic records, and solar calendars vanish from human memory.",
+            "Mediterranean kingdoms lose a vital grain hub, Alexandria's great library, and Red Sea trade gates.",
+            "One missing river civilization delays engineering, medicine, astronomy, and writing across the ancient world.",
+        ]
+    elif re.search(r"\b(empire\w*|dynast\w*|kingdom\w*|invad\w*|invasion|conquer\w*|ottoman|ashoka|maurya|history|ancient|colonial)\b", low):
         if is_q:
             lines = [
                 f"{topic}?",
-                "Cartographers mark ancient kingdoms and shifting trade borders across sprawling regional empires.",
-                "In every royal city courtyard, monumental stone temples and palaces anchor daily power.",
-                "Global trade fleets move silk, spices, and wealth rapidly across open ocean ports.",
-                "Historians explain on television how one turning point reshaped entire languages and cultures.",
-                "And echoing through centuries, that single historical crossroads still shapes today's modern map.",
+                "Ancient maps shift first as key borders, capitals, and caravan crossroads redraw overnight.",
+                "Monuments, citadels, and royal courts that anchored centuries of power vanish from skylines.",
+                "Rival fleets and kingdoms rush to claim open harbors, sea lanes, and trade monopolies.",
+                "Languages, architecture, and laws evolve down a completely different historical path.",
+                "One turning point centuries ago echoes straight into the world we live in today.",
             ]
         else:
             lines = [
-                f"Wait — imagine how global history shifts the split second {cond}.",
-                "On strategic continent maps, classic empire borders dissolve before their first major conquest.",
-                "Iconic stone monuments and capital palaces vanish from architectural skylines across entire regions.",
-                "Instead, rival local kingdoms expand maritime trade routes along prosperous coastal ocean harbors.",
-                "Inside busy modern city streets, languages, cuisines, and cultural traditions diverge completely.",
-                "Historians on live television trace how alternate trade offices balance rival colonial ambitions.",
-                f"Turns out {cond} rewrites centuries of art, alliances, and everyday life on Earth.",
+                f"Wait — imagine how world history shifts the moment {cond}.",
+                "On historical maps, familiar empire borders fracture before their defining conquest.",
+                "Landmark stone monuments and royal capitals vanish from skylines across entire regions.",
+                "Instead, rival kingdoms expand maritime trade routes along open ocean harbors.",
+                "Across modern cities, languages, cuisines, and cultural traditions diverge completely.",
+                "Centuries of treaties, alliances, and borders reorganize around a new balance of power.",
+                f"Turns out {cond} rewrites art, science, and everyday life across the globe.",
             ]
     elif re.search(r"\b(dinosaur\w*|asteroid\w*|meteor\w*|extinct\w*|jurassic|cretaceous)\b", low):
         if is_q:
@@ -568,36 +597,36 @@ def _offline_fallback_lines(prompt: str, style: str, target_seconds: int) -> lis
             ]
         else:
             if is_q:
-                hook_line = f"{topic} — the surprising reality is way wilder than you think."
-                payoff_line = f"That is how one simple rule explains {subj} every single day."
+                hook_line = f"{topic} — the real answer is more surprising than most people expect."
+                payoff_line = f"That is how one decisive shift around {subj} reshapes everything around it."
                 lines = [
                     hook_line,
-                    "Step back and look at how people encounter it every single day across busy streets.",
-                    "Look closer behind the scenes and the real trade-offs jump straight onto the screen.",
-                    "Inside the lab and strategy rooms, experts track how quickly the effects multiply.",
-                    "News anchors break down live on television why it matters to billions of people.",
+                    f"Start by zooming out on the bigger picture behind {subj} and how it connects the world.",
+                    "Early decisions set off a chain reaction that few people noticed at the time.",
+                    "Trade, technology, and daily habits gradually bend around the new reality.",
+                    "Over decades, small compounding differences turn into completely different skylines and cultures.",
                     payoff_line,
                 ]
             elif had_cond or re.search(r"\b(didn'?t exist|never existed|vanish\w*|disappear\w*|without)\b", low):
                 hook_line = f"What would actually happen if {cond}?"
-                payoff_line = f"One huge change like that ripples across borders, science, and everyday life."
+                payoff_line = f"One huge shift like that ripples across history, science, and everyday life."
                 lines = [
                     hook_line,
-                    "Zoom out on the world map first and watch trade routes, cities, and daily routines shift.",
-                    "Global markets and busy city offices scramble to fill the sudden gap left behind.",
-                    "Scientists and historians inside the lab measure how fast alliances and technology adapt.",
-                    "News anchors broadcast live on television as countries rethink resources and borders.",
+                    "Zoom out on the map first — borders, harbors, and trade routes immediately redraw.",
+                    "Cities, industries, and cultures built around that link are forced to reinvent themselves.",
+                    "Rival innovators and powers move fast to claim the open space left behind.",
+                    "Decades later, the languages, technology, and skylines we know look unrecognizable.",
                     payoff_line,
                 ]
             else:
-                hook_line = f"Most people completely miss the real story behind {topic}."
-                payoff_line = f"Once you understand {subj}, you see the whole picture completely differently."
+                hook_line = f"Most people miss the real story behind {topic}."
+                payoff_line = f"Once you trace {subj}, the whole picture clicks into focus."
                 lines = [
                     hook_line,
-                    "Step back and look at how people encounter it every single day across busy streets.",
-                    "Look closer behind the scenes and the real trade-offs jump straight onto the screen.",
-                    "Inside the lab and strategy rooms, experts track how quickly the effects multiply.",
-                    "News anchors break down live on television why it matters to billions of people.",
+                    f"Zoom out on the core forces driving {subj} beneath the surface.",
+                    "Early breakthroughs and trade-offs quietly lock in the path ahead.",
+                    "Over time, those effects compound across cities, science, and daily life.",
+                    "Looking closely reveals why this single idea shaped so much of the modern world.",
                     payoff_line,
                 ]
     return lines[:n_beats]
@@ -746,6 +775,22 @@ def _build_ai_director_prompt(topic: str, style: str, target_seconds: int) -> st
             "fatal flaw/bragging beat, two-character reaction/monitor reveal, and ironic payoff line"
         )
 
+    if style == "realistic_doc":
+        n_doc = max(6, min(9, round(target_seconds / 5.0)))
+        return (
+            f'Create a JSON object {{"scenes": [...]}} with exactly {n_doc} gripping documentary beats about: "{topic}".\n'
+            "Style: crisp Vox / Johnny Harris / Netflix documentary narration — vivid, factually grounded, flowing continuously from sentence to sentence.\n"
+            "Rules:\n"
+            f'- Stay 100% specific to "{topic}". Use real names, places, dates, monuments, inventions, and numbers.\n'
+            "- NEVER write filler clichés like 'news anchors on television' or 'trade offices' unless genuinely relevant.\n"
+            "- Each beat MUST be 10-18 spoken words with smooth natural pacing (no hashtags, no emojis).\n"
+            "- For EVERY scene include:\n"
+            '  * "narration": string (spoken documentary line)\n'
+            '  * "image_query": string (exact 2-4 word Wikipedia article title for a real photo/map/painting, e.g. "Colosseum", "Pont du Gard", "Geography of India", "Shinkansen")\n'
+            '  * "motion": one of ["zoom_in","pan_right","zoom_out","pan_left","tilt_up","drift"]\n'
+            "Return ONLY valid JSON."
+        )
+
     bgs = '["history_map","heritage_monument","mirror_room","bakery_shop","eye_optics","wave_physics","blind_street","rain_thermal","modern_lounge","street","skyline_office","bright_office","tv","lab","space","ocean","mountain","city_night","office","house","police","jail","atm_insert","server_room","airplane"]' if style == "rick_2d" else '["history_map","heritage_monument","street","office","lab","space","ocean","mountain","stage","city_night","airplane","airport","studio_blue"]'
     cams = '["wide","medium","close_up","push","pull","low_angle","over_shoulder","orbit","pan_right","dolly_shock","crane","floor_pov","dash_pov","atm_close"]' if style == "rick_2d" else '["wide","medium","closeup","zoom_in","zoom_out","pan_right","pan_left","shake","slow_mo"]'
     return (
@@ -886,26 +931,40 @@ def _try_free_pollinations(prompt: str, style: str, target_seconds: int) -> list
     return None
 
 
-def _try_ollama(prompt: str, style: str, target_seconds: int) -> list[dict[str, Any]] | None:
+def _try_ollama(prompt: str, style: str, target_seconds: int, *, fast_only: bool = False) -> list[dict[str, Any]] | None:
     try:
-        r = httpx.get("http://127.0.0.1:11434/api/tags", timeout=1.2)
+        r = httpx.get("http://127.0.0.1:11434/api/tags", timeout=1.2, trust_env=False)
         if r.status_code != 200:
             return None
         models = r.json().get("models") or []
         if not models:
             return None
+        # Prefer compact models (<5 GB) that fit cleanly inside laptop GPU VRAM (RTX 3050 4GB) for ~3-6s generation
+        small = [m for m in models if int(m.get("size") or 0) < 5_000_000_000]
+        if fast_only and not small:
+            return None
+        pool = small if small else models
+        names = [str(m.get("name") or "") for m in pool if m.get("name")]
+        if not names:
+            return None
+        chosen = next((n for n in names if any(k in n.lower() for k in ("qwen2.5:3b", "llama3.2:3b", "gemma3:4b", "qwen", "llama3.2", "gemma"))), names[0])
         gen = httpx.post(
             "http://127.0.0.1:11434/api/generate",
-            json={"model": models[0]["name"], "prompt": _build_ai_director_prompt(prompt, style, target_seconds), "stream": False},
-            timeout=18.0,
+            json={
+                "model": chosen,
+                "prompt": _build_ai_director_prompt(prompt, style, target_seconds),
+                "format": "json",
+                "stream": False,
+                "options": {"temperature": 0.65, "num_predict": 700, "num_ctx": 2048},
+            },
+            timeout=45.0,
+            trust_env=False,
         )
         if gen.status_code != 200:
             return None
-        m = re.search(r"\{.*\}", gen.json().get("response", ""), re.S)
-        if m:
-            parsed = json.loads(m.group(0))
-            if isinstance(parsed.get("scenes"), list) and len(parsed["scenes"]) >= 3:
-                return parsed["scenes"]
+        scenes = _extract_json_scenes(gen.json().get("response", ""))
+        if scenes:
+            return scenes
     except Exception:
         return None
     return None
@@ -1112,6 +1171,7 @@ def compile_storyboard(
                 _try_cloud_api_director(prompt, style, target_seconds, byok_keys)
                 or _try_free_pollinations(prompt, style, target_seconds)
                 or _try_opencode(prompt, style, target_seconds)
+                or _try_ollama(prompt, style, target_seconds, fast_only=True)
             )
 
     if ai_scenes:

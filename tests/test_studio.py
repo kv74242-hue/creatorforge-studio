@@ -782,11 +782,21 @@ class CreatorForgeTests(unittest.TestCase):
         sb_rome = compile_storyboard(prompt="What if the Roman Empire never fell?", style="auto", target_seconds=36, script_engine="builtin")
         self.assertEqual(sb_rome["style"], "realistic_doc")
         all_q = " ".join(str(s.get("image_query") or "") for s in sb_rome["scenes"]).lower()
+        all_n = " ".join(str(s.get("narration") or "") for s in sb_rome["scenes"]).lower()
         self.assertNotIn("delhi", all_q)
         self.assertNotIn("sanskrit", all_q)
         self.assertNotIn("devanagari", all_q)
         self.assertIn("colosseum", all_q)
         self.assertIn("aqueduct", all_q)
+        self.assertNotIn("trade offices", all_n)
+        self.assertIn("pantheon", all_n)
+        self.assertIn("constantinople", all_n)
+
+        sb_jp = compile_storyboard(prompt="What if Japan didn't exist?", style="auto", target_seconds=36, script_engine="builtin")
+        jp_n = " ".join(str(s.get("narration") or "") for s in sb_jp["scenes"]).lower()
+        self.assertIn("samurai", jp_n)
+        self.assertIn("kyoto", jp_n)
+        self.assertNotIn("trade offices", jp_n)
 
     def test_depth_parallax_map_and_warp(self) -> None:
         import numpy as np
