@@ -250,6 +250,7 @@ function syncByokUI() {
   if ($("animCinemaCamera")) $("animCinemaCamera").value = cfg.cinemaCamera || "auto";
   if ($("animCinemaTransition")) $("animCinemaTransition").value = cfg.cinemaTransition || "fade";
   updateByokEstimate();
+  if (state.storyboard) renderStoryboardUI();
 }
 
 function updateByokEstimate() {
@@ -931,6 +932,7 @@ function renderStoryboardUI() {
   list.innerHTML = "";
   const optHtml = (pairs, cur) => pairs.map(([v, lbl]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${lbl}</option>`).join("");
 
+  const isByokMode = loadByokConfig().mode === "byok";
   sb.scenes.forEach((sc, idx) => {
     const el = document.createElement("div");
     el.className = "scene-card";
@@ -941,13 +943,13 @@ function renderStoryboardUI() {
         <div class="flex-row" style="gap:6px;">
           <button class="btn btn-sm" data-act="up" title="Move Up">↑</button>
           <button class="btn btn-sm" data-act="dn" title="Move Down">↓</button>
-          <button class="btn btn-sm" data-act="jump">👁 Preview</button>
+          <button class="btn btn-sm" data-act="jump"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>Preview</button>
           <button class="btn btn-sm btn-danger" data-act="del">✕</button>
         </div>
       </div>
       <div class="field">
         <label>Narration</label>
-        <input type="text" data-f="narration" value="${sc.narration.replace(/"/g, "&quot;")}" />
+        <input type="text" data-f="narration" value="${escHtml(sc.narration)}" />
       </div>
       <div class="cols-2">
         <div class="field"><label>Background</label><select data-f="bg">${optHtml(BGS, sc.background)}</select></div>
@@ -969,6 +971,11 @@ function renderStoryboardUI() {
           <input type="text" data-f="callout" value="${(sc.callout || "").replace(/"/g, "&quot;")}" placeholder="e.g. 500 m/s, $21M..." />
         </div>
       </div>
+      ${isByokMode ? `
+      <div class="field">
+        <label style="color:#ddd6fe;">AI Cinema Prompt Override (Optional)</label>
+        <input type="text" data-f="ai_prompt" value="${escHtml(sc.ai_prompt || "")}" placeholder="Auto-directed from narration + style look, or type exact shot prompt..." />
+      </div>` : ""}
       ${sb.style === "realistic_doc" ? `
       <div class="field">
         <label>Realistic Visual Search Query (Fresh Photo / AI)</label>
@@ -1013,6 +1020,10 @@ function renderStoryboardUI() {
       sc.callout = ev.target.value;
       updateAnimPreview(sc.start + 0.2);
     };
+    const aiPromptEl = el.querySelector('[data-f="ai_prompt"]');
+    if (aiPromptEl) {
+      aiPromptEl.oninput = (ev) => { sc.ai_prompt = ev.target.value; };
+    }
     const imgqEl = el.querySelector('[data-f="imgq"]');
     if (imgqEl) {
       imgqEl.oninput = (ev) => { sc.image_query = ev.target.value; updateAnimPreview(sc.start + 0.2); };
