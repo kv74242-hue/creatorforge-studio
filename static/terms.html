@@ -4,34 +4,103 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Terms of Service — CreatorForge Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230a0a0b'/><path d='M22 17l26 15-26 15V17z' fill='%23d7ff3e'/></svg>" />
   <style>
-    body { font-family: "Inter", "Segoe UI", system-ui, sans-serif; background:#050507; color:#d4d4d8; max-width:760px; margin:56px auto; padding:0 24px; line-height:1.7; -webkit-font-smoothing:antialiased; }
-    h1, h2 { color:#f4f4f5; letter-spacing:-0.02em; }
-    h1 { font-size:32px; margin-bottom:6px; }
-    h2 { font-size:18px; margin-top:28px; }
-    a { color:#f4f4f5; text-decoration:none; border-bottom:1px solid rgba(255,255,255,0.2); }
-    a:hover { border-bottom-color:#fff; }
-    .meta { color:#71717a; font-size:13px; margin-bottom:24px; }
+    :root { --paper: #f2efe8; --ink: #0f0f11; --mute: #525049; --line: rgba(15,15,17,0.14); --volt: #d7ff3e; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", system-ui, sans-serif;
+      background: var(--paper); color: var(--ink);
+      line-height: 1.7; -webkit-font-smoothing: antialiased;
+    }
+    .top {
+      border-bottom: 1px solid var(--line);
+      padding: 18px clamp(20px, 4vw, 48px);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand {
+      display: inline-flex; align-items: center; gap: 10px;
+      text-decoration: none; color: var(--ink);
+      font-family: "Syne", sans-serif; font-weight: 700; font-size: 16px; letter-spacing: -0.03em;
+    }
+    .mark {
+      width: 26px; height: 26px; border-radius: 7px;
+      background: var(--ink); color: var(--volt);
+      display: grid; place-items: center;
+    }
+    .back {
+      text-decoration: none; font-family: "JetBrains Mono", monospace; font-size: 11.5px;
+      color: var(--ink); border: 1px solid rgba(15,15,17,0.22);
+      padding: 7px 14px; border-radius: 999px; transition: background 0.18s;
+    }
+    .back:hover { background: var(--ink); color: var(--volt); border-color: var(--ink); }
+    main { max-width: 780px; margin: 60px auto 80px; padding: 0 24px; }
+    .eyebrow {
+      font-family: "JetBrains Mono", monospace; font-size: 11px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--mute); margin-bottom: 12px;
+    }
+    h1 {
+      font-family: "Syne", sans-serif; font-weight: 700; font-size: clamp(2.2rem, 5vw, 3.4rem);
+      letter-spacing: -0.04em; line-height: 0.98;
+    }
+    h1 em { font-family: "Instrument Serif", serif; font-style: italic; font-weight: 400; }
+    .meta {
+      margin: 14px 0 36px; padding-bottom: 24px; border-bottom: 1px solid var(--line);
+      font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--mute);
+    }
+    h2 {
+      font-family: "Syne", sans-serif; font-size: 1.15rem; font-weight: 700;
+      letter-spacing: -0.02em; margin: 32px 0 8px;
+    }
+    p { color: #2b2a26; font-size: 15px; }
+    main a {
+      color: var(--ink); font-weight: 600; text-decoration: none;
+      border-bottom: 2px solid var(--volt); box-shadow: inset 0 -0.25em 0 rgba(215,255,62,0.55);
+    }
+    footer {
+      border-top: 1px solid var(--line); padding: 22px clamp(20px, 4vw, 48px);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--mute);
+    }
+    footer a { color: var(--ink); text-decoration: none; margin-left: 16px; }
   </style>
 </head>
 <body>
-  <p><a href="/landing.html">&larr; Back to CreatorForge Studio</a></p>
-  <h1>Terms of Service</h1>
-  <p class="meta">Effective date: December 24, 2026 &middot; CreatorForge Studio v2.0</p>
+  <header class="top">
+    <a class="brand" href="/landing.html">
+      <span class="mark"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l12 7-12 7V5z"/></svg></span>
+      CreatorForge
+    </a>
+    <a class="back" href="/landing.html">&larr; Back to Studio Home</a>
+  </header>
 
-  <h2>1. Acceptable Use</h2>
-  <p>You agree to use CreatorForge Studio only for lawful video creation, clipping, and publishing. You remain responsible for ensuring uploaded source videos, scripts, and AI-generated outputs comply with copyright law and platform guidelines on YouTube, Instagram, X, and Reddit.</p>
+  <main>
+    <div class="eyebrow">Legal Dossier &middot; v2.0</div>
+    <h1>Terms of <em>Service</em></h1>
+    <p class="meta">EFFECTIVE DATE: DECEMBER 24, 2026 &middot; CREATORFORGE STUDIO V2.0</p>
 
-  <h2>2. Local &amp; BYOK Third-Party Providers</h2>
-  <p>Local Free mode runs using local rendering components. In BYOK Cloud AI mode, video and script generation requests are billed directly by your chosen third-party provider (e.g., fal.ai, Runway, Replicate, OpenAI, Gemini, Groq, or Pollinations) under that provider&rsquo;s terms of service.</p>
+    <h2>1. Acceptable Use</h2>
+    <p>You agree to use CreatorForge Studio only for lawful video creation, clipping, and publishing. You remain responsible for ensuring uploaded source videos, scripts, and AI-generated outputs comply with copyright law and platform guidelines on YouTube, Instagram, X, and Reddit.</p>
 
-  <h2>3. Service Availability</h2>
-  <p>CreatorForge Studio is provided &ldquo;as is&rdquo; during launch. Render times vary based on video length, cloud provider queues, hardware load, and configured rate limits.</p>
+    <h2>2. Local &amp; BYOK Third-Party Providers</h2>
+    <p>Local Free mode runs using local rendering components. In BYOK Cloud AI mode, video and script generation requests are billed directly by your chosen third-party provider (e.g., fal.ai, Runway, Replicate, OpenAI, Gemini, Groq, or Pollinations) under that provider&rsquo;s terms of service.</p>
 
-  <h2>4. User Content &amp; Rights</h2>
-  <p>You retain ownership of original scripts and rendered videos generated through the studio, subject to the terms of any third-party AI provider you choose to use.</p>
+    <h2>3. Service Availability</h2>
+    <p>CreatorForge Studio is provided &ldquo;as is&rdquo; during launch. Render times vary based on video length, cloud provider queues, hardware load, and configured rate limits.</p>
 
-  <h2>5. Account &amp; API Connections</h2>
-  <p>Connected social credentials and browser-stored private API keys remain under your control and may be cleared or disconnected at any time.</p>
+    <h2>4. User Content &amp; Rights</h2>
+    <p>You retain ownership of original scripts and rendered videos generated through the studio, subject to the terms of any third-party AI provider you choose to use.</p>
+
+    <h2>5. Account &amp; API Connections</h2>
+    <p>Connected social credentials and browser-stored private API keys remain under your control and may be cleared or disconnected at any time. Support: <a href="mailto:ks665951@gmail.com">ks665951@gmail.com</a>.</p>
+  </main>
+
+  <footer>
+    <span>&copy; 2026 CREATORFORGE STUDIO</span>
+    <span><a href="/privacy.html">Privacy</a><a href="/?tab=animate">Open Studio</a></span>
+  </footer>
 </body>
 </html>

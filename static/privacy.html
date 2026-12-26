@@ -4,34 +4,107 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Privacy Policy — CreatorForge Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230a0a0b'/><path d='M22 17l26 15-26 15V17z' fill='%23d7ff3e'/></svg>" />
   <style>
-    body { font-family: "Inter", "Segoe UI", system-ui, sans-serif; background:#050507; color:#d4d4d8; max-width:760px; margin:56px auto; padding:0 24px; line-height:1.7; -webkit-font-smoothing:antialiased; }
-    h1, h2 { color:#f4f4f5; letter-spacing:-0.02em; }
-    h1 { font-size:32px; margin-bottom:6px; }
-    h2 { font-size:18px; margin-top:28px; }
-    a { color:#f4f4f5; text-decoration:none; border-bottom:1px solid rgba(255,255,255,0.2); }
-    a:hover { border-bottom-color:#fff; }
-    .meta { color:#71717a; font-size:13px; margin-bottom:24px; }
+    :root { --paper: #f2efe8; --ink: #0f0f11; --mute: #525049; --line: rgba(15,15,17,0.14); --volt: #d7ff3e; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", system-ui, sans-serif;
+      background: var(--paper); color: var(--ink);
+      line-height: 1.7; -webkit-font-smoothing: antialiased;
+    }
+    .top {
+      border-bottom: 1px solid var(--line);
+      padding: 18px clamp(20px, 4vw, 48px);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand {
+      display: inline-flex; align-items: center; gap: 10px;
+      text-decoration: none; color: var(--ink);
+      font-family: "Syne", sans-serif; font-weight: 700; font-size: 16px; letter-spacing: -0.03em;
+    }
+    .mark {
+      width: 26px; height: 26px; border-radius: 7px;
+      background: var(--ink); color: var(--volt);
+      display: grid; place-items: center;
+    }
+    .back {
+      text-decoration: none; font-family: "JetBrains Mono", monospace; font-size: 11.5px;
+      color: var(--ink); border: 1px solid rgba(15,15,17,0.22);
+      padding: 7px 14px; border-radius: 999px; transition: background 0.18s;
+    }
+    .back:hover { background: var(--ink); color: var(--volt); border-color: var(--ink); }
+    main { max-width: 780px; margin: 60px auto 80px; padding: 0 24px; }
+    .eyebrow {
+      font-family: "JetBrains Mono", monospace; font-size: 11px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--mute); margin-bottom: 12px;
+    }
+    h1 {
+      font-family: "Syne", sans-serif; font-weight: 700; font-size: clamp(2.2rem, 5vw, 3.4rem);
+      letter-spacing: -0.04em; line-height: 0.98;
+    }
+    h1 em { font-family: "Instrument Serif", serif; font-style: italic; font-weight: 400; }
+    .meta {
+      margin: 14px 0 36px; padding-bottom: 24px; border-bottom: 1px solid var(--line);
+      font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--mute);
+    }
+    h2 {
+      font-family: "Syne", sans-serif; font-size: 1.15rem; font-weight: 700;
+      letter-spacing: -0.02em; margin: 32px 0 8px;
+    }
+    p { color: #2b2a26; font-size: 15px; }
+    code {
+      font-family: "JetBrains Mono", monospace; font-size: 13px;
+      background: rgba(15,15,17,0.07); padding: 2px 6px; border-radius: 5px;
+    }
+    main a {
+      color: var(--ink); font-weight: 600; text-decoration: none;
+      border-bottom: 2px solid var(--volt); box-shadow: inset 0 -0.25em 0 rgba(215,255,62,0.55);
+    }
+    footer {
+      border-top: 1px solid var(--line); padding: 22px clamp(20px, 4vw, 48px);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--mute);
+    }
+    footer a { color: var(--ink); text-decoration: none; margin-left: 16px; }
   </style>
 </head>
 <body>
-  <p><a href="/landing.html">&larr; Back to CreatorForge Studio</a></p>
-  <h1>Privacy Policy</h1>
-  <p class="meta">Effective date: December 24, 2026 &middot; CreatorForge Studio v2.0</p>
+  <header class="top">
+    <a class="brand" href="/landing.html">
+      <span class="mark"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l12 7-12 7V5z"/></svg></span>
+      CreatorForge
+    </a>
+    <a class="back" href="/landing.html">&larr; Back to Studio Home</a>
+  </header>
 
-  <h2>1. Data We Process</h2>
-  <p>CreatorForge Studio processes only the text prompts, scripts, uploaded media files, and voiceover selections you submit to render videos, generate captions, and publish content when you explicitly connect YouTube or Instagram.</p>
+  <main>
+    <div class="eyebrow">Legal Dossier &middot; v2.0</div>
+    <h1>Privacy <em>Policy</em></h1>
+    <p class="meta">EFFECTIVE DATE: DECEMBER 24, 2026 &middot; CREATORFORGE STUDIO V2.0</p>
 
-  <h2>2. Private API Keys (BYOK Mode)</h2>
-  <p>When you enter your own API keys (fal.ai, Runway, Replicate, OpenAI, Gemini, Groq, or Pollinations), those keys are stored strictly in your browser&rsquo;s local storage (<code>localStorage</code>) and forwarded per-request over HTTPS only to fulfill your generation request. They are never saved to server disk or shared across workspaces.</p>
+    <h2>1. Data We Process</h2>
+    <p>CreatorForge Studio processes only the text prompts, scripts, uploaded media files, and voiceover selections you submit to render videos, generate captions, and publish content when you explicitly connect YouTube or Instagram.</p>
 
-  <h2>3. Workspace Storage &amp; Retention</h2>
-  <p>Rendered clips and uploaded files are isolated per workspace when multi-tenant mode is enabled and automatically pruned according to the server&rsquo;s configured retention schedule.</p>
+    <h2>2. Private API Keys (BYOK Mode)</h2>
+    <p>When you enter your own API keys (fal.ai, Runway, Replicate, OpenAI, Gemini, Groq, or Pollinations), those keys are stored strictly in your browser&rsquo;s local storage (<code>localStorage</code>) and forwarded per-request over HTTPS only to fulfill your generation request. They are never saved to server disk or shared across workspaces.</p>
 
-  <h2>4. Third-Party Integrations</h2>
-  <p>If you choose to connect YouTube OAuth or Instagram Graph API credentials, tokens are used strictly to upload videos at your direction. We never sell personal data or credentials.</p>
+    <h2>3. Workspace Storage &amp; Retention</h2>
+    <p>Rendered clips and uploaded files are isolated per workspace when multi-tenant mode is enabled and automatically pruned according to the server&rsquo;s configured retention schedule.</p>
 
-  <h2>5. Deletion Requests &amp; Contact</h2>
-  <p>You can delete any uploaded or rendered media directly from Media Library, clear your browser-stored API keys anytime in Private API Keys, or disconnect social accounts in Publish &amp; Accounts. For privacy or deletion requests, email <a href="mailto:ks665951@gmail.com">ks665951@gmail.com</a>.</p>
+    <h2>4. Third-Party Integrations</h2>
+    <p>If you choose to connect YouTube OAuth or Instagram Graph API credentials, tokens are used strictly to upload videos at your direction. We never sell personal data or credentials.</p>
+
+    <h2>5. Deletion Requests &amp; Contact</h2>
+    <p>You can delete any uploaded or rendered media directly from Media Library, clear your browser-stored API keys anytime in Private API Keys, or disconnect social accounts in Publish &amp; Accounts. For privacy or deletion requests, email <a href="mailto:ks665951@gmail.com">ks665951@gmail.com</a>.</p>
+  </main>
+
+  <footer>
+    <span>&copy; 2026 CREATORFORGE STUDIO</span>
+    <span><a href="/terms.html">Terms</a><a href="/?tab=animate">Open Studio</a></span>
+  </footer>
 </body>
 </html>
