@@ -675,6 +675,26 @@ async function fetchUrlVideo() {
   } catch (err) { notify(err.message, "err"); }
 }
 
+const SAMPLE_REEL_URL = "https://creatorforge-studio.vercel.app/showcase/india_reel.mp4";
+async function loadSampleInto(target) {
+  try {
+    notify("Loading sample 9:16 reel...", "ok", 3000);
+    const { job_id } = await api("/api/clipper/download", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: SAMPLE_REEL_URL }),
+    });
+    trackJob(job_id, (res) => {
+      if (target === "clipper") loadClipSource(res);
+      else loadCapVideo(res.url);
+      refreshLibrary();
+      notify(target === "clipper" ? "Sample reel loaded — try Find Viral Moments or Render Short!" : "Sample reel loaded — click Extract Words!");
+    });
+  } catch (err) { notify(err.message, "err"); }
+}
+if ($("btnClipSample")) $("btnClipSample").onclick = () => loadSampleInto("clipper");
+if ($("btnCapSample")) $("btnCapSample").onclick = () => loadSampleInto("captions");
+
 $("btnDownloadUrl").onclick = fetchUrlVideo;
 $("clipUrlInput").addEventListener("keydown", (e) => { if (e.key === "Enter") fetchUrlVideo(); });
 

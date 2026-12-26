@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CreatorForge Studio — AI Stickman Explainer &amp; Shorts Generator</title>
-  <meta name="description" content="Turn any idea into a fast-paced 3D physics stickman explainer Short with neural voiceover, auto captions, viral clipping, and 1-click publishing." />
-  <meta property="og:title" content="CreatorForge Studio — 3D Physics Stickman Shorts in 60s" />
-  <meta property="og:description" content="Generate expressive stickman explainer Shorts with real gravity/collision physics, voiceover, word-by-word captions, and video clipping." />
+  <title>CreatorForge Studio — AI Video Clipper, Captions &amp; Vertical Cinema</title>
+  <meta name="description" content="Direct scroll-stopping 9:16 Shorts with our pro Video Clipper (waveform, jump-cuts, viral finder), Word Captions Studio, and Hybrid Animation Studio (Depth Anything V2, 3D physics &amp; BYOK Kling/Runway)." />
+  <meta property="og:title" content="CreatorForge Studio — Video Clipper, Captions &amp; Vertical Cinema" />
+  <meta property="og:description" content="Free local Depth Anything V2 2.5D, 3D physics explainers, waveform clipping, Whisper word captions, and zero-markup BYOK Kling/Runway." />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="https://creatorforge-studio.vercel.app/og-preview.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -117,7 +117,8 @@
               <div class="drop-empty" id="clipEmptyState">
                 <div class="drop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 8h20M2 16h20M8 4v16M16 4v16"/></svg></div>
                 <strong>No video loaded</strong>
-                <span>Drop an MP4/MOV file here, paste a YouTube/Instagram link above, or choose one from your Library.</span>
+                <span>Drop an MP4/MOV file here, paste a direct .mp4 link above, or test with our real sample clip.</span>
+                <button type="button" class="btn btn-sm btn-accent" id="btnClipSample" style="margin-top:4px;">Try Sample Reel (12s)</button>
               </div>
               <video id="clipPlayer" controls playsinline hidden></video>
               <div class="crop-guide" id="clipCropGuide" hidden><span class="crop-guide-lbl" id="clipCropGuideLbl">9:16 FRAME</span></div>
@@ -266,7 +267,8 @@
               <div class="drop-empty" id="capEmptyState">
                 <div class="drop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4M13 15h4M7 11h10"/></svg></div>
                 <strong>Select or drop a video</strong>
-                <span>Pick a clip from your Library or drop any video file to edit and preview word-by-word captions live.</span>
+                <span>Pick a clip from your Library, drop any video file, or test instantly with our real sample clip.</span>
+                <button type="button" class="btn btn-sm btn-accent" id="btnCapSample" style="margin-top:4px;">Try Sample Reel (12s)</button>
               </div>
               <video id="capPlayer" controls playsinline hidden></video>
               <div class="safe-zone" id="capSafeZone" hidden>
@@ -310,7 +312,7 @@
                     <option value="Segoe UI">Clean Sans</option>
                     <option value="Consolas">Mono Tech</option>
                   </select>
-                  <select id="capWordsChunk" style="width:82px;">
+                  <select id="capWordsChunk" style="width:66px;">
                     <option value="1">1 W</option>
                     <option value="2">2 W</option>
                     <option value="3" selected>3 W</option>
