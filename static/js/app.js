@@ -629,14 +629,87 @@ async function fetchUrlVideo() {
 $("btnDownloadUrl").onclick = fetchUrlVideo;
 $("clipUrlInput").addEventListener("keydown", (e) => { if (e.key === "Enter") fetchUrlVideo(); });
 
-$("btnSetStart").onclick = () => { $("clipStart").value = ($("clipPlayer").currentTime || 0).toFixed(1); };
-$("btnSetEnd").onclick = () => { $("clipEnd").value = ($("clipPlayer").currentTime || 1).toFixed(1); };
+function updateClipTrimUI() {
+  const vp = $("clipPlayer");
+  const dur = Math.max(0.5, vp.duration || parseFloat($("clipEnd").value || 30));
+  const st = Math.max(0, Math.min(dur, parseFloat($("clipStart").value || 0)));
+  const en = Math.max(st + 0.2, Math.min(dur, parseFloat($("clipEnd").value || dur)));
+  const win = $("clipTrimWindow");
+  const ph = $("clipTrimPlayhead");
+  if (win) {
+    win.style.left = `${(st / dur) * 100}%`;
+    win.style.width = `${Math.max(1.5, ((en - st) / dur) * 100)}%`;
+  }
+  if (ph) ph.style.left = `${Math.min(100, ((vp.currentTime || 0) / dur) * 100)}%`;
+
+  // Update live crop safe-frame guide on landscape video when targeting 9:16 or 1:1
+  const guide = $("clipCropGuide");
+  const glbl = $("clipCropGuideLbl");
+  if (guide && vp.videoWidth > 0 && vp.videoHeight > 0 && !vp.hidden) {
+    const vAr = vp.videoWidth / vp.videoHeight;
+    const isVert = state.clipAspect.startsWith("9:16") && state.clipAspect !== "9:16_blur";
+    const isSq = state.clipAspect === "1:1";
+    const targetAr = isVert ? (9 / 16) : (isSq ? 1 : vAr);
+    if ((isVert || isSq) && vAr > targetAr * 1.15) {
+      const r = vp.getBoundingClientRect();
+      const stageR = $("clipDropZone").getBoundingClientRect();
+      const renderedW = Math.min(r.width, r.height * vAr);
+      const cropW = renderedW * (targetAr / vAr);
+      guide.style.width = `${Math.max(40, cropW)}px`;
+      guide.style.height = `${r.height}px`;
+      guide.style.top = `${r.top - stageR.top}px`;
+      guide.style.bottom = "auto";
+      guide.hidden = false;
+      if (glbl) glbl.textContent = isVert ? "9:16 CROP" : "1:1 CROP";
+    } else {
+      guide.hidden = true;
+    }
+  } else if (guide) {
+    guide.hidden = true;
+  }
+}
+
+$("btnSetStart").onclick = () => { $("clipStart").value = ($("clipPlayer").currentTime || 0).toFixed(1); updateClipTrimUI(); };
+$("btnSetEnd").onclick = () => { $("clipEnd").value = ($("clipPlayer").currentTime || 1).toFixed(1); updateClipTrimUI(); };
+["clipStart", "clipEnd"].forEach((id) => $(id).addEventListener("input", updateClipTrimUI));
+$("clipPlayer").addEventListener("timeupdate", () => {
+  updateClipTrimUI();
+  if (state._loopTrim) {
+    const en = parseFloat($("clipEnd").value || 30);
+    if ($("clipPlayer").currentTime >= en) {
+      $("clipPlayer").pause();
+      state._loopTrim = false;
+    }
+  }
+});
+$("clipPlayer").addEventListener("loadedmetadata", updateClipTrimUI);
+window.addEventListener("resize", updateClipTrimUI);
+if ($("clipTrimTrack")) {
+  $("clipTrimTrack").onclick = (e) => {
+    const vp = $("clipPlayer");
+    if (!vp.duration) return;
+    const r = $("clipTrimTrack").getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    vp.currentTime = frac * vp.duration;
+    updateClipTrimUI();
+  };
+}
+if ($("btnPreviewTrim")) {
+  $("btnPreviewTrim").onclick = () => {
+    const vp = $("clipPlayer");
+    if (!state.clipSourceUrl) return notify("Load or drop a video first.", "err");
+    vp.currentTime = Math.max(0, parseFloat($("clipStart").value || 0));
+    state._loopTrim = true;
+    vp.play().catch(() => {});
+  };
+}
 
 $("clipAspectPills").querySelectorAll(".seg-pill").forEach((pill) => {
   pill.onclick = () => {
     $("clipAspectPills").querySelectorAll(".seg-pill").forEach((p) => p.classList.remove("active"));
     pill.classList.add("active");
     state.clipAspect = pill.dataset.val;
+    updateClipTrimUI();
   };
 });
 
@@ -668,16 +741,19 @@ $("btnAnalyzeClip").onclick = async () => {
             <b>${s.start}s – ${s.end}s (${s.duration}s)</b>
             <div class="flex-row" style="gap:6px;">
               <span class="badge badge-gold">Score ${s.score}</span>
-              <button class="btn btn-sm btn-accent" data-act="quick-clip" title="Trim & render this highlight">✂️ Clip</button>
+              <button class="btn btn-sm btn-accent" data-act="quick-clip" title="Trim & render this highlight">Clip</button>
             </div>
           </div>
-          <div style="font-size:12px; color:var(--accent-2);">${escHtml(s.reason)}</div>
+          <div class="score-bar"><i style="width:${Math.min(100, Math.max(20, s.score))}%;"></i></div>
+          <div style="font-size:12px; color:var(--accent);">${escHtml(s.reason)}</div>
           <div style="font-size:12.5px; color:var(--muted);">"${escHtml(s.preview_text)}"</div>
         `;
         div.onclick = () => {
           $("clipStart").value = s.start;
           $("clipEnd").value = s.end;
           $("clipPlayer").currentTime = s.start;
+          state._loopTrim = true;
+          updateClipTrimUI();
           $("clipPlayer").play().catch(() => { });
         };
         div.querySelector('[data-act="quick-clip"]').onclick = (ev) => {
@@ -815,10 +891,44 @@ function updateCaptionPreview() {
     const isPast = animStyle === "karaoke" && i < hi;
     const col = (isAct || isPast) ? hiColor : "#f6f3ec";
     const glow = (isAct && animStyle === "glow") ? `text-shadow:0 0 18px ${hiColor}, 0 3px 10px #000;` : "";
-    const scl = (isAct && animStyle === "pop") ? "display:inline-block; transform:scale(1.14);" : "display:inline-block;";
+    const scl = (isAct && animStyle === "pop") ? "display:inline-block; transform:scale(1.12); margin:0 0.18em;" : "display:inline-block;";
     return `<span style="color:${col}; ${scl} ${glow} transition:transform 0.08s ease;">${escHtml(upper ? tok.toUpperCase() : tok)}</span>`;
-  }).join(" ");
+  }).join("");
+
+  // Highlight active word chip in Editable Transcript panel during playback
+  const curT = ($("capPlayer").currentTime || 0) - off;
+  const chips = $("capWordGrid") ? $("capWordGrid").querySelectorAll(".word-chip") : [];
+  if (chips.length && state.capWords.length === chips.length) {
+    let spIdx = -1;
+    for (let i = 0; i < state.capWords.length; i++) {
+      const w = state.capWords[i];
+      if (curT >= w.start && curT <= w.end + 0.08) { spIdx = i; break; }
+    }
+    chips.forEach((el, i) => el.classList.toggle("speaking", i === spIdx));
+  }
 }
+
+// Drag live caption overlay vertically directly on video preview!
+(function bindCaptionDrag() {
+  const prev = $("capLivePreview");
+  const zone = $("capDropZone");
+  if (!prev || !zone) return;
+  let dragging = false;
+  prev.addEventListener("pointerdown", (e) => {
+    dragging = true;
+    prev.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  prev.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const r = zone.getBoundingClientRect();
+    const pct = Math.max(6, Math.min(82, ((r.bottom - e.clientY) / r.height) * 100));
+    if ($("capYPct")) $("capYPct").value = Math.round(pct);
+    updateCaptionPreview();
+  });
+  prev.addEventListener("pointerup", () => { dragging = false; });
+})();
+$("capPlayer").addEventListener("seeked", updateCaptionPreview);
 
 ["capPreset", "capAnimStyle", "capFontSize", "capYPct", "capSyncOffset", "capUppercase", "capWordsChunk"].forEach((id) => {
   if ($(id)) $(id).addEventListener("input", updateCaptionPreview);
@@ -928,6 +1038,23 @@ function renderEditableWords() {
     };
     grid.appendChild(chip);
   });
+}
+
+if ($("btnSmartClean")) {
+  $("btnSmartClean").onclick = () => {
+    if (!state.capWords.length) return notify("Extract words first.", "err");
+    let capNext = true;
+    state.capWords.forEach((w) => {
+      let t = String(w.word || "").replace(/\s+/g, " ").trim();
+      if (!t) return;
+      if (capNext) { t = t.charAt(0).toUpperCase() + t.slice(1); capNext = false; }
+      if (/[.!?]$/.test(t)) capNext = true;
+      w.word = t;
+    });
+    renderEditableWords();
+    updateCaptionPreview();
+    notify("Auto-capitalized sentences & cleaned spacing!");
+  };
 }
 
 if ($("btnStripFillers")) {
@@ -1311,6 +1438,21 @@ document.querySelectorAll(".example-chip").forEach((chip) => {
 
 $("btnBuildStoryboard").onclick = generateStoryboard;
 $("animPrompt").addEventListener("keydown", (e) => { if (e.key === "Enter") generateStoryboard(); });
+$("animPrompt").addEventListener("input", () => {
+  const hint = $("animRouteHint");
+  if (!hint) return;
+  const q = $("animPrompt").value.trim().toLowerCase();
+  if (!q) { hint.textContent = ""; return; }
+  if (/(india|rome|roman|mughal|egypt|japan|viking|empire|history|war|king|queen|ancient|world|planet|nasa|isro|country|dynasty)/.test(q)) {
+    hint.textContent = "Smart Route → Cinema 2.5D";
+  } else if (/(fact|stat|percent|number|how|why|noise|wave|space|venus|mars|science|money|billion)/.test(q)) {
+    hint.textContent = "Smart Route → Kinetic / 3D Explainer";
+  } else if (/(invisible|gravity|bartender|atm|dark|superpower|usa|asteroid|dinosaur|funny|glitch)/.test(q)) {
+    hint.textContent = "Smart Route → 3D Physics & Stickman";
+  } else {
+    hint.textContent = "Smart Route → Auto AI Director";
+  }
+});
 
 $("btnCopyScript").onclick = async () => {
   if (!state.storyboard || !state.storyboard.scenes.length) return notify("Generate a storyboard first.", "err");
@@ -1486,12 +1628,15 @@ $("animAudioUpload").onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   try {
-    const fd = new FormData(); fd.append("file", file);
-    const meta = await api("/api/clipper/upload", { method: "POST", body: fd });
+    notify(`Uploading voiceover ${file.name}...`, "ok", 2500);
+    const meta = await uploadWithProgress(file, {
+      bar: "clipUploadBar", lbl: "clipUploadLbl", pct: "clipUploadPct", fill: "clipUploadFill",
+    });
     state.animAudioUrl = meta.url;
     $("animCustomAudioBadge").textContent = `Custom: ${file.name}`;
     $("animCustomAudioBadge").className = "badge badge-green";
-  } catch (err) { notify(err.message, "err"); }
+    notify(`Attached custom voiceover: ${file.name}`);
+  } catch (err) { notify(err.message, "err", 7500); }
 };
 
 $("btnRenderAnimation").onclick = async () => {
