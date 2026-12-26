@@ -3,326 +3,499 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CreatorForge — Hybrid AI Video &amp; Stickman Studio</title>
-  <meta name="description" content="Create cinema-grade AI videos using your own private API keys (fal.ai Kling, Runway Gen-4, Replicate, OpenAI) or render 3D physics stickman explainers locally for free." />
-  <meta property="og:title" content="CreatorForge — Local Free or Private Key Cinema AI Video Studio" />
-  <meta property="og:description" content="Run 100% locally for free or plug in your own fal.ai, Runway, Replicate, OpenAI, or Gemini keys. Zero lock-in. Voiceover, SFX, captions &amp; publishing built in." />
+  <title>CreatorForge — Cinema 2.5D &amp; Hybrid AI Video Studio</title>
+  <meta name="description" content="Direct scroll-stopping 9:16 vertical Shorts with local Cinema 2.5D Depth-Parallax (Depth Anything V2), 3D physics explainers, or your own private Kling, Runway Gen-4 &amp; Replicate API keys." />
+  <meta property="og:title" content="CreatorForge — Cinema 2.5D &amp; Hybrid AI Video Studio" />
+  <meta property="og:description" content="Turn one idea into a 1080×1920 vertical Short with continuous 48 kHz narration, AI depth parallax, Whisper captions, and zero lock-in." />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="https://creatorforge-studio.vercel.app/og-preview.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://creatorforge-studio.vercel.app/og-preview.jpg" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <script type="importmap">
-    { "imports": { "three": "/vendor/three/three.module.min.js" } }
-  </script>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%2309090b' stroke='%23ffffff' stroke-opacity='0.18' stroke-width='2'/><path d='M22 18l24 14-24 14V18z' fill='%23f4f4f5'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop stop-color='%2322d3ee'/><stop offset='0.5' stop-color='%23818cf8'/><stop offset='1' stop-color='%23fb7185'/></linearGradient></defs><rect width='64' height='64' rx='16' fill='%230c1228' stroke='url(%23g)' stroke-width='3'/><path d='M23 18l23 14-23 14V18z' fill='url(%23g)'/></svg>" />
   <style>
     :root {
-      --bg: #050507;
-      --surface: #0b0b10;
-      --surface-2: #12121a;
-      --line: rgba(255, 255, 255, 0.08);
-      --line-hi: rgba(255, 255, 255, 0.18);
-      --text: #f4f4f5;
-      --muted: #a1a1aa;
-      --dim: #71717a;
-      --violet: #a78bfa;
-      --emerald: #34d399;
+      --canvas: #090d20;
+      --canvas-2: #0f1533;
+      --glass: rgba(18, 25, 58, 0.56);
+      --glass-strong: rgba(16, 22, 50, 0.78);
+      --line: rgba(190, 210, 255, 0.12);
+      --line-hi: rgba(125, 211, 252, 0.36);
+      --text: #f3f6ff;
+      --muted: #aeb9db;
+      --dim: #7f8db8;
+      --cyan: #22d3ee;
+      --iris: #818cf8;
+      --coral: #fb7185;
+      --amber: #fbbf24;
+      --mint: #34d399;
+      --mx: 50%;
+      --my: 24%;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
     body {
-      font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
-      background: var(--bg);
+      font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+      background: linear-gradient(180deg, #090d20 0%, #0b1129 45%, #0a0f24 100%);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.55;
       -webkit-font-smoothing: antialiased;
       overflow-x: hidden;
     }
-    /* Subtle architectural backdrop */
-    .bg-grid {
-      position: fixed; inset: 0; pointer-events: none; z-index: 0;
-      background-image:
-        radial-gradient(ellipse 80% 45% at 50% -10%, rgba(167, 139, 250, 0.16), transparent 60%),
-        linear-gradient(to right, rgba(255,255,255,0.025) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255,255,255,0.025) 1px, transparent 1px);
-      background-size: auto, 64px 64px, 64px 64px;
-      mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,0.6) 45%, transparent 90%);
-    }
-    .wrap { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+    h1, h2, h3, .display { font-family: "Space Grotesk", "Inter", system-ui, sans-serif; }
 
-    /* Top Nav */
+    /* Immersive Animated Aurora Mesh + Cursor Glow + Subtle Film Grain */
+    .aurora {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+      background:
+        radial-gradient(640px circle at var(--mx) var(--my), rgba(56, 189, 248, 0.10), transparent 55%),
+        radial-gradient(ellipse 80% 55% at 15% 10%, rgba(99, 102, 241, 0.28), transparent 60%),
+        radial-gradient(ellipse 70% 55% at 88% 18%, rgba(6, 182, 212, 0.22), transparent 60%),
+        radial-gradient(ellipse 65% 50% at 72% 78%, rgba(244, 63, 94, 0.18), transparent 60%),
+        radial-gradient(ellipse 60% 45% at 18% 82%, rgba(16, 185, 129, 0.16), transparent 62%);
+    }
+    .blob {
+      position: absolute; border-radius: 50%; filter: blur(95px); opacity: 0.42;
+      animation: driftBlob 18s ease-in-out infinite alternate;
+      will-change: transform;
+    }
+    .b1 { width: 520px; height: 520px; background: #6366f1; top: -120px; left: -120px; }
+    .b2 { width: 460px; height: 460px; background: #06b6d4; top: 8%; right: -110px; animation-delay: -5s; }
+    .b3 { width: 420px; height: 420px; background: #fb7185; bottom: 8%; left: 32%; opacity: 0.24; animation-delay: -9s; }
+    .b4 { width: 380px; height: 380px; background: #10b981; bottom: -100px; right: 10%; opacity: 0.22; animation-delay: -13s; }
+    @keyframes driftBlob {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(55px, 38px) scale(1.12); }
+    }
+    .grain {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.045;
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.22) 1px, transparent 1px);
+      background-size: 72px 72px;
+      mask-image: radial-gradient(ellipse 85% 65% at 50% 25%, #000 0%, transparent 80%);
+    }
+
+    .wrap { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+    /* Floating Glass Nav */
     header {
-      position: sticky; top: 0; z-index: 40;
-      background: rgba(5, 5, 7, 0.72);
-      backdrop-filter: blur(18px);
-      border-bottom: 1px solid var(--line);
+      position: sticky; top: 14px; z-index: 50; margin: 14px auto 0; max-width: 1180px; padding: 0 18px;
     }
     .nav-inner {
-      max-width: 1180px; margin: 0 auto; padding: 14px 24px;
       display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 10px 18px; border-radius: 999px;
+      background: rgba(13, 19, 44, 0.72);
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(186, 210, 255, 0.16);
+      box-shadow: 0 14px 40px rgba(3, 6, 18, 0.48);
     }
     .brand {
       display: inline-flex; align-items: center; gap: 10px;
-      text-decoration: none; color: #fff; font-weight: 700; font-size: 15px; letter-spacing: -0.02em;
-      white-space: nowrap;
+      text-decoration: none; color: #fff; font-weight: 700; font-size: 15.5px; letter-spacing: -0.02em;
+      font-family: "Space Grotesk", sans-serif;
     }
     .brand-mark {
-      width: 30px; height: 30px; border-radius: 8px;
-      background: #111118; border: 1px solid var(--line-hi);
+      width: 32px; height: 32px; border-radius: 10px;
+      background: linear-gradient(135deg, #22d3ee, #6366f1 55%, #fb7185);
       display: grid; place-items: center;
+      box-shadow: 0 6px 20px rgba(99, 102, 241, 0.45);
     }
-    .nav-links { display: flex; align-items: center; gap: 26px; }
+    .nav-links { display: flex; align-items: center; gap: 24px; }
     .nav-links a {
       color: var(--muted); text-decoration: none; font-size: 13.5px; font-weight: 500;
-      transition: color 0.15s;
+      transition: color 0.18s;
     }
     .nav-links a:hover { color: #fff; }
-    .nav-actions { display: flex; align-items: center; gap: 10px; }
+    .nav-actions { display: flex; align-items: center; gap: 8px; }
 
     /* Buttons */
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      padding: 10px 18px; border-radius: 10px;
+      padding: 10px 18px; border-radius: 999px;
       font-size: 13.5px; font-weight: 600; text-decoration: none; cursor: pointer;
-      border: 1px solid var(--line-hi); color: var(--text);
-      background: rgba(255, 255, 255, 0.04);
-      transition: background 0.15s, border-color 0.15s, transform 0.12s;
+      border: 1px solid rgba(190, 210, 255, 0.22); color: var(--text);
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(12px);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
       white-space: nowrap;
     }
-    .btn:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255,255,255,0.28); }
+    .btn:hover { background: rgba(255, 255, 255, 0.12); border-color: var(--line-hi); transform: translateY(-1px); }
     .btn-primary {
-      background: #f4f4f5; color: #09090b; border-color: #fff;
-      box-shadow: 0 8px 30px rgba(255, 255, 255, 0.1);
+      background: linear-gradient(110deg, #22d3ee 0%, #6366f1 52%, #ec4899 100%);
+      background-size: 160% 100%; background-position: 0% 50%;
+      color: #fff; border-color: rgba(255, 255, 255, 0.3);
+      box-shadow: 0 12px 34px rgba(99, 102, 241, 0.42), 0 0 0 1px rgba(255,255,255,0.12) inset;
     }
-    .btn-primary:hover { background: #fff; transform: translateY(-1px); }
-    .btn-lg { padding: 13px 24px; font-size: 14.5px; border-radius: 12px; }
+    .btn-primary:hover {
+      background-position: 100% 50%;
+      box-shadow: 0 16px 42px rgba(236, 72, 153, 0.42);
+      transform: translateY(-2px);
+    }
+    .btn-lg { padding: 13px 26px; font-size: 14.5px; }
 
-    /* Hero */
+    /* Asymmetrical Hero with TRUE 9:16 Vertical Video Stage */
     .hero {
-      padding: 24px 0 44px;
-      display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px;
+      padding: 48px 0 64px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+      gap: 44px;
+      align-items: center;
+      min-height: calc(100vh - 90px);
     }
-    .hero-top { max-width: 960px; display: flex; flex-direction: column; align-items: center; }
     .eyebrow {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 4px 12px; border-radius: 999px;
-      border: 1px solid rgba(167,139,250,0.34); background: rgba(167,139,250,0.08);
-      font-size: 11.5px; font-weight: 500; color: #e4e4e7;
-      margin-bottom: 10px;
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 6px 14px; border-radius: 999px;
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      background: rgba(6, 182, 212, 0.1);
+      font-size: 12px; font-weight: 600; color: #bae6fd;
+      margin-bottom: 20px;
     }
-    .eyebrow .pulse {
-      width: 6px; height: 6px; border-radius: 50%; background: var(--emerald);
-      box-shadow: 0 0 10px var(--emerald);
+    .eyebrow .dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--mint);
+      box-shadow: 0 0 12px var(--mint);
+      animation: pulseDot 2s ease-in-out infinite;
     }
+    @keyframes pulseDot { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: 0.7; } }
     h1 {
-      font-size: clamp(30px, 4.2vw, 52px);
-      line-height: 1.06; letter-spacing: -0.04em; font-weight: 700;
-      margin-bottom: 10px;
+      font-size: clamp(40px, 5.2vw, 66px);
+      line-height: 1.02; letter-spacing: -0.04em; font-weight: 700;
+      margin-bottom: 20px;
     }
-    h1 em {
-      font-style: normal;
-      background: linear-gradient(95deg, #c4b5fd 0%, #67e8f9 52%, #6ee7b7 100%);
+    h1 .grad {
+      background: linear-gradient(100deg, #67e8f9 0%, #a5b4fc 45%, #fda4af 95%);
       -webkit-background-clip: text; color: transparent;
     }
     .lead {
-      font-size: 15px; color: var(--muted); line-height: 1.5;
-      max-width: 680px; margin-bottom: 14px;
+      font-size: 17px; color: var(--muted); line-height: 1.62;
+      max-width: 560px; margin-bottom: 26px;
     }
-    .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 10px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 26px; }
 
-    /* Dual-Engine Mode Switcher */
-    .engine-switch {
-      display: inline-flex; padding: 4px; border-radius: 12px;
-      background: var(--surface); border: 1px solid var(--line);
-      gap: 4px; margin-bottom: 10px;
+    /* Interactive Prompt Switcher */
+    .prompt-deck {
+      background: var(--glass);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(18px);
+      border-radius: 20px;
+      padding: 16px;
+      max-width: 560px;
+      box-shadow: 0 20px 50px rgba(3, 6, 18, 0.42);
     }
-    .engine-switch button {
-      border: none; background: transparent; color: var(--muted);
-      font-size: 12.5px; font-weight: 600; padding: 8px 14px; border-radius: 8px;
-      cursor: pointer; transition: all 0.15s;
+    .prompt-deck-label {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--dim); margin-bottom: 10px;
     }
-    .engine-switch button.active {
-      background: linear-gradient(135deg, rgba(139,92,246,0.34), rgba(34,211,238,0.22));
-      color: #fff; box-shadow: inset 0 0 0 1px rgba(167,139,250,0.45);
+    .prompt-deck-label span:last-child { color: #67e8f9; }
+    .reel-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .reel-pill {
+      border: 1px solid rgba(190, 210, 255, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted); font-size: 12.5px; font-weight: 600;
+      padding: 8px 14px; border-radius: 999px; cursor: pointer;
+      transition: all 0.18s ease;
     }
-    .engine-note {
-      font-size: 12.5px; color: var(--dim); max-width: 600px; line-height: 1.45;
+    .reel-pill:hover { color: #fff; border-color: rgba(125,211,252,0.45); }
+    .reel-pill.active {
+      background: linear-gradient(120deg, rgba(34,211,238,0.26), rgba(99,102,241,0.34));
+      color: #fff; border-color: rgba(103,232,249,0.65);
+      box-shadow: 0 6px 20px rgba(6,182,212,0.24);
     }
-    .engine-note strong { color: #d4d4d8; font-weight: 600; }
+    .prompt-caption { font-size: 13px; color: #dbeafe; line-height: 1.5; }
+    .prompt-caption strong { color: #67e8f9; }
 
-    /* Interactive 3D Bruno-Simon-Inspired Stage */
-    .preview-shell {
-      width: 100%;
+    /* Stat Row */
+    .hero-stats {
+      display: flex; flex-wrap: wrap; gap: 24px; margin-top: 22px;
+      font-size: 12.5px; color: var(--dim);
+    }
+    .hero-stats b { display: block; font-size: 19px; color: #fff; font-family: "Space Grotesk", sans-serif; letter-spacing: -0.02em; }
+
+    /* Right Hero Stage: TRUE 9:16 Vertical Cinema Phone + Depth Cards */
+    .phone-stage {
+      position: relative;
+      display: grid; place-items: center;
+      min-height: 600px;
+      perspective: 1200px;
+    }
+    .float-card {
+      position: absolute;
+      width: 178px;
+      aspect-ratio: 9 / 16;
       border-radius: 22px;
-      border: 1px solid rgba(167,139,250,0.28);
-      background: linear-gradient(180deg, rgba(139,92,246,0.08), rgba(5,5,12,0.92));
-      padding: 10px;
-      box-shadow: 0 32px 100px rgba(0,0,0,0.72), 0 0 60px rgba(139,92,246,0.12);
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.22);
+      box-shadow: 0 28px 65px rgba(2, 6, 23, 0.72);
+      background: #0c1228;
+      transition: transform 0.28s ease-out, opacity 0.3s ease;
     }
-    .stage-wrap {
-      position: relative; width: 100%; height: 425px; border-radius: 14px;
-      overflow: hidden; background: #070712; border: 1px solid var(--line);
+    .float-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .float-card .fc-tag {
+      position: absolute; left: 10px; right: 10px; bottom: 10px;
+      padding: 6px 10px; border-radius: 10px;
+      background: rgba(9, 13, 32, 0.72); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.16);
+      font-size: 11px; font-weight: 600; color: #fff;
     }
-    #worldCanvas { width: 100%; height: 100%; display: block; cursor: pointer; touch-action: none; }
-    #demoVideoLayer {
-      position: absolute; inset: 0; background: #050507;
-      display: none; place-items: center; z-index: 6;
-    }
-    #demoVideoLayer.active { display: grid; }
-    #demoVideoLayer video { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .fc-left { left: 6px; top: 82px; transform: rotate(-10deg) translateZ(-40px); opacity: 0.86; }
+    .fc-right { right: 6px; bottom: 68px; transform: rotate(9deg) translateZ(-40px); opacity: 0.86; }
 
-    .stage-hud-top {
-      position: absolute; top: 12px; left: 12px; right: 12px; z-index: 8;
-      display: flex; align-items: center; justify-content: space-between; gap: 10px; pointer-events: none;
+    .phone-glow {
+      position: absolute; width: 320px; height: 540px; border-radius: 46px;
+      background: linear-gradient(155deg, #22d3ee, #6366f1 48%, #fb7185);
+      filter: blur(46px); opacity: 0.42; pointer-events: none;
     }
-    .hud-group { display: inline-flex; gap: 6px; pointer-events: auto; }
-    .hud-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      border: 1px solid rgba(255,255,255,0.14);
-      background: rgba(9,9,20,0.78); backdrop-filter: blur(12px);
-      color: #e4e4e7; font-size: 12px; font-weight: 600;
-      padding: 7px 12px; border-radius: 999px; cursor: pointer;
-      transition: all 0.15s;
+    .phone-frame {
+      position: relative; z-index: 3;
+      width: 312px;
+      aspect-ratio: 9 / 16;
+      border-radius: 36px;
+      padding: 8px;
+      background: linear-gradient(155deg, rgba(103,232,249,0.68), rgba(129,140,248,0.48) 50%, rgba(251,113,133,0.6));
+      box-shadow: 0 38px 90px rgba(2, 6, 23, 0.78), 0 0 0 1px rgba(255,255,255,0.22) inset;
     }
-    .hud-pill:hover { border-color: rgba(167,139,250,0.55); background: rgba(20,20,38,0.92); }
-    .hud-pill.active {
-      background: linear-gradient(135deg, rgba(139,92,246,0.55), rgba(34,211,238,0.38));
-      border-color: rgba(103,232,249,0.55); color: #fff;
+    .phone-screen {
+      position: relative; width: 100%; height: 100%; border-radius: 29px;
+      overflow: hidden; background: #070b1a;
     }
-    .stage-hud-bottom {
-      position: absolute; bottom: 12px; left: 12px; right: 12px; z-index: 8;
-      display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; pointer-events: none;
+    .phone-screen video {
+      width: 100%; height: 100%; object-fit: cover; display: block;
     }
-    .hud-hint {
-      font-size: 11.5px; color: #cbd5e1;
-      background: rgba(9,9,20,0.74); backdrop-filter: blur(10px);
-      border: 1px solid rgba(255,255,255,0.1); border-radius: 10px;
-      padding: 6px 10px; pointer-events: auto;
+    .phone-notch {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 4;
+      width: 84px; height: 19px; border-radius: 999px; background: rgba(7,11,26,0.82);
+      border: 1px solid rgba(255,255,255,0.1);
     }
-    .hud-hint kbd {
-      background: rgba(255,255,255,0.1); border-radius: 4px; padding: 1px 5px; font-family: inherit; font-weight: 700; color: #67e8f9;
+    .phone-badge {
+      position: absolute; top: 14px; left: 14px; z-index: 5;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+      padding: 4px 9px; border-radius: 999px;
+      background: rgba(9, 13, 32, 0.72); backdrop-filter: blur(10px);
+      border: 1px solid rgba(52,211,153,0.45); color: #6ee7b7;
     }
-    #zoneActionBtn {
-      pointer-events: auto; display: none; align-items: center; gap: 8px;
-      background: linear-gradient(135deg, #34d399, #22d3ee);
-      color: #050507; border: none; border-radius: 999px;
-      padding: 10px 20px; font-size: 13px; font-weight: 800; cursor: pointer;
-      box-shadow: 0 10px 30px rgba(34,211,238,0.35);
-      animation: popIn 0.18s ease-out;
+    .sound-btn {
+      position: absolute; top: 12px; right: 12px; z-index: 5;
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.24);
+      background: rgba(9, 13, 32, 0.72); backdrop-filter: blur(10px);
+      color: #fff; display: grid; place-items: center; cursor: pointer;
+      transition: transform 0.16s ease, background 0.16s ease;
     }
-    #zoneActionBtn.show { display: inline-flex; }
-    @keyframes popIn { from { transform: translateY(8px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
-
-    .dpad {
-      display: grid; grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(2, 34px);
-      gap: 4px; pointer-events: auto; opacity: 0.88;
+    .sound-btn:hover { background: rgba(99,102,241,0.72); transform: scale(1.06); }
+    .phone-overlay-meta {
+      position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 4;
+      padding: 10px 12px; border-radius: 16px;
+      background: rgba(9, 13, 32, 0.68); backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.16);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      pointer-events: none;
     }
-    .dpad button {
-      border-radius: 8px; border: 1px solid rgba(255,255,255,0.16);
-      background: rgba(9,9,20,0.78); color: #e4e4e7; font-size: 12px; font-weight: 700;
-      cursor: pointer; touch-action: none; user-select: none;
-    }
-    .dpad button:active { background: rgba(139,92,246,0.55); border-color: #67e8f9; }
-    .dpad .sp { visibility: hidden; }
-    .provider-strip {
-      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; padding: 0 4px;
-    }
-    .chip {
-      font-size: 11.5px; color: var(--muted); padding: 4px 10px;
-      border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
+    .phone-overlay-meta b { font-size: 12.5px; color: #fff; display: block; }
+    .phone-overlay-meta span { font-size: 11px; color: #bae6fd; }
+    .res-chip {
+      font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+      background: rgba(34,211,238,0.18); border: 1px solid rgba(34,211,238,0.45); color: #67e8f9;
+      white-space: nowrap;
     }
 
     /* Sections */
-    section { padding: 72px 0; border-top: 1px solid var(--line); }
-    .sec-head { max-width: 620px; margin-bottom: 40px; }
+    section { padding: 84px 0; position: relative; z-index: 1; }
+    .sec-head { max-width: 680px; margin-bottom: 42px; }
     .sec-kicker {
-      font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
-      color: var(--violet); margin-bottom: 10px;
+      display: inline-block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
+      background: linear-gradient(90deg, #67e8f9, #a5b4fc, #fda4af);
+      -webkit-background-clip: text; color: transparent; margin-bottom: 10px;
     }
-    h2 { font-size: clamp(28px, 3.6vw, 40px); letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 12px; }
-    .sec-sub { font-size: 15.5px; color: var(--muted); line-height: 1.6; }
+    h2 { font-size: clamp(30px, 3.8vw, 46px); letter-spacing: -0.03em; line-height: 1.08; margin-bottom: 14px; }
+    .sec-sub { font-size: 16px; color: var(--muted); line-height: 1.62; }
+
+    /* Infinite Vertical 9:16 Cinema Gallery Strip */
+    .marquee-wrap {
+      overflow: hidden; padding: 14px 0;
+      mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+    }
+    .marquee-track {
+      display: flex; gap: 20px; width: max-content;
+      animation: scrollFilm 32s linear infinite;
+    }
+    .marquee-wrap:hover .marquee-track { animation-play-state: paused; }
+    @keyframes scrollFilm { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+    .reel-card {
+      position: relative; width: 224px; aspect-ratio: 9 / 16;
+      border-radius: 22px; overflow: hidden; flex-shrink: 0;
+      border: 1px solid rgba(186,210,255,0.2);
+      background: var(--glass);
+      box-shadow: 0 20px 50px rgba(2, 6, 23, 0.55);
+      transition: transform 0.25s ease, border-color 0.25s ease;
+    }
+    .reel-card:hover { transform: translateY(-6px) scale(1.02); border-color: rgba(103,232,249,0.65); }
+    .reel-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .reel-card .rc-meta {
+      position: absolute; inset: auto 0 0 0; padding: 34px 14px 14px;
+      background: linear-gradient(180deg, transparent, rgba(7,11,26,0.92));
+    }
+    .reel-card b { display: block; font-size: 14px; color: #fff; }
+    .reel-card span { font-size: 11.5px; color: #bae6fd; }
+
+    /* Interactive Depth Anything V2 Before/After Slider */
+    .depth-grid {
+      display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      gap: 48px; align-items: center;
+    }
+    .compare-phone {
+      position: relative; width: 100%; max-width: 340px; margin: 0 auto;
+      aspect-ratio: 9 / 16; border-radius: 30px; overflow: hidden;
+      border: 1px solid rgba(125,211,252,0.42);
+      box-shadow: 0 32px 80px rgba(2,6,23,0.7), 0 0 48px rgba(99,102,241,0.22);
+      user-select: none; touch-action: none; cursor: ew-resize;
+    }
+    .compare-phone img {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none;
+    }
+    #depthOverlay {
+      position: absolute; inset: 0; overflow: hidden; clip-path: inset(0 48% 0 0);
+    }
+    .compare-line {
+      position: absolute; top: 0; bottom: 0; left: 52%; width: 2px;
+      background: linear-gradient(180deg, #67e8f9, #fff, #fb7185);
+      box-shadow: 0 0 18px rgba(103,232,249,0.8); pointer-events: none; z-index: 4;
+    }
+    .compare-handle {
+      position: absolute; top: 50%; left: 52%; transform: translate(-50%, -50%);
+      width: 42px; height: 42px; border-radius: 50%;
+      background: rgba(9, 13, 32, 0.85); backdrop-filter: blur(12px);
+      border: 2px solid #67e8f9; color: #fff;
+      display: grid; place-items: center; font-weight: 700; font-size: 13px;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.55); pointer-events: none; z-index: 5;
+    }
+    .lbl-l, .lbl-r {
+      position: absolute; top: 14px; z-index: 3;
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+      background: rgba(9, 13, 32, 0.72); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.2); color: #fff;
+    }
+    .lbl-l { left: 12px; } .lbl-r { right: 12px; color: #fda4af; }
+    .spec-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 26px; }
+    .spec-box {
+      padding: 18px; border-radius: 18px; background: var(--glass);
+      border: 1px solid var(--line); backdrop-filter: blur(16px);
+    }
+    .spec-box b { font-size: 26px; font-family: "Space Grotesk", sans-serif; color: #fff; display: block; }
+    .spec-box span { font-size: 12.5px; color: var(--muted); }
 
     /* Bento Grid */
-    .bento { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .bento { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
     .card {
-      background: var(--surface); border: 1px solid var(--line);
-      border-radius: 16px; padding: 24px;
+      background: var(--glass); backdrop-filter: blur(20px);
+      border: 1px solid var(--line); border-radius: 22px; padding: 26px;
       display: flex; flex-direction: column; gap: 12px;
-      transition: border-color 0.2s, background 0.2s;
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
     }
-    .card:hover { border-color: var(--line-hi); background: #0f0f16; }
+    .card:hover {
+      transform: translateY(-4px); border-color: var(--line-hi);
+      box-shadow: 0 24px 60px rgba(3, 6, 18, 0.55);
+    }
+    .card.span-2 { grid-column: span 2; }
+    .card.accent-iris { background: linear-gradient(155deg, rgba(99,102,241,0.22), var(--glass) 60%); border-color: rgba(129,140,248,0.34); }
+    .card.accent-cyan { background: linear-gradient(155deg, rgba(6,182,212,0.18), var(--glass) 60%); border-color: rgba(34,211,238,0.3); }
     .ico-box {
-      width: 38px; height: 38px; border-radius: 10px;
-      border: 1px solid var(--line-hi); background: rgba(255,255,255,0.03);
-      display: grid; place-items: center; color: #e4e4e7;
+      width: 42px; height: 42px; border-radius: 13px;
+      background: linear-gradient(135deg, rgba(34,211,238,0.2), rgba(99,102,241,0.25));
+      border: 1px solid rgba(165,180,252,0.35);
+      display: grid; place-items: center; color: #e0f2fe;
     }
-    .card h3 { font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
-    .card p { font-size: 13.5px; color: var(--muted); line-height: 1.55; }
-
-    /* Comparison Row */
-    .compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-    .compare .card { padding: 28px; }
-    .compare .card.cinema {
-      background: linear-gradient(180deg, rgba(167,139,250,0.08), var(--surface) 55%);
-      border-color: rgba(167,139,250,0.32);
-    }
+    .card h3 { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
+    .card p { font-size: 14px; color: var(--muted); line-height: 1.6; }
     .list { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
-    .list li {
-      font-size: 13.5px; color: #d4d4d8; display: flex; align-items: flex-start; gap: 9px;
+    .list li { font-size: 13.5px; color: #e2e8f0; display: flex; align-items: flex-start; gap: 9px; }
+    .list li svg { flex-shrink: 0; margin-top: 3px; color: var(--mint); }
+
+    /* Workflow Steps */
+    .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .step-card {
+      padding: 24px; border-radius: 20px; background: var(--glass);
+      border: 1px solid var(--line); backdrop-filter: blur(18px);
+      position: relative;
     }
-    .list li svg { flex-shrink: 0; margin-top: 3px; color: var(--emerald); }
+    .step-num {
+      font-family: "Space Grotesk", sans-serif; font-size: 13px; font-weight: 700;
+      color: #67e8f9; margin-bottom: 10px; display: inline-block;
+      padding: 3px 10px; border-radius: 999px;
+      background: rgba(34,211,238,0.12); border: 1px solid rgba(34,211,238,0.3);
+    }
+    .step-card h3 { font-size: 17px; margin-bottom: 8px; }
+    .step-card p { font-size: 13.5px; color: var(--muted); }
 
     /* Pricing */
-    .pricing { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-    .price-card { padding: 28px; display: flex; flex-direction: column; gap: 14px; }
+    .pricing { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .price-card { padding: 30px; display: flex; flex-direction: column; gap: 16px; }
     .price-card.pop {
-      border-color: rgba(255,255,255,0.28);
-      background: linear-gradient(180deg, rgba(255,255,255,0.06), var(--surface) 55%);
+      border-color: rgba(103,232,249,0.5);
+      background: linear-gradient(160deg, rgba(34,211,238,0.16), rgba(99,102,241,0.18) 45%, var(--glass));
+      box-shadow: 0 28px 70px rgba(99,102,241,0.28);
     }
-    .price { font-size: 38px; font-weight: 700; letter-spacing: -0.04em; }
-    .price small { font-size: 13.5px; font-weight: 500; color: var(--dim); }
+    .price { font-size: 42px; font-weight: 700; letter-spacing: -0.04em; font-family: "Space Grotesk", sans-serif; }
+    .price small { font-size: 14px; font-weight: 500; color: var(--muted); }
     .price-card .btn { margin-top: auto; }
 
+    /* Reveal animation */
+    .reveal { opacity: 0; transform: translateY(22px); transition: opacity 0.65s ease, transform 0.65s ease; }
+    .reveal.in { opacity: 1; transform: none; }
+
     footer {
-      border-top: 1px solid var(--line); padding: 32px 0;
+      position: relative; z-index: 1;
+      border-top: 1px solid var(--line); padding: 34px 0 42px;
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;
-      font-size: 13px; color: var(--dim);
+      font-size: 13.5px; color: var(--dim);
     }
     footer a { color: var(--muted); text-decoration: none; margin-left: 18px; }
     footer a:hover { color: #fff; }
 
-    @media (max-width: 960px) {
-      .hero { padding: 34px 0 40px; gap: 20px; }
-      .stage-wrap { height: 380px; }
-      .hud-hint { display: none; }
-      .bento, .pricing, .compare { grid-template-columns: 1fr; }
+    @media (max-width: 980px) {
+      .hero, .depth-grid { grid-template-columns: 1fr; text-align: left; min-height: auto; }
+      .phone-stage { min-height: 520px; margin-top: 16px; }
+      .fc-left, .fc-right { display: none; }
+      .bento, .pricing, .steps { grid-template-columns: 1fr; }
+      .card.span-2 { grid-column: auto; }
       .nav-links { display: none; }
     }
     @media (max-width: 520px) {
-      .nav-inner { padding: 12px 16px; }
+      header { padding: 0 10px; }
       .wrap { padding: 0 16px; }
       .nav-actions .btn:not(.btn-primary) { display: none; }
+      .phone-frame { width: 274px; }
+      .spec-grid { grid-template-columns: 1fr; }
       .btn-lg { width: 100%; }
     }
   </style>
 </head>
 <body>
-  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="aurora" aria-hidden="true">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+    <div class="blob b4"></div>
+  </div>
+  <div class="grain" aria-hidden="true"></div>
 
   <header>
     <div class="nav-inner">
       <a class="brand" href="/landing.html">
         <span class="brand-mark">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M7 5l12 7-12 7V5z" fill="#f4f4f5"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M7 5l13 7-13 7V5z" fill="#fff"/></svg>
         </span>
         CreatorForge
       </a>
       <nav class="nav-links">
+        <a href="#gallery">Showcase</a>
+        <a href="#depth">Depth 2.5D</a>
         <a href="#engines">Engines</a>
-        <a href="#features">Studio</a>
         <a href="#pricing">Pricing</a>
-        <a href="/privacy.html">Privacy</a>
       </nav>
       <div class="nav-actions">
         <a class="btn" href="/?tab=animate&amp;mode=byok">Add API Key</a>
@@ -332,169 +505,211 @@
   </header>
 
   <main class="wrap">
+    <!-- Hero: Asymmetrical Split with TRUE 9:16 Vertical Video Focus -->
     <div class="hero">
-      <div class="hero-top">
-        <div class="eyebrow"><span class="pulse"></span>Hybrid Studio v2.0 &middot; Interactive 3D World</div>
-        <h1>Direct cinema AI videos <em>your way.</em></h1>
-        <p class="lead">Drive our interactive 3D studio below — smash physics dominoes, visit Cinema 2.5D Depth-Parallax, or plug in your own Kling, Runway Gen-4, and Replicate keys.</p>
+      <div>
+        <div class="eyebrow"><span class="dot"></span>Hybrid AI Video Studio v2.0 &middot; Built for 9:16 Shorts</div>
+        <h1>Imagine it.<br />Direct it.<br /><span class="grad">Ship vertical cinema.</span></h1>
+        <p class="lead">Turn any idea into a 1080&times;1920 vertical Short using local <strong>Depth Anything V2 2.5D Parallax</strong> and <strong>3D Physics</strong> for free — or plug in your own Kling, Runway Gen-4, and Replicate keys at zero markup.</p>
 
         <div class="cta-row">
           <a class="btn btn-primary btn-lg" id="heroPrimaryCta" href="/?tab=animate">
             Launch Studio Free
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
           </a>
           <a class="btn btn-lg" href="/?tab=animate&amp;mode=byok">Connect Private Key</a>
         </div>
 
-        <div class="engine-switch" role="tablist" aria-label="Execution mode">
-          <button type="button" class="active" data-mode="local">Local Free (No Key)</button>
-          <button type="button" data-mode="byok">BYOK Cinema AI (Private Key)</button>
+        <div class="prompt-deck">
+          <div class="prompt-deck-label">
+            <span>Switch Live 9:16 Output</span>
+            <span id="reelMetaTag">Cinema 2.5D &middot; 9:16</span>
+          </div>
+          <div class="reel-pills">
+            <button type="button" class="reel-pill active" data-reel="india">India — Cinema 2.5D</button>
+            <button type="button" class="reel-pill" data-reel="rome">Rome — Cinema 2.5D</button>
+            <button type="button" class="reel-pill" data-reel="usa">USA — 3D Stickman</button>
+          </div>
+          <p class="prompt-caption" id="reelCaption"><strong>Prompt:</strong> &ldquo;What if India didn&rsquo;t exist?&rdquo; &mdash; NASA satellite map, Taj Mahal depth parallax, ISRO LVM3 liftoff, 48 kHz voiceover.</p>
         </div>
-        <p class="engine-note" id="engineNote">
-          <strong>Zero API fees:</strong> Renders 1080&times;1920 Cinema 2.5D Depth-Parallax shorts (local Depth Anything V2), 3D physics explainers, Edge TTS voiceover, Whisper captions, and SFX right on your machine.
-        </p>
+
+        <div class="hero-stats">
+          <div><b>1080&times;1920</b>Native 9:16 Export</div>
+          <div><b>48 kHz</b>Continuous Voiceover</div>
+          <div><b>6.4&times;</b>Faster Depth Warp</div>
+          <div><b>$0</b>Markup on BYOK Keys</div>
+        </div>
       </div>
 
-      <div class="preview-shell">
-        <div class="stage-wrap">
-          <canvas id="worldCanvas" aria-label="Interactive 3D CreatorForge Studio Island"></canvas>
-          <div id="demoVideoLayer">
-            <video id="heroVideo" controls playsinline preload="metadata" poster="/demo-poster.jpg">
-              <source src="/api/demo/video" type="video/mp4" />
-            </video>
-          </div>
-          <div class="stage-hud-top">
-            <div class="hud-group">
-              <button type="button" class="hud-pill active" id="btnStageWorld">3D World</button>
-              <button type="button" class="hud-pill" id="btnStageVideo">0:43 Demo Video</button>
-            </div>
-            <div class="hud-group">
-              <button type="button" class="hud-pill" id="btnWorldReset" title="Reset rover & dominoes (R)">&#8634; Reset</button>
-            </div>
-          </div>
-          <div class="stage-hud-bottom">
-            <div class="hud-hint"><kbd>WASD</kbd> / Arrows Drive &middot; Click Ground &middot; <kbd>Space</kbd> Boost &middot; <kbd>R</kbd> Reset</div>
-            <button type="button" id="zoneActionBtn"></button>
-            <div class="dpad" aria-label="Touch drive controls">
-              <span class="sp"></span>
-              <button type="button" data-t="fwd" data-v="1" aria-label="Forward">&#9650;</button>
-              <span class="sp"></span>
-              <button type="button" data-t="turn" data-v="1" aria-label="Left">&#9664;</button>
-              <button type="button" data-t="fwd" data-v="-1" aria-label="Reverse">&#9660;</button>
-              <button type="button" data-t="turn" data-v="-1" aria-label="Right">&#9654;</button>
-            </div>
-          </div>
+      <!-- True 9:16 Vertical Cinema Phone Stage -->
+      <div class="phone-stage" id="phoneStage">
+        <div class="float-card fc-left" id="fcLeft">
+          <img src="/showcase/card_isro.jpg" alt="ISRO LVM3 Liftoff vertical frame" loading="eager" />
+          <div class="fc-tag">ISRO LVM3 &middot; 2.5D</div>
         </div>
-        <div class="provider-strip">
-          <span class="chip">fal.ai &middot; Kling 1.6</span>
-          <span class="chip">Runway &middot; Gen-4 Turbo</span>
-          <span class="chip">Replicate &middot; Video-01</span>
-          <span class="chip">OpenAI &amp; Gemini</span>
-          <span class="chip">Depth Anything V2 &middot; 2.5D</span>
-          <span class="chip">Local 3D Physics</span>
+        <div class="float-card fc-right" id="fcRight">
+          <img src="/showcase/card_colosseum.jpg" alt="Roman Colosseum vertical frame" loading="eager" />
+          <div class="fc-tag">Colosseum &middot; 2.5D</div>
+        </div>
+        <div class="phone-glow" aria-hidden="true"></div>
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <div class="phone-notch" aria-hidden="true"></div>
+            <div class="phone-badge">Live 9:16 Output</div>
+            <button type="button" class="sound-btn" id="btnSound" aria-label="Toggle video sound" title="Toggle Sound">
+              <svg id="icoMuted" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+              <svg id="icoUnmuted" style="display:none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            </button>
+            <video id="heroReelVideo" autoplay muted loop playsinline poster="/showcase/india_poster.jpg">
+              <source id="heroReelSrc" src="/showcase/india_reel.mp4" type="video/mp4" />
+            </video>
+            <div class="phone-overlay-meta">
+              <div>
+                <b id="phoneTitle">What if India didn&rsquo;t exist?</b>
+                <span id="phoneSub">Depth Anything V2 &middot; 48 kHz</span>
+              </div>
+              <span class="res-chip">9:16 HD</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
-    <section id="engines">
+    <!-- Real Rendered Vertical 9:16 Filmstrip -->
+    <section id="gallery" class="reveal">
       <div class="sec-head">
-        <div class="sec-kicker">Honest Dual-Engine Architecture</div>
-        <h2>Local freedom. Cloud cinema quality when you need it.</h2>
-        <p class="sec-sub">Procedural WebGL runs free everywhere, while true Higgsfield-class diffusion video runs on cloud GPU models. CreatorForge gives you one studio for both — keys stay in your browser only.</p>
+        <span class="sec-kicker">Rendered by CreatorForge</span>
+        <h2>Every frame built for vertical retention.</h2>
+        <p class="sec-sub">Real 9:16 scenes exported directly from our local Depth Anything V2 Cinema 2.5D pipeline — zero stock watermarks, zero horizontal cropping. Hover to pause.</p>
       </div>
-      <div class="compare">
-        <div class="card">
-          <div class="ico-box">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
-          </div>
-          <h3>Local Free Mode</h3>
-          <p>Instant zero-cost production using local Chromium WebGL, neural Edge TTS, faster-whisper alignment, and FFmpeg.</p>
-          <ul class="list">
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Cinema 2.5D Depth-Parallax (local Depth Anything V2 + VFX)</li>
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>3D physics stickman explainer engine (gravity, dominoes, springs)</li>
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Zero API keys, zero credit burn, unlimited retries</li>
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Full Clipper, Captions, Library &amp; Publish tools included</li>
-          </ul>
-        </div>
-        <div class="card cinema">
-          <div class="ico-box" style="border-color:rgba(167,139,250,0.4); color:#c4b5fd;">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m12 3-1.9 5.8L4 10.7l5.1 3.7L7.2 20 12 16.4 16.8 20l-1.9-5.6L20 10.7l-6.1-1.9L12 3z"/></svg>
-          </div>
-          <h3>BYOK Cinema AI Mode</h3>
-          <p>Plug in your own private API key for true diffusion video generation stitched with auto voiceover, SFX, and captions.</p>
-          <ul class="list">
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>fal.ai (Kling / Hailuo), Runway Gen-4 Turbo &amp; Replicate Video-01</li>
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>OpenAI, Gemini &amp; Groq private keys for sharper script direction</li>
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Keys stay in browser localStorage — never saved to server disk</li>
-          </ul>
+      <div class="marquee-wrap">
+        <div class="marquee-track">
+          <div class="reel-card"><img src="/showcase/card_mumbai.jpg" alt="Mumbai skyline" /><div class="rc-meta"><b>Mumbai Heritage</b><span>Cinema 2.5D &middot; Split-Tone</span></div></div>
+          <div class="reel-card"><img src="/showcase/card_isro.jpg" alt="ISRO LVM3 rocket launch" /><div class="rc-meta"><b>ISRO LVM3 Liftoff</b><span>Depth Parallax &middot; Bokeh</span></div></div>
+          <div class="reel-card"><img src="/showcase/card_colosseum.jpg" alt="Roman Colosseum" /><div class="rc-meta"><b>Roman Colosseum</b><span>Auto-Router &middot; 9:16</span></div></div>
+          <div class="reel-card"><img src="/showcase/card_aqueduct.jpg" alt="Pont du Gard aqueduct" /><div class="rc-meta"><b>Pont du Gard</b><span>Optical DOF &middot; Flares</span></div></div>
+          <div class="reel-card"><img src="/showcase/card_vikings.jpg" alt="Viking L'Anse aux Meadows" /><div class="rc-meta"><b>Vinland Vikings</b><span>Ollama AI Script</span></div></div>
+          <div class="reel-card"><img src="/showcase/card_earth.jpg" alt="Apollo 17 Blue Marble Earth" /><div class="rc-meta"><b>Blue Marble Earth</b><span>NASA Archive &middot; 48 kHz</span></div></div>
+          <!-- Duplicate for seamless infinite loop -->
+          <div class="reel-card"><img src="/showcase/card_mumbai.jpg" alt="Mumbai skyline" /><div class="rc-meta"><b>Mumbai Heritage</b><span>Cinema 2.5D &middot; Split-Tone</span></div></div>
+          <div class="reel-card"><img src="/showcase/card_isro.jpg" alt="ISRO LVM3 rocket launch" /><div class="rc-meta"><b>ISRO LVM3 Liftoff</b><span>Depth Parallax &middot; Bokeh</span></div></div>
+          <div class="reel-card"><img src="/showcase/card_colosseum.jpg" alt="Roman Colosseum" /><div class="rc-meta"><b>Roman Colosseum</b><span>Auto-Router &middot; 9:16</span></div></div>
+          <div class="reel-card"><img src="/showcase/card_aqueduct.jpg" alt="Pont du Gard aqueduct" /><div class="rc-meta"><b>Pont du Gard</b><span>Optical DOF &middot; Flares</span></div></div>
+          <div class="reel-card"><img src="/showcase/card_vikings.jpg" alt="Viking L'Anse aux Meadows" /><div class="rc-meta"><b>Vinland Vikings</b><span>Ollama AI Script</span></div></div>
+          <div class="reel-card"><img src="/showcase/card_earth.jpg" alt="Apollo 17 Blue Marble Earth" /><div class="rc-meta"><b>Blue Marble Earth</b><span>NASA Archive &middot; 48 kHz</span></div></div>
         </div>
       </div>
     </section>
 
-    <section id="features">
+    <!-- Interactive Depth Anything V2 Before/After Slider -->
+    <section id="depth" class="reveal">
+      <div class="depth-grid">
+        <div class="compare-phone" id="depthCompare" aria-label="Drag to compare original photo and Depth Anything V2 3D depth map">
+          <img src="/showcase/taj_photo.jpg" alt="Taj Mahal cinema graded frame" />
+          <div id="depthOverlay">
+            <img src="/showcase/taj_depth.jpg" alt="Depth Anything V2 monocular depth map" />
+          </div>
+          <span class="lbl-l">AI Depth Map</span>
+          <span class="lbl-r">Final Frame</span>
+          <div class="compare-line" id="depthLine"></div>
+          <div class="compare-handle" id="depthHandle">&harr;</div>
+        </div>
+        <div>
+          <span class="sec-kicker">True Local AI Depth Engine</span>
+          <h2>Drag to see inside every 2.5D shot.</h2>
+          <p class="sec-sub">Every photograph is analyzed locally by <strong>Depth Anything V2 Small (ONNX)</strong>. Foreground monuments and cypress trees shift and dolly smoothly ahead of the sky with optical depth-of-field softening, drifting bokeh, and warm anamorphic transition flares.</p>
+          <div class="spec-grid">
+            <div class="spec-box"><b>26 MB</b><span>Compact quantized ONNX model running right on CPU</span></div>
+            <div class="spec-box"><b>0.91 s</b><span>Per-scene depth map estimation — zero GPU required</span></div>
+            <div class="spec-box"><b>0.11 s</b><span>Tightened continuous voiceover pause trimming</span></div>
+            <div class="spec-box"><b>100/100</b><span>Automated loudness, peak &amp; motion quality audit</span></div>
+          </div>
+          <div class="cta-row" style="margin-top:26px; margin-bottom:0;">
+            <a class="btn btn-primary" href="/?tab=animate">Try Cinema 2.5D Now</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dual Engine & Feature Bento -->
+    <section id="engines" class="reveal">
       <div class="sec-head">
-        <div class="sec-kicker">Complete Creator Pipeline</div>
-        <h2>One studio from idea to published Short.</h2>
-        <p class="sec-sub">Every core tool works smoothly in both Local Free and BYOK Private Key modes.</p>
+        <span class="sec-kicker">Hybrid Architecture</span>
+        <h2>One studio. Four creative engines.</h2>
+        <p class="sec-sub">Pick the exact engine your story needs — zero credit lock-in, keys stay strictly in your browser.</p>
       </div>
       <div class="bento">
-        <div class="card">
-          <div class="ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
-          <h3>Scene Storyboard Editor</h3>
-          <p>Reorder beats, tweak narration, camera moves, moods, hand poses, and preview live before exporting.</p>
+        <div class="card span-2 accent-cyan">
+          <div class="ico-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M8 10h8M8 14h5"/></svg></div>
+          <h3>Local Free Mode &mdash; Zero API Keys Required</h3>
+          <p>Renders 1080&times;1920 vertical videos with Cinema 2.5D Depth-Parallax, Three.js 3D Physics explainers, Kinetic Motion Cards, continuous Edge TTS narration, faster-whisper word captions, and FFmpeg mastering.</p>
+          <ul class="list">
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Smart Auto-Router matches countries/history to Cinema 2.5D &amp; stories to 3D Stickman</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Full Viral Clipper, Captions &amp; Sync, Media Library &amp; YouTube/IG Publish included</li>
+          </ul>
+        </div>
+        <div class="card accent-iris">
+          <div class="ico-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3-1.9 5.8L4 10.7l5.1 3.7L7.2 20 12 16.4 16.8 20l-1.9-5.6L20 10.7l-6.1-1.9L12 3z"/></svg></div>
+          <h3>BYOK Cloud Cinema</h3>
+          <p>Connect your own fal.ai (Kling / Hailuo), Runway Gen-4 Turbo, Replicate Video-01, OpenAI, Gemini &amp; Groq keys. Browser-only storage — zero markup.</p>
         </div>
         <div class="card">
-          <div class="ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></div>
-          <h3>Studio Audio &amp; Whisper Subs</h3>
-          <p>Continuous neural TTS narration processed with EQ/compression/loudnorm and word-level caption alignment.</p>
+          <div class="ico-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></div>
+          <h3>Continuous 48 kHz Audio</h3>
+          <p>Single-pass neural TTS with EQ, compression, loudnorm (-15.6 LUFS), warm underscore ducking &amp; word-level captions.</p>
         </div>
         <div class="card">
-          <div class="ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg></div>
-          <h3>Viral Clipper &amp; Auto Reframe</h3>
-          <p>Download or upload long-form videos, surface peak highlight segments, and reframe cleanly to 9:16.</p>
+          <div class="ico-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20"/></svg></div>
+          <h3>Viral Clipper &amp; Captions</h3>
+          <p>Import long-form videos, surface peak segments, reframe cleanly to 9:16, edit word timings inline &amp; burn bold presets.</p>
         </div>
         <div class="card">
-          <div class="ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4M13 15h4M7 11h10"/></svg></div>
-          <h3>Voiceover Sync &amp; Captions</h3>
-          <p>Sync separate audio tracks, edit word timings inline, and burn bold short-form subtitle presets.</p>
-        </div>
-        <div class="card">
-          <div class="ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
-          <h3>YouTube &amp; Instagram Publish</h3>
-          <p>Generate AI titles, descriptions, and hashtags, then publish directly from your connected accounts.</p>
-        </div>
-        <div class="card">
-          <div class="ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-          <h3>Zero Key Storage &amp; Isolation</h3>
-          <p>Per-request BYOK headers, multi-tenant workspaces, IP rate limiting, and automatic file retention pruning.</p>
+          <div class="ico-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+          <h3>Direct Social Publishing</h3>
+          <p>Auto-generate titles, descriptions &amp; hashtags, then publish directly to connected YouTube Shorts &amp; Instagram accounts.</p>
         </div>
       </div>
     </section>
 
-    <section id="pricing">
+    <!-- 4-Step Pipeline -->
+    <section class="reveal">
       <div class="sec-head">
-        <div class="sec-kicker">Pricing</div>
-        <h2>Pay only for what you use.</h2>
-        <p class="sec-sub">Start locally or bring your own API keys at zero platform markup.</p>
+        <span class="sec-kicker">Workflow</span>
+        <h2>From one sentence to published Short.</h2>
+      </div>
+      <div class="steps">
+        <div class="step-card"><span class="step-num">01</span><h3>Drop a Prompt</h3><p>Enter any history, science, story, or listicle topic — or paste your own custom script.</p></div>
+        <div class="step-card"><span class="step-num">02</span><h3>AI Directs Scenes</h3><p>Free AI Director, local Ollama, or your BYOK key writes beats, camera moves &amp; queries.</p></div>
+        <div class="step-card"><span class="step-num">03</span><h3>Depth 2.5D / 3D</h3><p>Depth Anything V2 parallax, Three.js physics, or cloud Kling/Runway clips assemble seamlessly.</p></div>
+        <div class="step-card"><span class="step-num">04</span><h3>Master &amp; Ship</h3><p>Continuous 48 kHz voice, Whisper captions, SFX &amp; 1080&times;1920 H.264 export ready for Reels &amp; Shorts.</p></div>
+      </div>
+    </section>
+
+    <!-- Pricing -->
+    <section id="pricing" class="reveal">
+      <div class="sec-head">
+        <span class="sec-kicker">Pricing</span>
+        <h2>Start free. Scale on your terms.</h2>
+        <p class="sec-sub">No trapped credits, no opaque API markups.</p>
       </div>
       <div class="pricing">
         <div class="card price-card">
           <h3>Local Free</h3>
           <div class="price">$0 <small>forever</small></div>
           <ul class="list">
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>3D physics stickman explainer engine</li>
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Clipper, Captions, Library &amp; Publish</li>
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Runs locally or via Docker</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Cinema 2.5D + 3D Physics + Kinetic</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Clipper, Captions, Library &amp; Publish</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Runs locally or via Docker</li>
           </ul>
-          <a class="btn" href="/?tab=animate">Open Local Studio</a>
+          <a class="btn" href="/?tab=animate">Open Studio Free</a>
         </div>
         <div class="card price-card pop">
           <h3>BYOK Cinema</h3>
           <div class="price">$0 <small>platform fee</small></div>
           <ul class="list">
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Use your own fal.ai, Runway or Replicate key</li>
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Direct OpenAI, Gemini &amp; Groq script keys</li>
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Keys live in your browser only</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Your own fal.ai, Runway or Replicate key</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Direct OpenAI, Gemini &amp; Groq script keys</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Keys live strictly in browser localStorage</li>
           </ul>
           <a class="btn btn-primary" href="/?tab=animate&amp;mode=byok">Connect Private Keys</a>
         </div>
@@ -502,9 +717,9 @@
           <h3>Cloud Team</h3>
           <div class="price">$19 <small>/ month</small></div>
           <ul class="list">
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Managed Docker hosting &amp; priority queue</li>
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Isolated client workspaces &amp; access keys</li>
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Direct YouTube &amp; Instagram OAuth flows</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Managed Docker cloud &amp; priority queue</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Isolated workspaces &amp; access keys</li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Direct YouTube &amp; Instagram OAuth flows</li>
           </ul>
           <a class="btn" href="https://razorpay.me/@ketan907" target="_blank" rel="noopener">Get Started</a>
         </div>
@@ -512,85 +727,128 @@
     </section>
 
     <footer>
-      <div>&copy; 2026 CreatorForge Studio. Hybrid local &amp; private-key AI video studio.</div>
+      <div>&copy; 2026 CreatorForge Studio &middot; Crafted by Ketan.</div>
       <div>
         <a href="/privacy.html">Privacy</a>
         <a href="/terms.html">Terms</a>
-        <a href="/?tab=animate">Launch App</a>
+        <a href="mailto:ks665951@gmail.com">Support</a>
+        <a href="/?tab=animate">Launch Studio</a>
       </div>
     </footer>
   </main>
 
   <script>
     (function () {
+      // Save UTM source for ad attribution
       try {
         var sp = new URLSearchParams(location.search);
         var src = sp.get('utm_source');
         if (src) localStorage.setItem('cf_utm_source', src);
       } catch (e) {}
-      var note = document.getElementById('engineNote');
-      var cta = document.getElementById('heroPrimaryCta');
-      var copy = {
-        local: '<strong>Zero API fees:</strong> Renders 1080&times;1920 Cinema 2.5D Depth-Parallax shorts (local Depth Anything V2), 3D physics explainers, Edge TTS voiceover, Whisper captions, and SFX right on your machine.',
-        byok: '<strong>Cinema diffusion quality:</strong> Bring your own fal.ai (Kling / Hailuo), Runway Gen-4, Replicate, OpenAI, or Gemini key. Keys are stored only in your browser and sent per-request.'
+
+      // Subtle cursor aurora spotlight + floating card parallax
+      var fcL = document.getElementById('fcLeft');
+      var fcR = document.getElementById('fcRight');
+      window.addEventListener('pointermove', function (e) {
+        var px = (e.clientX / window.innerWidth) * 100;
+        var py = (e.clientY / window.innerHeight) * 100;
+        document.documentElement.style.setProperty('--mx', px.toFixed(1) + '%');
+        document.documentElement.style.setProperty('--my', py.toFixed(1) + '%');
+        if (fcL && fcR) {
+          var dx = (e.clientX / window.innerWidth - 0.5) * 18;
+          var dy = (e.clientY / window.innerHeight - 0.5) * 14;
+          fcL.style.transform = 'rotate(-10deg) translate(' + (-dx).toFixed(1) + 'px,' + (-dy).toFixed(1) + 'px)';
+          fcR.style.transform = 'rotate(9deg) translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+        }
+      }, { passive: true });
+
+      // Interactive 9:16 Hero Reel Switcher
+      var reels = {
+        india: {
+          src: '/showcase/india_reel.mp4',
+          poster: '/showcase/india_poster.jpg',
+          title: 'What if India didn\u2019t exist?',
+          sub: 'Depth Anything V2 \u00b7 48 kHz',
+          tag: 'Cinema 2.5D \u00b7 9:16',
+          cap: '<strong>Prompt:</strong> \u201cWhat if India didn\u2019t exist?\u201d \u2014 NASA satellite map, Taj Mahal depth parallax, ISRO LVM3 liftoff, 48 kHz voiceover.'
+        },
+        rome: {
+          src: '/showcase/rome_reel.mp4',
+          poster: '/showcase/rome_poster.jpg',
+          title: 'What if Rome never fell?',
+          sub: 'Auto-Router \u00b7 Depth 2.5D',
+          tag: 'Cinema 2.5D \u00b7 9:16',
+          cap: '<strong>Prompt:</strong> \u201cWhat if the Roman Empire never fell?\u201d \u2014 Colosseum, Pantheon, Pont du Gard aqueduct, Constantinople map.'
+        },
+        usa: {
+          src: '/showcase/usa_reel.mp4',
+          poster: '/showcase/usa_poster.jpg',
+          title: 'What if USA didn\u2019t exist?',
+          sub: '3D Physics \u00b7 Stickman Engine',
+          tag: '3D Physics \u00b7 9:16',
+          cap: '<strong>Prompt:</strong> \u201cWhat if the USA didn\u2019t exist?\u201d \u2014 1750 colonies, domino collapse, Apollo rocket, dollar balance scale.'
+        }
       };
-      document.querySelectorAll('.engine-switch button').forEach(function (btn) {
+      var vid = document.getElementById('heroReelVideo');
+      var srcEl = document.getElementById('heroReelSrc');
+      var pTitle = document.getElementById('phoneTitle');
+      var pSub = document.getElementById('phoneSub');
+      var rTag = document.getElementById('reelMetaTag');
+      var rCap = document.getElementById('reelCaption');
+
+      document.querySelectorAll('.reel-pill').forEach(function (btn) {
         btn.addEventListener('click', function () {
-          document.querySelectorAll('.engine-switch button').forEach(function (b) { b.classList.toggle('active', b === btn); });
-          var m = btn.getAttribute('data-mode');
-          note.innerHTML = copy[m];
-          cta.href = m === 'byok' ? '/?tab=animate&mode=byok' : '/?tab=animate';
-          cta.firstChild.textContent = m === 'byok' ? 'Connect Key & Launch ' : 'Launch Studio Free ';
+          var key = btn.getAttribute('data-reel');
+          var d = reels[key];
+          if (!d) return;
+          document.querySelectorAll('.reel-pill').forEach(function (b) { b.classList.toggle('active', b === btn); });
+          vid.poster = d.poster;
+          srcEl.src = d.src;
+          vid.load();
+          vid.play().catch(function () {});
+          pTitle.textContent = d.title;
+          pSub.textContent = d.sub;
+          rTag.textContent = d.tag;
+          rCap.innerHTML = d.cap;
         });
       });
-    })();
-  </script>
-  <script type="module">
-    import { initCreatorWorld } from "/js/landing_world.js";
 
-    const btnWorld = document.getElementById("btnStageWorld");
-    const btnVideo = document.getElementById("btnStageVideo");
-    const btnReset = document.getElementById("btnWorldReset");
-    const videoLayer = document.getElementById("demoVideoLayer");
-    const heroVideo = document.getElementById("heroVideo");
-    const zoneBtn = document.getElementById("zoneActionBtn");
-
-    function setStageMode(mode) {
-      const showVid = mode === "video";
-      btnWorld.classList.toggle("active", !showVid);
-      btnVideo.classList.toggle("active", showVid);
-      btnReset.style.display = showVid ? "none" : "inline-flex";
-      videoLayer.classList.toggle("active", showVid);
-      if (showVid) heroVideo.play().catch(() => {});
-      else heroVideo.pause();
-    }
-    btnWorld.addEventListener("click", () => setStageMode("world"));
-    btnVideo.addEventListener("click", () => setStageMode("video"));
-
-    const world = initCreatorWorld(document.getElementById("worldCanvas"), {
-      onModeSwitch: (m) => setStageMode(m),
-      onZoneChange: (z) => {
-        if (!z) { zoneBtn.classList.remove("show"); return; }
-        zoneBtn.textContent = z.actionLabel;
-        zoneBtn.classList.add("show");
-      },
-    });
-    if (world) {
-      btnReset.addEventListener("click", () => world.reset());
-      zoneBtn.addEventListener("click", () => world.triggerActive());
-      document.querySelectorAll(".dpad button[data-t]").forEach((b) => {
-        const key = b.getAttribute("data-t");
-        const val = parseFloat(b.getAttribute("data-v") || "0");
-        const on = (e) => { e.preventDefault(); world.setTouch({ [key]: val }); };
-        const off = () => { world.setTouch({ [key]: 0 }); };
-        b.addEventListener("pointerdown", on);
-        b.addEventListener("pointerup", off);
-        b.addEventListener("pointerleave", off);
-        b.addEventListener("pointercancel", off);
+      // Sound Toggle
+      var btnSound = document.getElementById('btnSound');
+      var icoMuted = document.getElementById('icoMuted');
+      var icoUnmuted = document.getElementById('icoUnmuted');
+      btnSound.addEventListener('click', function () {
+        vid.muted = !vid.muted;
+        icoMuted.style.display = vid.muted ? 'block' : 'none';
+        icoUnmuted.style.display = vid.muted ? 'none' : 'block';
+        if (!vid.muted) vid.play().catch(function () {});
       });
-    } else {
-      setStageMode("video");
-    }
+
+      // Interactive Depth Anything V2 Before/After Slider
+      var cmp = document.getElementById('depthCompare');
+      var ov = document.getElementById('depthOverlay');
+      var line = document.getElementById('depthLine');
+      var handle = document.getElementById('depthHandle');
+      var dragging = false;
+      function setSplit(clientX) {
+        var r = cmp.getBoundingClientRect();
+        var pct = Math.max(6, Math.min(94, ((clientX - r.left) / r.width) * 100));
+        ov.style.clipPath = 'inset(0 ' + (100 - pct).toFixed(2) + '% 0 0)';
+        line.style.left = pct.toFixed(2) + '%';
+        handle.style.left = pct.toFixed(2) + '%';
+      }
+      cmp.addEventListener('pointerdown', function (e) { dragging = true; setSplit(e.clientX); });
+      window.addEventListener('pointermove', function (e) { if (dragging) setSplit(e.clientX); }, { passive: true });
+      window.addEventListener('pointerup', function () { dragging = false; });
+
+      // Smooth Scroll Reveal
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+        });
+      }, { threshold: 0.12 });
+      document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+    })();
   </script>
 </body>
 </html>

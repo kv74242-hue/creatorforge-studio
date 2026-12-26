@@ -70,7 +70,19 @@ export function renderKineticScene(ctx, W, H, scene, localT, progress) {
   const isTechAI = !isHistory && (scene.background === "server_room" || /\b(ai|neural|algorithm|computer|server|software)\b/i.test(scene.narration || ""));
   const isCosmic = isBlackHole || props.includes("planet") || props.includes("rocket") || scene.background === "space";
   const isPulse = !isWaveCancel && (props.includes("bullet") || props.includes("armor_vest") || props.includes("red_ripple") || props.includes("heart") || props.includes("brain"));
-  const mode = isCosmic ? "cosmic" : (isWaveCancel ? "wave" : (isHistory ? ["nodes", "chart"][scIdx % 2] : (isTechAI ? "nodes" : (isPulse ? "gauge" : ["chart", "gauge", "nodes", "wave"][scIdx % 4]))));
+  const narr = scene.narration || "";
+  const isHeatOrStat = /\b(°[cf]|hotter|temperature|hits\s+\d+|percent|%)\b/i.test(narr);
+  const isCompareBar = /\b(mass|fit inside|1,300|million earths|bigger|larger|compare|times more)\b/i.test(narr);
+  const isSpeedWave = /\b(travels?|light|8 min|speed|km|miles|per second|frequency|waves?)\b/i.test(narr);
+  const isFootprintNodes = /\b(footprints?|untouched|millions of years|history|network|chain|connected)\b/i.test(narr);
+  const mode = isBlackHole ? "cosmic"
+    : (isWaveCancel || isSpeedWave ? "wave"
+    : (isHeatOrStat ? "gauge"
+    : (isCompareBar ? "chart"
+    : (isFootprintNodes || isTechAI ? "nodes"
+    : (isHistory ? ["nodes", "chart"][scIdx % 2]
+    : (isPulse ? "gauge"
+    : (isCosmic ? ["cosmic", "gauge", "chart", "wave"][scIdx % 4] : ["chart", "gauge", "nodes", "wave"][scIdx % 4])))))));
 
   ctx.save();
   ctx.translate(cx, cy + (1 - enter) * 36);
