@@ -1,9 +1,9 @@
 {
   "name": "CreatorForge Studio",
   "short_name": "CreatorForge",
-  "description": "Hybrid AI Video Studio: Free 3D Physics Explainers + BYOK Cloud AI (fal.ai, Runway, Replicate, OpenAI, Gemini)",
+  "description": "Direct vertical 9:16 cinema: Local Depth Anything V2 2.5D parallax, 3D physics explainers, Kinetic cards, and zero-markup BYOK Cloud AI (fal.ai, Runway, Replicate, OpenAI, Gemini, Groq).",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#050507",
-  "theme_color": "#050507"
+  "background_color": "#0a0a0b",
+  "theme_color": "#0a0a0b"
 }
