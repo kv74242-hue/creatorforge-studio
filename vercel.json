@@ -8,11 +8,11 @@
     },
     {
       "source": "/api/:path*",
-      "destination": "https://YOUR-BACKEND-URL.onrender.com/api/:path*"
+      "destination": "https://creatorforge-backend-production.up.railway.app/api/:path*"
     },
     {
       "source": "/media/:path*",
-      "destination": "https://YOUR-BACKEND-URL.onrender.com/media/:path*"
+      "destination": "https://creatorforge-backend-production.up.railway.app/media/:path*"
     }
   ],
   "headers": [
