@@ -975,9 +975,9 @@ def _try_ollama(prompt: str, style: str, target_seconds: int, *, fast_only: bool
                 "prompt": _build_ai_director_prompt(prompt, style, target_seconds),
                 "format": "json",
                 "stream": False,
-                "options": {"temperature": 0.65, "num_predict": 520, "num_ctx": 1536},
+                "options": {"temperature": 0.65, "num_predict": 950, "num_ctx": 2048},
             },
-            timeout=90.0,
+            timeout=110.0,
             trust_env=False,
         )
         if gen.status_code != 200:
@@ -1217,6 +1217,7 @@ def compile_storyboard(
 
     for idx, item in enumerate(raw_items):
         line = str(item.get("narration") or "").strip()
+        line = re.sub(r"(?<=[.!?])\s+\d{1,3}\s*$", "", line).strip()
         if not line:
             continue
         word_cnt = max(3, len(line.split()))
