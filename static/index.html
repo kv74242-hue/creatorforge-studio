@@ -194,8 +194,9 @@
               </div>
             </div>
 
-            <div class="flex-row">
-              <button class="btn" id="btnAnalyzeClip" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3-1.9 5.8L4 10.7l5.1 3.7L7.2 20 12 16.4 16.8 20l-1.9-5.6L20 10.7l-6.1-1.9L12 3z"/></svg>Auto-Find Viral Moments</button>
+            <div class="flex-row" style="flex-wrap:wrap;">
+              <button class="btn" id="btnAnalyzeClip" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3-1.9 5.8L4 10.7l5.1 3.7L7.2 20 12 16.4 16.8 20l-1.9-5.6L20 10.7l-6.1-1.9L12 3z"/></svg>Find Viral Moments</button>
+              <button class="btn" id="btnJumpCut" title="Auto-remove dead silent pauses with crisp jump-cuts">Remove Pauses</button>
               <button class="btn btn-primary" id="btnRenderClip" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 5l12 7-12 7V5z"/></svg>Render Short Clip</button>
             </div>
           </div>
@@ -266,6 +267,10 @@
                 <span>Pick a clip from your Library or drop any video file to edit and preview word-by-word captions live.</span>
               </div>
               <video id="capPlayer" controls playsinline hidden></video>
+              <div class="safe-zone" id="capSafeZone" hidden>
+                <div class="sz-right">IG / YT<br />ICONS</div>
+                <div class="sz-bottom">CAPTION UI</div>
+              </div>
               <div class="cap-overlay" id="capLivePreview"></div>
             </div>
 
@@ -294,14 +299,23 @@
                 </select>
               </div>
               <div class="field">
-                <label>Words / Line</label>
-                <select id="capWordsChunk">
-                  <option value="1">1 Word</option>
-                  <option value="2">2 Words</option>
-                  <option value="3" selected>3 Words</option>
-                  <option value="4">4 Words</option>
-                  <option value="5">5 Words</option>
-                </select>
+                <label>Font &amp; Words</label>
+                <div class="flex-row" style="gap:6px;">
+                  <select id="capFontFamily" class="grow">
+                    <option value="Arial Black" selected>Arial Black</option>
+                    <option value="Impact">Impact Bold</option>
+                    <option value="Georgia">Editorial Serif</option>
+                    <option value="Segoe UI">Clean Sans</option>
+                    <option value="Consolas">Mono Tech</option>
+                  </select>
+                  <select id="capWordsChunk" style="width:82px;">
+                    <option value="1">1 W</option>
+                    <option value="2">2 W</option>
+                    <option value="3" selected>3 W</option>
+                    <option value="4">4 W</option>
+                    <option value="5">5 W</option>
+                  </select>
+                </div>
               </div>
             </div>
 
@@ -331,6 +345,9 @@
                 <input type="color" id="capColorPicker" value="#d7ff3e" title="Custom highlight color" style="width:28px; height:28px; border:none; background:none; padding:0; cursor:pointer;" />
               </div>
               <div class="flex-row" style="gap:8px;">
+                <label class="seg-pill" style="display:flex; align-items:center; gap:5px; font-size:11.5px;" title="Show Instagram Reels / YouTube Shorts UI safe-zone">
+                  <input type="checkbox" id="capSafeToggle" style="width:auto;" /> Safe Zone
+                </label>
                 <label class="seg-pill" style="display:flex; align-items:center; gap:5px; font-size:11.5px;">
                   <input type="checkbox" id="capUppercase" checked style="width:auto;" /> CAPS
                 </label>
@@ -438,6 +455,14 @@
                 <option value="builtin">Instant Offline</option>
               </select>
             </div>
+          </div>
+
+          <div class="seg-group" style="align-items:center; gap:6px;">
+            <span style="font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:0.05em;">Tone:</span>
+            <button type="button" class="seg-pill tone-chip" data-tone="cinematic documentary style with surprising facts">Documentary</button>
+            <button type="button" class="seg-pill tone-chip" data-tone="fast viral hook with dramatic stakes">Viral Hook</button>
+            <button type="button" class="seg-pill tone-chip" data-tone="debunking common myths with sharp proof">Myth-Buster</button>
+            <button type="button" class="seg-pill tone-chip" data-tone="explained simply like I am 12 years old">ELI5 Simple</button>
           </div>
 
           <details class="guide">

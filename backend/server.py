@@ -37,6 +37,7 @@ from .media_tools import (
     ensure_browser_mp4,
     find_best_clips,
     probe_media,
+    remove_silences_jumpcut_job,
     render_clip_job,
     sanitize_stem,
     sync_video_voiceover_job,
@@ -507,6 +508,28 @@ def api_analyze(req: AnalyzeReq, request: Request) -> dict[str, str]:
         return {"transcript": tr, "suggestions": suggestions}
 
     jobs.run_async(job_id, _task)
+    return {"job_id": job_id}
+
+
+class JumpCutReq(BaseModel):
+    media_url: str
+    noise_db: int = -35
+    min_silence: float = 0.45
+
+
+@app.post("/api/clipper/jumpcut")
+def api_clipper_jumpcut(req: JumpCutReq, request: Request) -> dict[str, str]:
+    src = _resolve_media_url(req.media_url)
+    _enforce_queue_capacity(request)
+    job_id = jobs.create("jumpcut", f"Jump-cut {src.name}")
+    _run_with_workspace(
+        job_id,
+        _extract_workspace(request),
+        remove_silences_jumpcut_job,
+        source_path=src,
+        noise_db=req.noise_db,
+        min_silence=req.min_silence,
+    )
     return {"job_id": job_id}
 
 

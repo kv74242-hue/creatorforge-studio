@@ -332,6 +332,25 @@ textarea { resize: vertical; min-height: 74px; line-height: 1.48; }
 }
 .score-bar { height: 4px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
 .score-bar > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.safe-zone {
+  position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+  height: 100%; aspect-ratio: 9 / 16; pointer-events: none; z-index: 2;
+  border: 1px dashed rgba(215, 255, 62, 0.35);
+}
+.safe-zone .sz-right {
+  position: absolute; right: 4%; bottom: 16%; width: 16%; height: 42%;
+  border: 1px dashed rgba(255, 77, 31, 0.65); border-radius: 8px;
+  background: rgba(255, 77, 31, 0.12);
+  display: grid; place-items: center;
+  font-family: "JetBrains Mono", monospace; font-size: 8px; color: #ff8e70; text-align: center;
+}
+.safe-zone .sz-bottom {
+  position: absolute; left: 4%; right: 22%; bottom: 2%; height: 13%;
+  border: 1px dashed rgba(255, 77, 31, 0.65); border-radius: 8px;
+  background: rgba(255, 77, 31, 0.12);
+  display: grid; place-items: center;
+  font-family: "JetBrains Mono", monospace; font-size: 8px; color: #ff8e70;
+}
 
 .sub-bar {
   background: var(--panel-2);

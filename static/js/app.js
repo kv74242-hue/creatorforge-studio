@@ -804,6 +804,24 @@ $("btnRenderClip").onclick = async () => {
   } catch (err) { notify(err.message, "err"); }
 };
 
+if ($("btnJumpCut")) {
+  $("btnJumpCut").onclick = async () => {
+    if (!state.clipSourceUrl) return notify("Load or drop a video first.", "err");
+    try {
+      const { job_id } = await api("/api/clipper/jumpcut", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ media_url: state.clipSourceUrl, noise_db: -35, min_silence: 0.45 }),
+      });
+      trackJob(job_id, (res) => {
+        loadClipSource(res);
+        refreshLibrary();
+        notify(`Removed ${res.cuts_count} pauses (${res.removed_seconds}s saved)!`, "ok", 10000, [{ label: "⬇ Download MP4", href: res.url, name: res.filename }]);
+      });
+    } catch (err) { notify(err.message, "err", 7000); }
+  };
+}
+
 if ($("btnRenderTop3")) {
   $("btnRenderTop3").onclick = async () => {
     if (!state.clipSourceUrl || !state.clipSuggestions.length) return;
@@ -871,10 +889,9 @@ function updateCaptionPreview() {
   $("capSizeVal").textContent = rawSize;
   if ($("capYVal")) $("capYVal").textContent = Math.round(yPct);
   if ($("capOffsetVal")) $("capOffsetVal").textContent = (off >= 0 ? "+" : "") + off.toFixed(2);
+  const fontFam = $("capFontFamily") ? $("capFontFamily").value : (preset === "editorial_serif" ? "Georgia" : "Arial Black");
   prev.style.fontSize = `${size}px`;
-  prev.style.fontFamily = preset === "editorial_serif"
-    ? '"Georgia", serif'
-    : '"Arial Black", "Impact", sans-serif';
+  prev.style.fontFamily = `"${fontFam}", sans-serif`;
   prev.style.top = "auto";
   prev.style.bottom = `${yPct}%`;
 
@@ -930,9 +947,14 @@ function updateCaptionPreview() {
 })();
 $("capPlayer").addEventListener("seeked", updateCaptionPreview);
 
-["capPreset", "capAnimStyle", "capFontSize", "capYPct", "capSyncOffset", "capUppercase", "capWordsChunk"].forEach((id) => {
+["capPreset", "capFontFamily", "capAnimStyle", "capFontSize", "capYPct", "capSyncOffset", "capUppercase", "capWordsChunk"].forEach((id) => {
   if ($(id)) $(id).addEventListener("input", updateCaptionPreview);
 });
+if ($("capSafeToggle") && $("capSafeZone")) {
+  $("capSafeToggle").addEventListener("change", () => {
+    $("capSafeZone").hidden = !$("capSafeToggle").checked;
+  });
+}
 if ($("capPreset")) {
   $("capPreset").addEventListener("change", () => {
     const presetDefaults = {
@@ -1147,6 +1169,7 @@ $("btnRenderCap").onclick = async () => {
         voiceover_url: state.capAudioUrl,
         caption_preset: $("capPreset").value,
         caption_overrides: {
+          font: $("capFontFamily") ? $("capFontFamily").value : undefined,
           font_size: parseInt($("capFontSize").value, 10),
           y_pct: parseFloat($("capYPct") ? $("capYPct").value : "14"),
           words_per_chunk: parseInt($("capWordsChunk").value, 10),
@@ -1425,6 +1448,21 @@ async function generateStoryboard() {
     btn.innerHTML = prevHtml;
   }
 }
+
+document.querySelectorAll(".tone-chip").forEach((chip) => {
+  chip.onclick = () => {
+    const p = $("animPrompt").value.trim();
+    const tone = chip.dataset.tone || "";
+    if (!p) {
+      $("animPrompt").value = `Tell a story in ${tone}`;
+    } else if (!p.toLowerCase().includes(tone.slice(0, 12))) {
+      $("animPrompt").value = `${p} — ${tone}`;
+    }
+    document.querySelectorAll(".tone-chip").forEach((c) => c.classList.toggle("active", c === chip));
+    $("animPrompt").dispatchEvent(new Event("input"));
+    $("animPrompt").focus();
+  };
+});
 
 document.querySelectorAll(".example-chip").forEach((chip) => {
   chip.onclick = () => {

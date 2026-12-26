@@ -674,9 +674,16 @@ def generate_ass_captions(
                 cfg[k] = v
 
     # Scale font & margin proportionally when rendering 16:9 or 1:1
-    font_name = cfg["font"]
-    if sys.platform.startswith("linux") and font_name in ("Arial Black", "Impact", "Segoe UI", "Georgia"):
-        font_name = "Liberation Serif" if font_name == "Georgia" else ("Liberation Sans Narrow" if font_name == "Impact" else "Liberation Sans")
+    font_name = str((overrides or {}).get("font") or cfg["font"])
+    if sys.platform.startswith("linux"):
+        if font_name in ("Arial Black", "Segoe UI"):
+            font_name = "Liberation Sans"
+        elif font_name == "Impact":
+            font_name = "Liberation Sans Narrow"
+        elif font_name == "Georgia":
+            font_name = "Liberation Serif"
+        elif font_name in ("Consolas", "Courier New", "JetBrains Mono"):
+            font_name = "DejaVu Sans Mono"
     if overrides and overrides.get("highlight_color_hex"):
         ass_hi = _hex_to_ass_color(str(overrides["highlight_color_hex"]))
         if ass_hi:
@@ -1138,4 +1145,95 @@ def sync_video_voiceover_job(
     sidecar = save_media_sidecar(out_file, quality=res["quality"], words=tr["words"])
     if sidecar.get("srt_url"):
         res["srt_url"] = sidecar["srt_url"]
+    return res
+
+
+def remove_silences_jumpcut_job(
+    job_id: str,
+    *,
+    source_path: Path,
+    noise_db: int = -35,
+    min_silence: float = 0.45,
+    pad_sec: float = 0.08,
+) -> dict[str, Any]:
+    """Detect dead pauses with FFmpeg silencedetect and stitch smooth jump-cuts."""
+    meta = probe_media(source_path)
+    total_dur = float(meta["duration"] or 0.0)
+    if total_dur <= 1.2 or not meta.get("has_audio"):
+        raise ValueError("Video needs an audio track longer than 1.2s for silence removal.")
+
+    jobs.update(job_id, progress=18, message="Scanning audio for dead pauses...")
+    det = subprocess.run(
+        [
+            find_ffmpeg(), "-hide_banner", "-i", str(source_path),
+            "-af", f"silencedetect=noise={int(noise_db)}dB:d={float(min_silence):.2f}",
+            "-f", "null", "-",
+        ],
+        capture_output=True, text=True,
+    )
+    sil_starts: list[float] = []
+    sil_ends: list[float] = []
+    for line in (det.stderr or "").splitlines():
+        ms = re.search(r"silence_start:\s*([\d.]+)", line)
+        me = re.search(r"silence_end:\s*([\d.]+)", line)
+        if ms:
+            sil_starts.append(float(ms.group(1)))
+        if me:
+            sil_ends.append(float(me.group(1)))
+
+    # Build keep-intervals (non-silent speech segments with small natural breath pad)
+    silences: list[tuple[float, float]] = []
+    for i, s0 in enumerate(sil_starts):
+        s1 = sil_ends[i] if i < len(sil_ends) else total_dur
+        if s1 - s0 >= min_silence:
+            silences.append((max(0.0, s0 + pad_sec), min(total_dur, s1 - pad_sec)))
+
+    keep: list[tuple[float, float]] = []
+    cur = 0.0
+    for s0, s1 in silences:
+        if s0 > cur + 0.14:
+            keep.append((cur, s0))
+        cur = max(cur, s1)
+    if total_dur > cur + 0.14:
+        keep.append((cur, total_dur))
+
+    # Cap segments to avoid oversized filter graphs on very long clips
+    if len(keep) <= 1:
+        raise ValueError("No long dead pauses detected — this clip is already tightly paced!")
+    if len(keep) > 60:
+        keep = sorted(sorted(keep, key=lambda x: x[1] - x[0], reverse=True)[:60], key=lambda x: x[0])
+
+    kept_dur = sum(b - a for a, b in keep)
+    removed_sec = max(0.0, total_dur - kept_dur)
+    jobs.update(job_id, progress=52, message=f"Cutting {len(keep)-1} dead pauses ({removed_sec:.1f}s saved)...")
+
+    fc: list[str] = []
+    cat_in = ""
+    for i, (a, b) in enumerate(keep):
+        fc.append(f"[0:v]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS[v{i}]")
+        fc.append(f"[0:a]atrim=start={a:.3f}:end={b:.3f},asetpts=PTS-STARTPTS[a{i}]")
+        cat_in += f"[v{i}][a{i}]"
+    fc.append(f"{cat_in}concat=n={len(keep)}:v=1:a=1[vc][ac]")
+    fc.append("[ac]loudnorm=I=-16:TP=-1.5:LRA=8,aresample=48000[aout]")
+
+    slug = sanitize_stem(source_path.stem)
+    out_file = CLIPS_DIR / f"{slug}_tight_{job_id}.mp4"
+    proc = subprocess.run(
+        [
+            find_ffmpeg(), "-y", "-v", "error", "-i", str(source_path),
+            "-filter_complex", ";".join(fc),
+            "-map", "[vc]", "-map", "[aout]",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k", "-movflags", "+faststart",
+            str(out_file),
+        ],
+        capture_output=True, text=True,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"Jump-cut render failed: {proc.stderr[-600:]}")
+
+    res = probe_media(out_file)
+    res["url"] = f"/media/clips/{out_file.name}"
+    res["removed_seconds"] = round(removed_sec, 2)
+    res["cuts_count"] = len(keep) - 1
     return res
