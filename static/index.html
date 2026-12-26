@@ -56,8 +56,7 @@
         <button class="nav-item active" data-tab="clipper"><span class="nav-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg></span>Video Clipper</button>
         <button class="nav-item" data-tab="captions"><span class="nav-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4M13 15h4M7 11h10"/></svg></span>Captions &amp; Sync</button>
         <button class="nav-item" data-tab="animate"><span class="nav-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 3-1.9 5.8L4 10.7l5.1 3.7L7.2 20 12 16.4 16.8 20l-1.9-5.6L20 10.7l-6.1-1.9L12 3z"/></svg></span>Animation Studio</button>
-        <button class="nav-item" data-tab="publish"><span class="nav-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>Publish &amp; Accounts</button>
-        <button class="nav-item" data-tab="library"><span class="nav-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg></span>Media Library</button>
+        <button class="nav-item" data-tab="library"><span class="nav-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg></span>Library</button>
       </nav>
 
       <div class="engine-health">
@@ -90,13 +89,20 @@
 
         <div class="card">
           <div class="flex-row">
-            <input class="grow" type="text" id="clipUrlInput" placeholder="Paste YouTube or Instagram link and press Enter..." />
-            <button class="btn btn-primary" id="btnDownloadUrl">⬇ Fetch Video</button>
+            <input class="grow" type="text" id="clipUrlInput" placeholder="Paste direct .mp4 video link (or YouTube / IG link locally)..." />
+            <button class="btn btn-primary" id="btnDownloadUrl">⬇ Fetch Link</button>
             <label class="btn" style="cursor:pointer;">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
-              Upload File
+              Upload Video (500 MB)
               <input type="file" id="clipFileInput" accept="video/*" hidden />
             </label>
+          </div>
+          <div id="clipUploadBar" hidden class="upload-progress">
+            <div class="flex-row" style="justify-content:space-between; font-size:11.5px;">
+              <span id="clipUploadLbl">Uploading...</span>
+              <span id="clipUploadPct" style="color:var(--accent); font-weight:700;">0%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-fg" id="clipUploadFill" style="width:0%;"></div></div>
           </div>
         </div>
 
@@ -146,30 +152,54 @@
               </div>
             </div>
 
-            <div class="flex-row">
-              <div class="field grow">
+            <div class="cols-3" style="align-items:end;">
+              <div class="field">
                 <label>Word Captions</label>
                 <select id="clipCaptionPreset">
-                  <option value="hormozi" selected>Hormozi Gold Pop</option>
+                  <option value="volt_cinema" selected>Acid Volt Cinema (NEW)</option>
+                  <option value="hormozi">Hormozi Gold Pop</option>
                   <option value="rick">Rick Clips Bold</option>
                   <option value="rick_center">Rick Clips Story (Word Pop)</option>
+                  <option value="editorial_serif">A24 Editorial Clean</option>
                   <option value="zachd">Zach D Clean</option>
                   <option value="neon">Neon Cyber</option>
                   <option value="minimal">Minimal Crisp</option>
                   <option value="none">No Captions</option>
                 </select>
               </div>
-              <div style="padding-top:20px; display:flex; gap:8px;">
-                <button class="btn" id="btnAnalyzeClip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3-1.9 5.8L4 10.7l5.1 3.7L7.2 20 12 16.4 16.8 20l-1.9-5.6L20 10.7l-6.1-1.9L12 3z"/></svg>Auto-Find Clips</button>
-                <button class="btn btn-accent" id="btnRenderClip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 5l12 7-12 7V5z"/></svg>Render Clip</button>
+              <div class="field">
+                <label>Clip Speed</label>
+                <select id="clipSpeed">
+                  <option value="1" selected>1.0× Normal</option>
+                  <option value="1.05">1.05× Snappy</option>
+                  <option value="1.1">1.10× Energetic</option>
+                  <option value="1.15">1.15× Fast Short</option>
+                  <option value="1.25">1.25× Turbo</option>
+                </select>
               </div>
+              <div class="flex-row" style="gap:6px; height:38px;">
+                <label class="seg-pill" style="flex:1; display:flex; align-items:center; justify-content:center; gap:5px; font-size:11.5px;">
+                  <input type="checkbox" id="clipHookZoom" checked style="width:auto;" /> Hook Zoom
+                </label>
+                <label class="seg-pill" style="flex:1; display:flex; align-items:center; justify-content:center; gap:5px; font-size:11.5px;">
+                  <input type="checkbox" id="clipEnhanceAudio" checked style="width:auto;" /> Voice EQ
+                </label>
+              </div>
+            </div>
+
+            <div class="flex-row">
+              <button class="btn" id="btnAnalyzeClip" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3-1.9 5.8L4 10.7l5.1 3.7L7.2 20 12 16.4 16.8 20l-1.9-5.6L20 10.7l-6.1-1.9L12 3z"/></svg>Auto-Find Viral Moments</button>
+              <button class="btn btn-primary" id="btnRenderClip" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 5l12 7-12 7V5z"/></svg>Render Short Clip</button>
             </div>
           </div>
 
           <div class="card">
             <div class="card-title">
               <span>Suggested Viral Moments</span>
-              <span class="badge badge-gold" id="clipSuggestCount">0 found</span>
+              <div class="flex-row" style="gap:6px;">
+                <button class="btn btn-sm btn-accent" id="btnRenderTop3" hidden type="button">Render Top 3</button>
+                <span class="badge badge-gold" id="clipSuggestCount">0 found</span>
+              </div>
             </div>
             <div class="scroll-col" id="clipSuggestions">
               <div class="drop-empty" style="padding:36px 16px;">
@@ -214,6 +244,14 @@
               <button class="btn btn-sm" id="btnClearCapAudio" hidden>Use Original Audio</button>
             </div>
 
+            <div id="capUploadBar" hidden class="upload-progress">
+              <div class="flex-row" style="justify-content:space-between; font-size:11.5px;">
+                <span id="capUploadLbl">Uploading...</span>
+                <span id="capUploadPct" style="color:var(--accent); font-weight:700;">0%</span>
+              </div>
+              <div class="bar-bg"><div class="bar-fg" id="capUploadFill" style="width:0%;"></div></div>
+            </div>
+
             <div class="stage" id="capDropZone">
               <div class="drop-empty" id="capEmptyState">
                 <div class="drop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4M13 15h4M7 11h10"/></svg></div>
@@ -226,56 +264,90 @@
 
             <div class="cols-3">
               <div class="field">
-                <label>Style</label>
+                <label>Style Preset</label>
                 <select id="capPreset">
-                  <option value="hormozi" selected>Hormozi Gold Pop</option>
+                  <option value="volt_cinema" selected>Acid Volt Cinema (NEW)</option>
+                  <option value="hormozi">Hormozi Gold Pop</option>
                   <option value="rick">Rick Clips Bold</option>
                   <option value="rick_center">Rick Clips Story (Word Pop)</option>
+                  <option value="editorial_serif">A24 Editorial Clean</option>
                   <option value="zachd">Zach D Clean</option>
                   <option value="neon">Neon Cyber</option>
                   <option value="minimal">Minimal Crisp</option>
                 </select>
               </div>
               <div class="field">
-                <label>Position</label>
-                <select id="capPosition">
-                  <option value="lower">Lower Third</option>
-                  <option value="center">Center</option>
-                  <option value="bottom">Bottom</option>
-                  <option value="top">Top</option>
+                <label>Animation Style</label>
+                <select id="capAnimStyle">
+                  <option value="pop" selected>Pop Bounce</option>
+                  <option value="karaoke">Karaoke Sweep</option>
+                  <option value="glow">Neon Glow</option>
+                  <option value="fade">Editorial Fade</option>
+                  <option value="static">Clean Static</option>
                 </select>
               </div>
               <div class="field">
                 <label>Words / Line</label>
                 <select id="capWordsChunk">
                   <option value="1">1 Word</option>
-                  <option value="3" selected>2–3 Words</option>
-                  <option value="4">3–4 Words</option>
+                  <option value="2">2 Words</option>
+                  <option value="3" selected>3 Words</option>
+                  <option value="4">4 Words</option>
+                  <option value="5">5 Words</option>
                 </select>
               </div>
             </div>
 
-            <div class="flex-row">
-              <div class="field grow">
-                <label>Size: <span id="capSizeVal">78</span>px</label>
-                <input type="range" id="capFontSize" min="48" max="105" value="78" />
+            <div class="cols-3">
+              <div class="field">
+                <label>Size: <span id="capSizeVal">76</span>px</label>
+                <input type="range" id="capFontSize" min="38" max="112" value="76" />
               </div>
-              <label class="seg-pill" style="display:flex; align-items:center; gap:6px; margin-top:16px;">
-                <input type="checkbox" id="capUppercase" checked style="width:auto;" /> UPPERCASE
-              </label>
+              <div class="field">
+                <label>Vertical Pos: <span id="capYVal">14</span>%</label>
+                <input type="range" id="capYPct" min="6" max="82" value="14" />
+              </div>
+              <div class="field">
+                <label>Sync Offset: <span id="capOffsetVal">0.0</span>s</label>
+                <input type="range" id="capSyncOffset" min="-2" max="2" step="0.05" value="0" />
+              </div>
             </div>
 
-            <div class="flex-row">
+            <div class="flex-row" style="flex-wrap:wrap; justify-content:space-between; gap:10px;">
+              <div class="flex-row" style="gap:6px; align-items:center;">
+                <span style="font-size:11px; font-weight:600; color:var(--dim); text-transform:uppercase; letter-spacing:0.06em;">Highlight</span>
+                <button type="button" class="swatch active" data-hex="#d7ff3e" style="background:#d7ff3e;" title="Acid Volt"></button>
+                <button type="button" class="swatch" data-hex="#ffe500" style="background:#ffe500;" title="Hormozi Gold"></button>
+                <button type="button" class="swatch" data-hex="#22d3ee" style="background:#22d3ee;" title="Electric Cyan"></button>
+                <button type="button" class="swatch" data-hex="#ff4d1f" style="background:#ff4d1f;" title="Vermilion"></button>
+                <button type="button" class="swatch" data-hex="#ffffff" style="background:#ffffff;" title="Pure White"></button>
+                <input type="color" id="capColorPicker" value="#d7ff3e" title="Custom highlight color" style="width:28px; height:28px; border:none; background:none; padding:0; cursor:pointer;" />
+              </div>
+              <div class="flex-row" style="gap:8px;">
+                <label class="seg-pill" style="display:flex; align-items:center; gap:5px; font-size:11.5px;">
+                  <input type="checkbox" id="capUppercase" checked style="width:auto;" /> CAPS
+                </label>
+                <label class="seg-pill" style="display:flex; align-items:center; gap:5px; font-size:11.5px;">
+                  <input type="checkbox" id="capEnhanceAudio" checked style="width:auto;" /> Voice EQ
+                </label>
+              </div>
+            </div>
+
+            <div class="flex-row" style="flex-wrap:wrap;">
               <button class="btn" id="btnTranscribeCap" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>Extract Words</button>
-              <button class="btn" id="btnExportSrt" title="Download edited .srt subtitles">Export SRT</button>
-              <button class="btn btn-accent" id="btnRenderCap" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 5l12 7-12 7V5z"/></svg>Render Video</button>
+              <button class="btn" id="btnExportSrt" title="Download edited .srt subtitles">SRT</button>
+              <button class="btn" id="btnExportVtt" title="Download edited .vtt subtitles">VTT</button>
+              <button class="btn btn-primary" id="btnRenderCap" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 5l12 7-12 7V5z"/></svg>Burn Captions MP4</button>
             </div>
           </div>
 
           <div class="card">
-            <div class="card-title">
+            <div class="card-title" style="flex-wrap:wrap; gap:6px;">
               <span>Editable Word Transcript</span>
-              <span class="badge" id="capWordCount">0 words</span>
+              <div class="flex-row" style="gap:6px;">
+                <button class="btn btn-sm" id="btnStripFillers" type="button" title="Remove um, uh, ah, er, hmm">Strip Fillers</button>
+                <span class="badge" id="capWordCount">0 words</span>
+              </div>
             </div>
             <div class="word-cloud" id="capWordGrid">
               <div class="drop-empty" style="width:100%; padding:36px 16px;">

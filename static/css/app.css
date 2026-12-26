@@ -413,7 +413,23 @@ details.guide ol { margin: 8px 0 2px; padding-left: 18px; line-height: 1.55; }
 .toast.err { border-color: rgba(248,113,113,0.55); }
 .toast.ok { border-color: rgba(52,211,153,0.55); }
 .bar-bg { height: 4px; border-radius: 999px; background: rgba(255,255,255,0.08); margin-top: 8px; overflow: hidden; }
-.bar-fg { height: 100%; background: linear-gradient(90deg, var(--accent), #f4f4f5); transition: width 0.25s; }
+.bar-fg { height: 100%; background: linear-gradient(90deg, var(--accent), #f6f3ec); transition: width 0.25s; }
+.upload-progress {
+  background: var(--panel-2); border: 1px solid var(--border-hi);
+  border-radius: 10px; padding: 9px 12px;
+}
+.swatch {
+  width: 22px; height: 22px; border-radius: 999px; padding: 0;
+  border: 2px solid rgba(255,255,255,0.18); cursor: pointer;
+  transition: transform 0.14s, border-color 0.14s;
+}
+.swatch:hover { transform: scale(1.12); }
+.swatch.active { border-color: #fff; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.word-chip .word-del {
+  background: transparent; border: none; color: var(--dim);
+  cursor: pointer; font-size: 11px; padding: 0 2px; line-height: 1;
+}
+.word-chip .word-del:hover { color: var(--red); }
 
 @media (max-width: 1040px) {
   .shell { grid-template-columns: 1fr; height: auto; overflow: visible; }

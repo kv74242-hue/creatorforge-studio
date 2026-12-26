@@ -22,6 +22,22 @@ _PROBE_LOCK = threading.Lock()
 _PROBE_CACHE: dict[tuple[str, int, int], dict[str, Any]] = {}
 
 CAPTION_PRESETS: dict[str, dict[str, Any]] = {
+    "volt_cinema": {
+        "name": "Acid Volt Cinema (NEW)",
+        "font": "Arial Black",
+        "font_size": 76,
+        "primary_color": "&H00ECF3F6",
+        "highlight_color": "&H003EFFD7",
+        "outline_color": "&H000B0A0A",
+        "back_color": "&HB0000000",
+        "outline": 9,
+        "shadow": 4,
+        "margin_v": 270,
+        "uppercase": True,
+        "words_per_chunk": 3,
+        "pop": True,
+        "anim_style": "pop",
+    },
     "hormozi": {
         "name": "Hormozi Gold Pop",
         "font": "Arial Black",
@@ -36,6 +52,23 @@ CAPTION_PRESETS: dict[str, dict[str, Any]] = {
         "uppercase": True,
         "words_per_chunk": 3,
         "pop": True,
+        "anim_style": "pop",
+    },
+    "editorial_serif": {
+        "name": "A24 Editorial Clean",
+        "font": "Georgia",
+        "font_size": 66,
+        "primary_color": "&H00ECF3F6",
+        "highlight_color": "&H003EFFD7",
+        "outline_color": "&H000B0A0A",
+        "back_color": "&H90000000",
+        "outline": 6,
+        "shadow": 3,
+        "margin_v": 240,
+        "uppercase": False,
+        "words_per_chunk": 4,
+        "pop": False,
+        "anim_style": "fade",
     },
     "rick": {
         "name": "Rick Clips Bold",
@@ -207,22 +240,93 @@ def sanitize_stem(name: str) -> str:
     return (clean[:48] or "video")
 
 
+def _hex_to_ass_color(hex_str: str) -> str | None:
+    s = str(hex_str or "").strip().lstrip("#")
+    if len(s) == 3:
+        s = "".join(ch * 2 for ch in s)
+    if len(s) != 6 or not re.fullmatch(r"[0-9a-fA-F]{6}", s):
+        return None
+    r, g, b = s[0:2], s[2:4], s[4:6]
+    return f"&H00{b.upper()}{g.upper()}{r.upper()}"
+
+
+def _download_direct_video_url(job_id: str, url: str) -> Path | None:
+    """Stream direct MP4/MOV/WebM URLs cleanly without invoking yt-dlp."""
+    import httpx
+    clean_path = url.split("?")[0].lower()
+    looks_direct = clean_path.endswith((".mp4", ".mov", ".webm", ".mkv", ".m4v"))
+    try:
+        with httpx.Client(timeout=httpx.Timeout(12.0, read=90.0), follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"}) as cli:
+            if not looks_direct:
+                hr = cli.head(url)
+                ctype = (hr.headers.get("content-type") or "").lower()
+                if not ctype.startswith("video/"):
+                    return None
+            jobs.update(job_id, progress=14, message="Streaming direct video link...")
+            ext = Path(clean_path).suffix if looks_direct else ".mp4"
+            out_path = UPLOADS_DIR / f"direct_{job_id}{ext}"
+            max_bytes = max(20, int(os.environ.get("CREATORFORGE_MAX_UPLOAD_MB", "500"))) * 1024 * 1024
+            written = 0
+            with cli.stream("GET", url) as resp:
+                if resp.status_code != 200:
+                    return None
+                ctype = (resp.headers.get("content-type") or "").lower()
+                if not looks_direct and not ctype.startswith("video/") and "octet-stream" not in ctype:
+                    return None
+                total = int(resp.headers.get("content-length") or 0)
+                with out_path.open("wb") as fh:
+                    for chunk in resp.iter_bytes(256 * 1024):
+                        written += len(chunk)
+                        if written > max_bytes:
+                            out_path.unlink(missing_ok=True)
+                            raise ValueError("Direct video link exceeds maximum upload size.")
+                        fh.write(chunk)
+                        if total > 0:
+                            pct = 14 + int((written / total) * 70)
+                            jobs.update(job_id, progress=min(84, pct), message=f"Downloading direct video ({int(written / total * 100)}%)...")
+            if written < 10240:
+                out_path.unlink(missing_ok=True)
+                return None
+            return out_path
+    except ValueError:
+        raise
+    except Exception:
+        return None
+
+
+def _friendly_download_error(exc: Exception, url: str) -> str:
+    raw = str(exc or "")
+    low = raw.lower()
+    if "not a bot" in low or "sign in to confirm" in low or "bot detection" in low:
+        return (
+            "YouTube blocked downloads from this cloud server IP ('Sign in to confirm you're not a bot'). "
+            "Fix: Upload the MP4 file directly (now supports up to 500 MB with live progress!), "
+            "paste a direct .mp4 video link, or run CreatorForge locally on your PC where link fetch works directly."
+        )
+    if "login required" in low or "cookies" in low or "private" in low or "instagram" in low and ("empty" in low or "rate" in low or "403" in low):
+        return (
+            "This platform requires login/cookies to fetch from a cloud server. "
+            "Download the clip to your device and drop/upload it directly into Clipper (supports up to 500 MB)."
+        )
+    if "unsupported url" in low:
+        return "That link isn't supported. Paste a YouTube, Instagram, X, Reddit, or direct .mp4 video link — or upload a file directly."
+    return (raw.split("\n")[0][:240] or f"Could not fetch video from {url[:60]}.")
+
+
 def download_video_job(job_id: str, url: str) -> dict[str, Any]:
     jobs.update(job_id, progress=8, message="Connecting to video source...")
-    ydl_opts: dict[str, Any] = {
-        "format": "bv*[height<=1080][vcodec^=avc1]+ba[acodec^=mp4a]/bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*[height<=1080]+ba/b",
-        "merge_output_format": "mp4",
-        "outtmpl": str(UPLOADS_DIR / "%(id)s_%(title).40s.%(ext)s"),
-        "restrictfilenames": True,
-        "noplaylist": True,
-        "socket_timeout": 25,
-        "retries": 3,
-        "fragment_retries": 3,
-        "js_runtimes": {"node": {}},
-        "remote_components": ["ejs:github"],
-        "quiet": True,
-        "no_warnings": True,
-    }
+
+    # Fast path: direct .mp4 / .mov / .webm / video CDN URLs work 100% on cloud servers
+    direct_path = _download_direct_video_url(job_id, url)
+    if direct_path is not None and direct_path.exists():
+        jobs.update(job_id, progress=90, message="Optimizing video stream for browser...")
+        out_path = ensure_browser_mp4(direct_path)
+        meta = probe_media(out_path)
+        meta["title"] = out_path.stem
+        meta["source_url"] = url
+        meta["platform"] = "direct"
+        meta["url"] = f"/media/uploads/{out_path.name}"
+        return meta
 
     def _hook(d: dict[str, Any]) -> None:
         if d.get("status") == "downloading":
@@ -234,27 +338,70 @@ def download_video_job(job_id: str, url: str) -> dict[str, Any]:
         elif d.get("status") == "finished":
             jobs.update(job_id, progress=84, message="Finalizing MP4 for smooth playback...")
 
-    ydl_opts["progress_hooks"] = [_hook]
+    base_opts: dict[str, Any] = {
+        "format": "bv*[height<=1080][vcodec^=avc1]+ba[acodec^=mp4a]/bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*[height<=1080]+ba/b",
+        "merge_output_format": "mp4",
+        "outtmpl": str(UPLOADS_DIR / "%(id)s_%(title).40s.%(ext)s"),
+        "restrictfilenames": True,
+        "noplaylist": True,
+        "socket_timeout": 20,
+        "retries": 2,
+        "fragment_retries": 2,
+        "js_runtimes": {"node": {}},
+        "remote_components": ["ejs:github"],
+        "quiet": True,
+        "no_warnings": True,
+        "progress_hooks": [_hook],
+    }
 
+    cookie_file: Path | None = None
+    env_cookies_txt = os.environ.get("YOUTUBE_COOKIES_TXT", "").strip()
+    env_cookies_path = os.environ.get("YTDLP_COOKIES_FILE", "").strip()
+    if env_cookies_path and Path(env_cookies_path).exists():
+        base_opts["cookiefile"] = env_cookies_path
+    elif env_cookies_txt:
+        cookie_file = TEMP_DIR / f"yt_cookies_{job_id}.txt"
+        cookie_file.write_text(env_cookies_txt, encoding="utf-8")
+        base_opts["cookiefile"] = str(cookie_file)
+
+    strategies: list[dict[str, Any]] = [
+        dict(base_opts),
+        {**base_opts, "extractor_args": {"youtube": {"player_client": ["ios", "android_vr", "tv_embedded"]}}},
+    ]
+
+    info = None
+    out_path: Path | None = None
+    last_exc: Exception | None = None
     try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=True)
-            out_path = Path(ydl.prepare_filename(info))
-            if not out_path.exists():
-                for ext in (".mp4", ".mkv", ".webm"):
-                    cand = out_path.with_suffix(ext)
-                    if cand.exists():
-                        out_path = cand
-                        break
-    except Exception:
-        for p_file in UPLOADS_DIR.glob("*.part"):
-            p_file.unlink(missing_ok=True)
-        raise
+        for idx, opts in enumerate(strategies):
+            try:
+                if idx > 0:
+                    jobs.update(job_id, progress=10, message="Retrying fetch with alternate player profile...")
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    info = ydl.extract_info(url, download=True)
+                    cand_path = Path(ydl.prepare_filename(info))
+                    if not cand_path.exists():
+                        for ext in (".mp4", ".mkv", ".webm"):
+                            c2 = cand_path.with_suffix(ext)
+                            if c2.exists():
+                                cand_path = c2
+                                break
+                    out_path = cand_path
+                    break
+            except Exception as exc:
+                last_exc = exc
+                for p_file in UPLOADS_DIR.glob("*.part"):
+                    p_file.unlink(missing_ok=True)
+        if out_path is None or not out_path.exists():
+            raise RuntimeError(_friendly_download_error(last_exc or RuntimeError("Download failed"), url))
+    finally:
+        if cookie_file:
+            cookie_file.unlink(missing_ok=True)
 
     jobs.update(job_id, progress=92, message="Optimizing video stream for browser...")
     out_path = ensure_browser_mp4(out_path)
     meta = probe_media(out_path)
-    meta["title"] = info.get("title") or out_path.stem
+    meta["title"] = (info or {}).get("title") or out_path.stem
     meta["source_url"] = url
     meta["platform"] = "instagram" if "instagram.com" in url.lower() else ("youtube" if ("youtube.com" in url.lower() or "youtu.be" in url.lower()) else "web")
     meta["url"] = f"/media/uploads/{out_path.name}"
@@ -528,12 +675,23 @@ def generate_ass_captions(
 
     # Scale font & margin proportionally when rendering 16:9 or 1:1
     font_name = cfg["font"]
-    if sys.platform.startswith("linux") and font_name in ("Arial Black", "Impact", "Segoe UI"):
-        font_name = "Liberation Sans Narrow" if font_name == "Impact" else "Liberation Sans"
+    if sys.platform.startswith("linux") and font_name in ("Arial Black", "Impact", "Segoe UI", "Georgia"):
+        font_name = "Liberation Serif" if font_name == "Georgia" else ("Liberation Sans Narrow" if font_name == "Impact" else "Liberation Sans")
+    if overrides and overrides.get("highlight_color_hex"):
+        ass_hi = _hex_to_ass_color(str(overrides["highlight_color_hex"]))
+        if ass_hi:
+            cfg["highlight_color"] = ass_hi
+    if overrides and overrides.get("primary_color_hex"):
+        ass_pr = _hex_to_ass_color(str(overrides["primary_color_hex"]))
+        if ass_pr:
+            cfg["primary_color"] = ass_pr
     scale_y = play_res_y / 1920.0
-    font_size = max(36, int(round(cfg["font_size"] * (0.78 if play_res_x > play_res_y else 1.0))))
+    font_size = max(34, int(round(cfg["font_size"] * (0.78 if play_res_x > play_res_y else 1.0))))
     margin_v = int(round(cfg["margin_v"] * scale_y))
-    if overrides and overrides.get("position"):
+    if overrides and overrides.get("y_pct") is not None:
+        yp = max(5.0, min(88.0, float(overrides["y_pct"])))
+        margin_v = int(play_res_y * (yp / 100.0))
+    elif overrides and overrides.get("position"):
         pos = overrides["position"]
         if pos == "top":
             margin_v = int(play_res_y * 0.78)
@@ -543,6 +701,8 @@ def generate_ass_captions(
             margin_v = int(play_res_y * 0.14)
         elif pos == "bottom":
             margin_v = int(play_res_y * 0.07)
+
+    anim_style = str((overrides or {}).get("anim_style") or cfg.get("anim_style") or ("pop" if cfg.get("pop", True) else "static")).lower()
 
     clean_list = [w for w in words if str(w.get("word") or "").strip()]
     chunks = group_caption_chunks(clean_list, max_words=int(cfg.get("words_per_chunk", 3)))
@@ -563,7 +723,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     lines: list[str] = []
     hi = cfg["highlight_color"]
-    pop = bool(cfg.get("pop", True))
+    pop = bool(cfg.get("pop", True)) and anim_style != "static"
     upper = bool(cfg.get("uppercase", True))
 
     for ci, chunk in enumerate(chunks):
@@ -581,10 +741,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             for j, cw in enumerate(chunk):
                 txt = _esc_ass(cw["word"].upper() if upper else cw["word"])
                 if j == wi:
-                    use_hi = (len(chunk) > 1) or (ci % 2 == 0)
+                    use_hi = (len(chunk) > 1) or (ci % 2 == 0) or anim_style in ("glow", "karaoke")
                     col_tag = f"\\c{hi}&" if use_hi else ""
-                    tag = f"{col_tag}\\fscx106\\fscy106\\t(0,65,\\fscx118\\fscy118)" if pop else col_tag
+                    if anim_style == "pop":
+                        tag = f"{col_tag}\\fscx106\\fscy106\\t(0,70,\\fscx120\\fscy120)"
+                    elif anim_style == "glow":
+                        tag = f"{col_tag}\\bord{max(6, int(cfg['outline'])+3)}\\blur2.2\\fscx108\\fscy108"
+                    elif anim_style == "karaoke":
+                        tag = f"{col_tag}\\fscx108\\fscy108"
+                    elif anim_style == "fade":
+                        tag = f"{col_tag}\\fad(85,40)"
+                    else:
+                        tag = f"{col_tag}\\fscx106\\fscy106\\t(0,65,\\fscx118\\fscy118)" if pop else col_tag
                     parts.append(("{" + tag + "}" + txt + r"{\r}") if tag else txt)
+                elif anim_style == "karaoke" and j < wi:
+                    parts.append("{" + f"\\c{hi}&" + "}" + txt + r"{\r}")
                 else:
                     parts.append(txt)
             lines.append(f"Dialogue: 0,{_ass_time(ev_start)},{_ass_time(ev_end)},Default,,0,0,0,,{' '.join(parts)}")
@@ -653,9 +824,13 @@ def render_clip_job(
     out_dir: Path | None = None,
     title_hint: str = "clip",
     auto_optimize: bool = True,
+    speed: float = 1.0,
+    hook_zoom: bool = False,
+    enhance_audio: bool = True,
 ) -> dict[str, Any]:
     from .optimizer import analyze_clip_vision, audit_rendered_video
 
+    speed = max(0.75, min(1.5, float(speed or 1.0)))
     meta = probe_media(source_path)
     total_dur = meta["duration"]
     start = max(0.0, float(start))
@@ -663,6 +838,7 @@ def render_clip_job(
     if end <= start + 0.2:
         raise ValueError("Clip end time must be greater than start time.")
     clip_dur = end - start
+    out_dur = clip_dur / speed
 
     vision_notes: list[str] = []
     effective_aspect = aspect
@@ -723,12 +899,34 @@ def render_clip_job(
     elif effective_aspect in ("9:16_crop", "1:1", "16:9"):
         vf_parts.append(f"scale={out_w}:{out_h}:force_original_aspect_ratio=increase,crop={out_w}:{out_h}")
 
+    if abs(speed - 1.0) > 0.01:
+        words = [
+            {"word": w["word"], "start": round(w["start"] / speed, 3), "end": round(w["end"] / speed, 3)}
+            for w in words
+        ]
+        if fc_str:
+            fc_str += f";[base]setpts=PTS/{speed:.4f}[base_spd]"
+            base_lbl = "base_spd"
+        else:
+            vf_parts.append(f"setpts=PTS/{speed:.4f}")
+            base_lbl = None
+    else:
+        base_lbl = "base" if fc_str else None
+
+    if hook_zoom:
+        hz_expr = f"scale={int(out_w*1.12)}:{int(out_h*1.12)}:force_original_aspect_ratio=increase,crop={out_w}:{out_h}"
+        if not fc_str:
+            vf_parts.append(f"scale=w='trunc(iw*(1+0.09*max(0,1-t/1.8))/2)*2':h='trunc(ih*(1+0.09*max(0,1-t/1.8))/2)*2':eval=frame,crop={out_w}:{out_h}")
+        else:
+            fc_str += f";[{base_lbl}]scale=w='trunc(iw*(1+0.09*max(0,1-t/1.8))/2)*2':h='trunc(ih*(1+0.09*max(0,1-t/1.8))/2)*2':eval=frame,crop={out_w}:{out_h}[base_hz]"
+            base_lbl = "base_hz"
+
     ass_path: Path | None = None
     if add_captions and words:
         ass_path = TEMP_DIR / f"{job_id}_captions.ass"
         generate_ass_captions(
             words,
-            clip_dur,
+            out_dur,
             ass_path,
             preset_id=caption_preset,
             play_res_x=out_w,
@@ -737,9 +935,11 @@ def render_clip_job(
         )
         ass_esc = str(ass_path).replace("\\", "/").replace(":", "\\:")
         if fc_str:
-            fc_str += f";[base]ass='{ass_esc}',setsar=1[vout]"
+            fc_str += f";[{base_lbl}]ass='{ass_esc}',setsar=1[vout]"
         else:
             vf_parts.append(f"ass='{ass_esc}'")
+    elif fc_str:
+        fc_str += f";[{base_lbl}]setsar=1[vout]"
 
     if not fc_str:
         vf_parts.append("setsar=1")
@@ -756,8 +956,6 @@ def render_clip_job(
         "-i", str(source_path),
     ]
     if fc_str:
-        if not (add_captions and words):
-            fc_str += ";[base]setsar=1[vout]"
         cmd += ["-filter_complex", fc_str, "-map", "[vout]"]
         if meta["has_audio"]:
             cmd += ["-map", "0:a"]
@@ -765,10 +963,23 @@ def render_clip_job(
         cmd += ["-vf", ",".join(vf_parts)]
 
     cmd += [
-        "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
     ]
     if meta["has_audio"]:
-        cmd += ["-c:a", "aac", "-b:a", "192k", "-af", "loudnorm=I=-16:TP=-1.5:LRA=8"]
+        af_parts: list[str] = []
+        if abs(speed - 1.0) > 0.01:
+            af_parts.append(f"atempo={speed:.4f}")
+        if enhance_audio:
+            af_parts += [
+                "highpass=f=80",
+                "equalizer=f=185:t=q:w=1.1:g=1.6",
+                "equalizer=f=3200:t=q:w=1.2:g=2.0",
+                "acompressor=threshold=-20dB:ratio=2.4:attack=12:release=140",
+                "loudnorm=I=-16:TP=-1.5:LRA=8",
+            ]
+        else:
+            af_parts.append("anull")
+        cmd += ["-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k", "-af", ",".join(af_parts)]
     else:
         cmd += ["-an"]
     cmd += ["-movflags", "+faststart", str(out_file)]

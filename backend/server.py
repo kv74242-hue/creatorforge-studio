@@ -169,6 +169,9 @@ class ClipRenderReq(BaseModel):
     custom_words: list[dict[str, Any]] | None = None
     title: str = "clip"
     auto_optimize: bool = True
+    speed: float = 1.0
+    hook_zoom: bool = False
+    enhance_audio: bool = True
 
 
 class CaptionRenderReq(BaseModel):
@@ -178,6 +181,8 @@ class CaptionRenderReq(BaseModel):
     caption_overrides: dict[str, Any] | None = None
     custom_words: list[dict[str, Any]] | None = None
     title: str = "captioned"
+    sync_offset: float = 0.0
+    enhance_audio: bool = True
 
 
 class StoryboardReq(BaseModel):
@@ -407,8 +412,16 @@ def api_delete_media(folder: str, filename: str, request: Request) -> dict[str, 
 @app.post("/api/clipper/upload")
 async def api_upload(request: Request, file: UploadFile = File(...)) -> dict[str, Any]:
     ws = _extract_workspace(request)
-    ext = Path(file.filename or "video.mp4").suffix.lower() or ".mp4"
-    stem = sanitize_stem(Path(file.filename or "upload").stem)
+    raw_name = file.filename or "video.mp4"
+    ext = Path(raw_name).suffix.lower() or ".mp4"
+    video_exts = {".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v"}
+    audio_exts = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".opus"}
+    if ext not in video_exts and ext not in audio_exts:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type '{ext}'. Upload MP4, MOV, WebM, MKV, MP3, WAV, or M4A.",
+        )
+    stem = sanitize_stem(Path(raw_name).stem)
     out_path = UPLOADS_DIR / f"{stem}_{uuid.uuid4().hex[:6]}{ext}"
     max_bytes = max(10, int(os.environ.get("CREATORFORGE_MAX_UPLOAD_MB", "500"))) * 1024 * 1024
     written = 0
@@ -419,13 +432,24 @@ async def api_upload(request: Request, file: UploadFile = File(...)) -> dict[str
                 if written > max_bytes:
                     raise HTTPException(status_code=413, detail=f"Upload exceeds limit of {max_bytes // (1024 * 1024)} MB.")
                 f.write(chunk)
-    except Exception:
+        if written == 0:
+            raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+        if ext in video_exts:
+            out_path = ensure_browser_mp4(out_path)
+        meta = probe_media(out_path)
+    except HTTPException:
         out_path.unlink(missing_ok=True)
         raise
-    if ext in (".mp4", ".mov", ".webm", ".mkv", ".avi"):
-        out_path = ensure_browser_mp4(out_path)
+    except Exception as exc:
+        out_path.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=400,
+            detail=f"Could not read media file '{raw_name}'. Make sure it is a valid video or audio file.",
+        ) from exc
+    if not meta.get("has_video") and not meta.get("has_audio"):
+        out_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail="Uploaded file contains no valid video or audio stream.")
     _tag_workspace_sidecar(out_path, ws)
-    meta = probe_media(out_path)
     meta["title"] = stem
     meta["platform"] = "local"
     meta["url"] = f"/media/uploads/{out_path.name}"
@@ -505,6 +529,9 @@ def api_clip_render(req: ClipRenderReq, request: Request) -> dict[str, str]:
         custom_words=req.custom_words,
         title_hint=req.title,
         auto_optimize=req.auto_optimize,
+        speed=req.speed,
+        hook_zoom=req.hook_zoom,
+        enhance_audio=req.enhance_audio,
     )
     return {"job_id": job_id}
 
@@ -548,6 +575,18 @@ def api_captions_render(req: CaptionRenderReq, request: Request) -> dict[str, st
     aspect = "9:16_crop" if meta["height"] > meta["width"] else ("1:1" if meta["width"] == meta["height"] else "16:9")
     _enforce_queue_capacity(request)
     job_id = jobs.create("caption", f"Caption {src.name}")
+    shifted_words = None
+    if req.custom_words:
+        off = max(-5.0, min(5.0, float(req.sync_offset or 0.0)))
+        shifted_words = [
+            {
+                "word": w["word"],
+                "start": max(0.0, float(w["start"]) + off),
+                "end": max(0.08, float(w["end"]) + off),
+            }
+            for w in req.custom_words
+            if str(w.get("word") or "").strip()
+        ]
     _run_with_workspace(
         job_id,
         ws,
@@ -559,9 +598,10 @@ def api_captions_render(req: CaptionRenderReq, request: Request) -> dict[str, st
         add_captions=True,
         caption_preset=req.caption_preset,
         caption_overrides=req.caption_overrides,
-        custom_words=req.custom_words,
+        custom_words=shifted_words,
         out_dir=CAPTIONED_DIR,
         title_hint=req.title or src.stem,
+        enhance_audio=req.enhance_audio,
     )
     return {"job_id": job_id}
 
