@@ -123,7 +123,8 @@
               <div class="crop-guide" id="clipCropGuide" hidden><span class="crop-guide-lbl" id="clipCropGuideLbl">9:16 FRAME</span></div>
             </div>
 
-            <div class="trim-track" id="clipTrimTrack" title="Click anywhere on track to seek">
+            <div class="trim-track" id="clipTrimTrack" title="Click anywhere on waveform to seek">
+              <canvas id="clipWaveCanvas"></canvas>
               <div class="trim-window" id="clipTrimWindow"></div>
               <div class="trim-playhead" id="clipTrimPlayhead" style="left:0%;"></div>
             </div>
@@ -199,6 +200,7 @@
               <button class="btn" id="btnJumpCut" title="Auto-remove dead silent pauses with crisp jump-cuts">Remove Pauses</button>
               <button class="btn btn-primary" id="btnRenderClip" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 5l12 7-12 7V5z"/></svg>Render Short Clip</button>
             </div>
+            <div style="font-size:11px; color:var(--dim); text-align:right; font-family:'JetBrains Mono',monospace;">Shortcuts: Space play/pause &middot; I mark in &middot; O mark out &middot; L loop trim</div>
           </div>
 
           <div class="card">
@@ -361,6 +363,7 @@
               <button class="btn" id="btnTranscribeCap" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>Extract Words</button>
               <button class="btn" id="btnExportSrt" title="Download edited .srt subtitles">SRT</button>
               <button class="btn" id="btnExportVtt" title="Download edited .vtt subtitles">VTT</button>
+              <button class="btn" id="btnExportAss" title="Download styled .ass subtitles for DaVinci / Premiere / VLC">ASS</button>
               <button class="btn btn-primary" id="btnRenderCap" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 5l12 7-12 7V5z"/></svg>Burn Captions MP4</button>
             </div>
           </div>
@@ -369,6 +372,7 @@
             <div class="card-title" style="flex-wrap:wrap; gap:6px;">
               <span>Editable Word Transcript</span>
               <div class="flex-row" style="gap:6px;">
+                <button class="btn btn-sm" id="btnCopyCapText" type="button" title="Copy plain transcript">Copy</button>
                 <button class="btn btn-sm" id="btnSmartClean" type="button" title="Auto-capitalize sentence starts &amp; clean spacing">Smart Clean</button>
                 <button class="btn btn-sm" id="btnStripFillers" type="button" title="Remove um, uh, ah, er, hmm">Strip Fillers</button>
                 <span class="badge" id="capWordCount">0 words</span>

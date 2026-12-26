@@ -591,6 +591,55 @@ function loadClipSource(meta) {
   $("clipSourceMeta").textContent = `${meta.width}×${meta.height} • ${meta.duration.toFixed(1)}s`;
   $("clipStart").value = "0";
   $("clipEnd").value = Math.min(35, meta.duration || 30).toFixed(1);
+  renderClipWaveform(mediaUrl(meta.url), meta.size_bytes || 0);
+}
+
+async function renderClipWaveform(url, sizeBytes) {
+  const cv = $("clipWaveCanvas");
+  if (!cv) return;
+  const rect = cv.parentElement.getBoundingClientRect();
+  const cw = Math.max(240, Math.round(rect.width || 480));
+  const ch = Math.max(30, Math.round(rect.height || 38));
+  cv.width = cw;
+  cv.height = ch;
+  const ctx = cv.getContext("2d");
+  ctx.clearRect(0, 0, cw, ch);
+  // Subtle baseline guide
+  ctx.fillStyle = "rgba(255,255,255,0.08)";
+  ctx.fillRect(0, ch / 2 - 0.5, cw, 1);
+  if (sizeBytes > 60 * 1024 * 1024) return;
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) return;
+    const buf = await resp.arrayBuffer();
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ac = new AudioCtx();
+    const decoded = await ac.decodeAudioData(buf);
+    const data = decoded.getChannelData(0);
+    const bars = Math.min(180, Math.floor(cw / 3));
+    const step = Math.max(1, Math.floor(data.length / bars));
+    const peaks = [];
+    let maxP = 0.01;
+    for (let i = 0; i < bars; i++) {
+      let peak = 0;
+      const start = i * step;
+      for (let j = 0; j < step; j += Math.max(1, Math.floor(step / 48))) {
+        const v = Math.abs(data[start + j] || 0);
+        if (v > peak) peak = v;
+      }
+      peaks.push(peak);
+      if (peak > maxP) maxP = peak;
+    }
+    ctx.clearRect(0, 0, cw, ch);
+    const bw = cw / bars;
+    peaks.forEach((p, idx) => {
+      const h = Math.max(2, (p / maxP) * (ch - 8));
+      ctx.fillStyle = p / maxP < 0.14 ? "rgba(255,255,255,0.16)" : "rgba(215,255,62,0.72)";
+      ctx.fillRect(idx * bw + 0.5, (ch - h) / 2, Math.max(1.2, bw - 1), h);
+    });
+    ac.close().catch(() => {});
+  } catch (_) {}
 }
 
 async function uploadClipFile(file) {
@@ -1125,6 +1174,46 @@ $("btnExportSrt").onclick = () => {
   notify("Exported edited subtitles (captions.srt)!");
 };
 
+if ($("btnCopyCapText")) {
+  $("btnCopyCapText").onclick = async () => {
+    const text = (state.capWords || []).map((w) => (w.word || "").trim()).filter(Boolean).join(" ");
+    if (!text) return notify("Extract words first.", "err");
+    try { await navigator.clipboard.writeText(text); notify("Copied transcript to clipboard!"); }
+    catch (_) { notify("Could not copy automatically."); }
+  };
+}
+
+if ($("btnExportAss")) {
+  $("btnExportAss").onclick = () => {
+    const cues = buildSubtitleCues();
+    if (!cues.length) return notify("Extract words first to export ASS.", "err");
+    const font = $("capFontFamily") ? $("capFontFamily").value : "Arial Black";
+    const size = parseInt($("capFontSize").value, 10) || 76;
+    const upper = $("capUppercase").checked;
+    const yPct = parseFloat($("capYPct") ? $("capYPct").value : "14");
+    const marginV = Math.round(1920 * (yPct / 100));
+    const hex = (state.capHighlightHex || "#d7ff3e").replace("#", "");
+    const assCol = hex.length === 6 ? `&H00${hex.slice(4,6)}${hex.slice(2,4)}${hex.slice(0,2)}`.toUpperCase() : "&H003EFFD7";
+    const toAssTs = (t) => {
+      const cs = Math.max(0, Math.round(t * 100));
+      const h = Math.floor(cs / 360000);
+      const m = Math.floor((cs % 360000) / 6000);
+      const s = Math.floor((cs % 6000) / 100);
+      const c = cs % 100;
+      return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(c).padStart(2, "0")}`;
+    };
+    const header = `[Script Info]\nTitle: CreatorForge Styled Captions\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,${font},${size},${assCol},${assCol},&H00000000,&H90000000,-1,0,0,0,100,100,1,0,1,8,3,2,50,50,${marginV},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
+    const body = cues.map((c) => `Dialogue: 0,${toAssTs(c.start)},${toAssTs(c.end)},Default,,0,0,0,,${upper ? c.text.toUpperCase() : c.text}`).join("\n");
+    const blob = new Blob([header + body + "\n"], { type: "text/x-ssa" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "captions.ass";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    notify("Exported styled ASS subtitles (captions.ass)!");
+  };
+}
+
 if ($("btnExportVtt")) {
   $("btnExportVtt").onclick = () => {
     const cues = buildSubtitleCues();
@@ -1296,6 +1385,7 @@ function renderStoryboardUI() {
         <div class="flex-row" style="gap:6px;">
           <button class="btn btn-sm" data-act="up" title="Move Up">↑</button>
           <button class="btn btn-sm" data-act="dn" title="Move Down">↓</button>
+          <button class="btn btn-sm" data-act="dup" title="Duplicate Scene">⧉</button>
           <button class="btn btn-sm" data-act="jump"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>Preview</button>
           <button class="btn btn-sm btn-danger" data-act="del">✕</button>
         </div>
@@ -1350,6 +1440,16 @@ function renderStoryboardUI() {
       recalcStoryboardTimes();
       renderStoryboardUI();
     };
+    const dupBtn = el.querySelector('[data-act="dup"]');
+    if (dupBtn) {
+      dupBtn.onclick = () => {
+        const clone = JSON.parse(JSON.stringify(sc));
+        sb.scenes.splice(idx + 1, 0, clone);
+        recalcStoryboardTimes();
+        renderStoryboardUI();
+        notify(`Duplicated Scene ${idx + 1}`);
+      };
+    }
     el.querySelector('[data-act="jump"]').onclick = () => {
       state.animTime = sc.start + 0.2;
       $("animScrub").value = state.animTime;
@@ -1854,5 +1954,22 @@ $("btnUploadIG").onclick = async () => {
     trackJob(job_id, () => { refreshAccounts(); notify("Uploaded to Instagram Reels!"); });
   } catch (err) { notify(err.message, "err"); }
 };
+
+// Pro Keyboard Shortcuts for Video Clipper (I = In, O = Out, L = Loop, Space = Play/Pause) & Captions (Space)
+document.addEventListener("keydown", (e) => {
+  const tag = (e.target && e.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable)) return;
+  const k = (e.key || "").toLowerCase();
+  if ($("tab-clipper") && $("tab-clipper").classList.contains("active") && state.clipSourceUrl) {
+    const vp = $("clipPlayer");
+    if (k === "i") { $("btnSetStart").click(); e.preventDefault(); }
+    else if (k === "o") { $("btnSetEnd").click(); e.preventDefault(); }
+    else if (k === "l" && $("btnPreviewTrim")) { $("btnPreviewTrim").click(); e.preventDefault(); }
+    else if (e.code === "Space") { vp.paused ? vp.play().catch(() => {}) : vp.pause(); e.preventDefault(); }
+  } else if ($("tab-captions") && $("tab-captions").classList.contains("active") && state.capSourceUrl) {
+    const vp = $("capPlayer");
+    if (e.code === "Space") { vp.paused ? vp.play().catch(() => {}) : vp.pause(); e.preventDefault(); }
+  }
+});
 
 init();
