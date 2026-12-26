@@ -383,6 +383,10 @@ async function init() {
     }
     const reqTab = sp.get("tab");
     if (reqTab && document.getElementById(`tab-${reqTab}`)) switchTab(reqTab);
+    const reqStyle = sp.get("style");
+    if (reqStyle && typeof setAnimStyle === "function") setAnimStyle(reqStyle);
+    const reqPrompt = sp.get("prompt");
+    if (reqPrompt && $("animPrompt")) $("animPrompt").value = reqPrompt;
   } catch (_) {}
   try {
     const h = await api("/api/health");
