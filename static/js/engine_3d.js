@@ -746,7 +746,7 @@ export class Zach3DEngine {
       } else if (singleChar && Math.abs(xOff) < 0.45 && p !== "red_ripple" && p !== "sparks" && p !== "bullet") {
         xOff = idx % 2 === 0 ? 0.72 : -0.72;
       }
-      m.position.set(xOff, 0, p === "red_ripple" ? 0.35 : 0.48);
+      m.position.set(xOff, p === "red_ripple" ? 0.36 : 0, p === "red_ripple" ? 0.36 : 0.48);
       m.userData.kind = p;
       this.propGroup.add(m);
     });

@@ -279,7 +279,16 @@ def _offline_fallback_lines(prompt: str, style: str, target_seconds: int) -> lis
                 "News anchors on television show how extreme black hole warping bends light itself into golden halos.",
                 "Beyond the point of no return, pure geometry traps even the fastest photons in darkness.",
             ]
-    elif re.search(r"\b(space|gravity|planet|rocket|orbit|earth|moon|universe|star)\b", low):
+    elif re.search(r"\b(top \d+|facts?|surprising|listicle)\b", low) and re.search(r"\b(space|planet\w*|solar|galaxy|universe|star\w*|cosmos|astronomy)\b", low):
+        lines = [
+            f"Five mind-blowing facts about space you probably never knew.",
+            "Fact 1: Venus spins backward and hits 450°C — hotter than Mercury despite being farther from the Sun.",
+            "Fact 2: One million Earths could fit inside the Sun, making up 99.8% of our solar system's mass.",
+            "Fact 3: Sunlight travels 150 million km and takes 8 MIN just to reach your eyes.",
+            "Fact 4: Jupiter is so massive that 1,300× more Earths could sit inside its swirling clouds.",
+            "Fact 5: Footprints left on the Moon stay untouched for millions of years with zero wind or rain.",
+        ]
+    elif re.search(r"\b(gravity|weightless|zero[- ]?g|floating|float\w*\s+up)\b", low) or (style != "kinetic" and re.search(r"\b(space|planet|rocket|orbit|earth|moon|universe|star)\b", low)):
         if is_q:
             lines = [
                 f"{topic}?",
@@ -417,6 +426,15 @@ def _offline_fallback_lines(prompt: str, style: str, target_seconds: int) -> lis
                 "Even from outer space astronauts watch giant weather rings swirl across Earth.",
                 "It proves how delicate Earth's ocean engine really is underneath the surface.",
             ]
+    elif re.search(r"\b(bartender|atm\s+glitch|midnight\s+atm|1\.6\s*million)\b", low):
+        lines = [
+            "A broke bartender discovered a midnight ATM glitch worth 1.6 million dollars.",
+            "At 1:00 AM, pulling his card out during a bank sync wiped his daily withdrawal limit.",
+            "The server went offline for maintenance while cash kept pouring straight into his duffel bag.",
+            "For months he lived like a millionaire while automated bank logs quietly flagged every withdrawal.",
+            "Then bragging about the loophole live on television sent investigators straight to his door.",
+            "One midnight software bug turned an empty balance into 1.6 million — and a federal arrest.",
+        ]
     elif re.search(r"\b(money|bank|atm|rich|million|crypto|tax|scam|business|office)\b", low):
         if is_q:
             lines = [
@@ -586,7 +604,9 @@ def _offline_fallback_lines(prompt: str, style: str, target_seconds: int) -> lis
     else:
         if style == "zach_3d":
             hook = f"{topic}?" if is_q else f"Have you ever wondered about {cond}?"
-            zoom_subj = subj if is_q else cond
+            raw_z = subj if is_q else cond
+            raw_z = re.sub(r"^(?:does|do|did|is|are|can|will)\s+", "", raw_z, flags=re.I).strip()
+            zoom_subj = raw_z if (raw_z and len(raw_z.split()) <= 5) else "the point of impact"
             lines = [
                 hook,
                 "At first glance, the simple explanation seems completely obvious.",
@@ -955,9 +975,9 @@ def _try_ollama(prompt: str, style: str, target_seconds: int, *, fast_only: bool
                 "prompt": _build_ai_director_prompt(prompt, style, target_seconds),
                 "format": "json",
                 "stream": False,
-                "options": {"temperature": 0.65, "num_predict": 700, "num_ctx": 2048},
+                "options": {"temperature": 0.65, "num_predict": 520, "num_ctx": 1536},
             },
-            timeout=45.0,
+            timeout=90.0,
             trust_env=False,
         )
         if gen.status_code != 200:

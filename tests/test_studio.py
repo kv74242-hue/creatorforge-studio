@@ -798,6 +798,19 @@ class CreatorForgeTests(unittest.TestCase):
         self.assertIn("kyoto", jp_n)
         self.assertNotIn("trade offices", jp_n)
 
+    def test_kinetic_space_facts_and_atm_bartender_routing(self) -> None:
+        sb_kin = compile_storyboard(prompt="Top 5 surprising facts about space and planets", style="kinetic", target_seconds=28, script_engine="builtin")
+        kin_n = " ".join(str(s.get("narration") or "") for s in sb_kin["scenes"]).lower()
+        self.assertIn("venus", kin_n)
+        self.assertIn("jupiter", kin_n)
+        self.assertNotIn("coffee mugs", kin_n)
+        self.assertNotIn("0.0 m/s", " ".join(str(s.get("callout") or "") for s in sb_kin["scenes"]).lower())
+
+        sb_atm = compile_storyboard(prompt="How a broke bartender used a midnight ATM glitch to steal 1.6 million dollars", style="rick_2d", target_seconds=28, script_engine="builtin")
+        atm_n = " ".join(str(s.get("narration") or "") for s in sb_atm["scenes"]).lower()
+        self.assertIn("bartender", atm_n)
+        self.assertIn("1.6 million", atm_n)
+
     def test_depth_parallax_map_and_warp(self) -> None:
         import numpy as np
         from backend.depth_parallax import estimate_depth_map, make_base_grid, render_parallax_frame

@@ -2524,8 +2524,9 @@ export class RickHybridEngine {
       g.fillStyle = "#1d4ed8"; g.fillRect(0, 0, w, 46);
       g.fillStyle = "#dc2626"; g.fillRect(0, 182, w, 58);
       g.fillStyle = "#38bdf8"; g.font = "900 22px Consolas"; g.textAlign = "center"; g.fillText("CHANNEL 6 EVENING NEWS", w / 2, 30);
-      g.fillStyle = "#facc15"; g.font = "900 42px Impact"; g.fillText(isATM ? "CONFESSION LIVE" : (isHistory ? "HISTORY SPECIAL" : "SPECIAL REPORT"), w / 2, 118);
-      g.fillStyle = "#ffffff"; g.font = "900 26px Impact"; g.fillText(isATM ? "BREAKING: $1.6M ATM LOOPHOLE" : (isHistory ? "ALTERNATE TIMELINE REPORT" : "SCIENCE VS VIRAL MYTHS"), w / 2, 220);
+      const isFinance = !isATM && !isHistory && /\b(dollar|million|billion|bank|ledger|market|crypto|money|loophole|scam|finance)\b/i.test(opts.txt || "");
+      g.fillStyle = "#facc15"; g.font = "900 42px Impact"; g.fillText(isATM ? "CONFESSION LIVE" : (isHistory ? "HISTORY SPECIAL" : (isFinance ? "FINANCIAL REPORT" : "SPECIAL REPORT")), w / 2, 118);
+      g.fillStyle = "#ffffff"; g.font = "900 26px Impact"; g.fillText(isATM ? "BREAKING: $1.6M ATM LOOPHOLE" : (isHistory ? "ALTERNATE TIMELINE REPORT" : (isFinance ? "BREAKING: MARKET LOOPHOLE" : "SCIENCE VS VIRAL MYTHS")), w / 2, 220);
     });
     const tvWall = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.1), new THREE.MeshBasicMaterial({ map: tvTex }));
     tvWall.position.set(0, 2.55, -3.1); this.setGroup.add(tvWall);
