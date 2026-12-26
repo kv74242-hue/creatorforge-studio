@@ -12,6 +12,9 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://creatorforge-studio.vercel.app/og-preview.jpg" />
   <link rel="manifest" href="/manifest.webmanifest" />
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/three.module.min.js" } }
+  </script>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%2309090b' stroke='%23ffffff' stroke-opacity='0.18' stroke-width='2'/><path d='M22 18l24 14-24 14V18z' fill='%23f4f4f5'/></svg>" />
   <style>
     :root {
@@ -97,42 +100,42 @@
 
     /* Hero */
     .hero {
-      padding: 84px 0 64px;
-      display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-      gap: 48px; align-items: center;
+      padding: 24px 0 44px;
+      display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px;
     }
+    .hero-top { max-width: 960px; display: flex; flex-direction: column; align-items: center; }
     .eyebrow {
       display: inline-flex; align-items: center; gap: 8px;
-      padding: 5px 12px; border-radius: 999px;
-      border: 1px solid var(--line-hi); background: rgba(255,255,255,0.03);
-      font-size: 12px; font-weight: 500; color: var(--muted);
-      margin-bottom: 22px;
+      padding: 4px 12px; border-radius: 999px;
+      border: 1px solid rgba(167,139,250,0.34); background: rgba(167,139,250,0.08);
+      font-size: 11.5px; font-weight: 500; color: #e4e4e7;
+      margin-bottom: 10px;
     }
     .eyebrow .pulse {
       width: 6px; height: 6px; border-radius: 50%; background: var(--emerald);
       box-shadow: 0 0 10px var(--emerald);
     }
     h1 {
-      font-size: clamp(38px, 5.2vw, 62px);
-      line-height: 1.03; letter-spacing: -0.04em; font-weight: 700;
-      margin-bottom: 20px;
+      font-size: clamp(30px, 4.2vw, 52px);
+      line-height: 1.06; letter-spacing: -0.04em; font-weight: 700;
+      margin-bottom: 10px;
     }
     h1 em {
       font-style: normal;
-      background: linear-gradient(180deg, #e4e4e7 0%, #a1a1aa 100%);
+      background: linear-gradient(95deg, #c4b5fd 0%, #67e8f9 52%, #6ee7b7 100%);
       -webkit-background-clip: text; color: transparent;
     }
     .lead {
-      font-size: 16.5px; color: var(--muted); line-height: 1.6;
-      max-width: 520px; margin-bottom: 28px;
+      font-size: 15px; color: var(--muted); line-height: 1.5;
+      max-width: 680px; margin-bottom: 14px;
     }
-    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+    .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 10px; }
 
     /* Dual-Engine Mode Switcher */
     .engine-switch {
       display: inline-flex; padding: 4px; border-radius: 12px;
       background: var(--surface); border: 1px solid var(--line);
-      gap: 4px; margin-bottom: 14px;
+      gap: 4px; margin-bottom: 10px;
     }
     .engine-switch button {
       border: none; background: transparent; color: var(--muted);
@@ -140,37 +143,90 @@
       cursor: pointer; transition: all 0.15s;
     }
     .engine-switch button.active {
-      background: #1d1d26; color: #fff; box-shadow: inset 0 0 0 1px var(--line-hi);
+      background: linear-gradient(135deg, rgba(139,92,246,0.34), rgba(34,211,238,0.22));
+      color: #fff; box-shadow: inset 0 0 0 1px rgba(167,139,250,0.45);
     }
     .engine-note {
-      font-size: 13px; color: var(--dim); max-width: 510px; line-height: 1.5;
+      font-size: 12.5px; color: var(--dim); max-width: 600px; line-height: 1.45;
     }
     .engine-note strong { color: #d4d4d8; font-weight: 600; }
 
-    /* Hero Preview Frame */
+    /* Interactive 3D Bruno-Simon-Inspired Stage */
     .preview-shell {
-      border-radius: 20px;
-      border: 1px solid var(--line-hi);
-      background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.01));
-      padding: 12px;
-      box-shadow: 0 36px 90px rgba(0,0,0,0.68);
+      width: 100%;
+      border-radius: 22px;
+      border: 1px solid rgba(167,139,250,0.28);
+      background: linear-gradient(180deg, rgba(139,92,246,0.08), rgba(5,5,12,0.92));
+      padding: 10px;
+      box-shadow: 0 32px 100px rgba(0,0,0,0.72), 0 0 60px rgba(139,92,246,0.12);
     }
-    .preview-bar {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 4px 6px 10px; font-size: 12px; color: var(--dim);
+    .stage-wrap {
+      position: relative; width: 100%; height: 425px; border-radius: 14px;
+      overflow: hidden; background: #070712; border: 1px solid var(--line);
     }
-    .dots { display: flex; gap: 6px; }
-    .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.14); display: block; }
-    .video-frame {
-      position: relative; aspect-ratio: 16 / 10; border-radius: 12px;
-      overflow: hidden; background: #09090d; border: 1px solid var(--line);
-      display: grid; place-items: center;
+    #worldCanvas { width: 100%; height: 100%; display: block; cursor: pointer; touch-action: none; }
+    #demoVideoLayer {
+      position: absolute; inset: 0; background: #050507;
+      display: none; place-items: center; z-index: 6;
     }
-    .video-frame video {
-      height: 100%; width: 100%; object-fit: contain; background: #050507; display: block;
+    #demoVideoLayer.active { display: grid; }
+    #demoVideoLayer video { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+    .stage-hud-top {
+      position: absolute; top: 12px; left: 12px; right: 12px; z-index: 8;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; pointer-events: none;
     }
+    .hud-group { display: inline-flex; gap: 6px; pointer-events: auto; }
+    .hud-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(9,9,20,0.78); backdrop-filter: blur(12px);
+      color: #e4e4e7; font-size: 12px; font-weight: 600;
+      padding: 7px 12px; border-radius: 999px; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .hud-pill:hover { border-color: rgba(167,139,250,0.55); background: rgba(20,20,38,0.92); }
+    .hud-pill.active {
+      background: linear-gradient(135deg, rgba(139,92,246,0.55), rgba(34,211,238,0.38));
+      border-color: rgba(103,232,249,0.55); color: #fff;
+    }
+    .stage-hud-bottom {
+      position: absolute; bottom: 12px; left: 12px; right: 12px; z-index: 8;
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; pointer-events: none;
+    }
+    .hud-hint {
+      font-size: 11.5px; color: #cbd5e1;
+      background: rgba(9,9,20,0.74); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 10px;
+      padding: 6px 10px; pointer-events: auto;
+    }
+    .hud-hint kbd {
+      background: rgba(255,255,255,0.1); border-radius: 4px; padding: 1px 5px; font-family: inherit; font-weight: 700; color: #67e8f9;
+    }
+    #zoneActionBtn {
+      pointer-events: auto; display: none; align-items: center; gap: 8px;
+      background: linear-gradient(135deg, #34d399, #22d3ee);
+      color: #050507; border: none; border-radius: 999px;
+      padding: 10px 20px; font-size: 13px; font-weight: 800; cursor: pointer;
+      box-shadow: 0 10px 30px rgba(34,211,238,0.35);
+      animation: popIn 0.18s ease-out;
+    }
+    #zoneActionBtn.show { display: inline-flex; }
+    @keyframes popIn { from { transform: translateY(8px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
+
+    .dpad {
+      display: grid; grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(2, 34px);
+      gap: 4px; pointer-events: auto; opacity: 0.88;
+    }
+    .dpad button {
+      border-radius: 8px; border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(9,9,20,0.78); color: #e4e4e7; font-size: 12px; font-weight: 700;
+      cursor: pointer; touch-action: none; user-select: none;
+    }
+    .dpad button:active { background: rgba(139,92,246,0.55); border-color: #67e8f9; }
+    .dpad .sp { visibility: hidden; }
     .provider-strip {
-      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding: 0 4px;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; padding: 0 4px;
     }
     .chip {
       font-size: 11.5px; color: var(--muted); padding: 4px 10px;
@@ -237,7 +293,9 @@
     footer a:hover { color: #fff; }
 
     @media (max-width: 960px) {
-      .hero { grid-template-columns: 1fr; padding: 52px 0 44px; gap: 36px; }
+      .hero { padding: 34px 0 40px; gap: 20px; }
+      .stage-wrap { height: 380px; }
+      .hud-hint { display: none; }
       .bento, .pricing, .compare { grid-template-columns: 1fr; }
       .nav-links { display: none; }
     }
@@ -275,10 +333,10 @@
 
   <main class="wrap">
     <div class="hero">
-      <div>
-        <div class="eyebrow"><span class="pulse"></span>Hybrid Studio v2.0 &middot; Local Free or Private Key</div>
+      <div class="hero-top">
+        <div class="eyebrow"><span class="pulse"></span>Hybrid Studio v2.0 &middot; Interactive 3D World</div>
         <h1>Direct cinema AI videos <em>your way.</em></h1>
-        <p class="lead">Run 100% locally for free with <strong>Cinema 2.5D Depth-Parallax</strong> (Depth Anything V2) and 3D physics explainers, or connect your own private API key for Kling, Runway Gen-4, and Replicate video generation.</p>
+        <p class="lead">Drive our interactive 3D studio below — smash physics dominoes, visit Cinema 2.5D Depth-Parallax, or plug in your own Kling, Runway Gen-4, and Replicate keys.</p>
 
         <div class="cta-row">
           <a class="btn btn-primary btn-lg" id="heroPrimaryCta" href="/?tab=animate">
@@ -298,15 +356,34 @@
       </div>
 
       <div class="preview-shell">
-        <div class="preview-bar">
-          <span class="dots"><i></i><i></i><i></i></span>
-          <span>creatorforge.studio / preview</span>
-          <span>1080&times;1920</span>
-        </div>
-        <div class="video-frame">
-          <video controls playsinline preload="metadata" poster="/demo-poster.jpg">
-            <source src="/api/demo/video" type="video/mp4" />
-          </video>
+        <div class="stage-wrap">
+          <canvas id="worldCanvas" aria-label="Interactive 3D CreatorForge Studio Island"></canvas>
+          <div id="demoVideoLayer">
+            <video id="heroVideo" controls playsinline preload="metadata" poster="/demo-poster.jpg">
+              <source src="/api/demo/video" type="video/mp4" />
+            </video>
+          </div>
+          <div class="stage-hud-top">
+            <div class="hud-group">
+              <button type="button" class="hud-pill active" id="btnStageWorld">3D World</button>
+              <button type="button" class="hud-pill" id="btnStageVideo">0:43 Demo Video</button>
+            </div>
+            <div class="hud-group">
+              <button type="button" class="hud-pill" id="btnWorldReset" title="Reset rover & dominoes (R)">&#8634; Reset</button>
+            </div>
+          </div>
+          <div class="stage-hud-bottom">
+            <div class="hud-hint"><kbd>WASD</kbd> / Arrows Drive &middot; Click Ground &middot; <kbd>Space</kbd> Boost &middot; <kbd>R</kbd> Reset</div>
+            <button type="button" id="zoneActionBtn"></button>
+            <div class="dpad" aria-label="Touch drive controls">
+              <span class="sp"></span>
+              <button type="button" data-t="fwd" data-v="1" aria-label="Forward">&#9650;</button>
+              <span class="sp"></span>
+              <button type="button" data-t="turn" data-v="1" aria-label="Left">&#9664;</button>
+              <button type="button" data-t="fwd" data-v="-1" aria-label="Reverse">&#9660;</button>
+              <button type="button" data-t="turn" data-v="-1" aria-label="Right">&#9654;</button>
+            </div>
+          </div>
         </div>
         <div class="provider-strip">
           <span class="chip">fal.ai &middot; Kling 1.6</span>
@@ -429,7 +506,7 @@
             <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Isolated client workspaces &amp; access keys</li>
             <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>Direct YouTube &amp; Instagram OAuth flows</li>
           </ul>
-          <a class="btn" href="/?tab=animate">Get Started</a>
+          <a class="btn" href="https://razorpay.me/@ketan907" target="_blank" rel="noopener">Get Started</a>
         </div>
       </div>
     </section>
@@ -467,6 +544,53 @@
         });
       });
     })();
+  </script>
+  <script type="module">
+    import { initCreatorWorld } from "/js/landing_world.js";
+
+    const btnWorld = document.getElementById("btnStageWorld");
+    const btnVideo = document.getElementById("btnStageVideo");
+    const btnReset = document.getElementById("btnWorldReset");
+    const videoLayer = document.getElementById("demoVideoLayer");
+    const heroVideo = document.getElementById("heroVideo");
+    const zoneBtn = document.getElementById("zoneActionBtn");
+
+    function setStageMode(mode) {
+      const showVid = mode === "video";
+      btnWorld.classList.toggle("active", !showVid);
+      btnVideo.classList.toggle("active", showVid);
+      btnReset.style.display = showVid ? "none" : "inline-flex";
+      videoLayer.classList.toggle("active", showVid);
+      if (showVid) heroVideo.play().catch(() => {});
+      else heroVideo.pause();
+    }
+    btnWorld.addEventListener("click", () => setStageMode("world"));
+    btnVideo.addEventListener("click", () => setStageMode("video"));
+
+    const world = initCreatorWorld(document.getElementById("worldCanvas"), {
+      onModeSwitch: (m) => setStageMode(m),
+      onZoneChange: (z) => {
+        if (!z) { zoneBtn.classList.remove("show"); return; }
+        zoneBtn.textContent = z.actionLabel;
+        zoneBtn.classList.add("show");
+      },
+    });
+    if (world) {
+      btnReset.addEventListener("click", () => world.reset());
+      zoneBtn.addEventListener("click", () => world.triggerActive());
+      document.querySelectorAll(".dpad button[data-t]").forEach((b) => {
+        const key = b.getAttribute("data-t");
+        const val = parseFloat(b.getAttribute("data-v") || "0");
+        const on = (e) => { e.preventDefault(); world.setTouch({ [key]: val }); };
+        const off = () => { world.setTouch({ [key]: 0 }); };
+        b.addEventListener("pointerdown", on);
+        b.addEventListener("pointerup", off);
+        b.addEventListener("pointerleave", off);
+        b.addEventListener("pointercancel", off);
+      });
+    } else {
+      setStageMode("video");
+    }
   </script>
 </body>
 </html>
