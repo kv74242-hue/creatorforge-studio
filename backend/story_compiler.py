@@ -803,10 +803,10 @@ def _build_ai_director_prompt(topic: str, style: str, target_seconds: int) -> st
             "Rules:\n"
             f'- Stay 100% specific to "{topic}". Use real names, places, dates, monuments, inventions, and numbers.\n'
             "- NEVER write filler clichés like 'news anchors on television' or 'trade offices' unless genuinely relevant.\n"
-            "- Each beat MUST be 10-18 spoken words with smooth natural pacing (no hashtags, no emojis).\n"
+            "- Each beat MUST be strictly ONE crisp spoken sentence of 10-16 words (no trailing word-count numbers, no hashtags, no emojis).\n"
             "- For EVERY scene include:\n"
-            '  * "narration": string (spoken documentary line)\n'
-            '  * "image_query": string (exact 2-4 word Wikipedia article title for a real photo/map/painting, e.g. "Colosseum", "Pont du Gard", "Geography of India", "Shinkansen")\n'
+            '  * "narration": string (ONE spoken sentence)\n'
+            '  * "image_query": string (concrete, unambiguous 2-4 word Wikipedia landmark/artifact/painting title, e.g. "Colosseum", "Pont du Gard", "Viking ship", "L\'Anse aux Meadows" — avoid abstract phrases like "Viking Spirit" or medical close-ups)\n'
             '  * "motion": one of ["zoom_in","pan_right","zoom_out","pan_left","tilt_up","drift"]\n'
             "Return ONLY valid JSON."
         )
