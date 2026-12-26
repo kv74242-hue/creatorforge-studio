@@ -371,12 +371,18 @@
           <div class="card">
             <div class="card-title" style="flex-wrap:wrap; gap:6px;">
               <span>Editable Word Transcript</span>
-              <div class="flex-row" style="gap:6px;">
+              <div class="flex-row" style="gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-sm" id="btnUndoWords" type="button" title="Undo last transcript edit" disabled>Undo</button>
                 <button class="btn btn-sm" id="btnCopyCapText" type="button" title="Copy plain transcript">Copy</button>
                 <button class="btn btn-sm" id="btnSmartClean" type="button" title="Auto-capitalize sentence starts &amp; clean spacing">Smart Clean</button>
                 <button class="btn btn-sm" id="btnStripFillers" type="button" title="Remove um, uh, ah, er, hmm">Strip Fillers</button>
                 <span class="badge" id="capWordCount">0 words</span>
               </div>
+            </div>
+            <div class="flex-row" style="gap:6px;">
+              <input type="text" id="capFindWord" placeholder="Find word..." style="flex:1; padding:6px 10px; font-size:12px;" />
+              <input type="text" id="capReplaceWord" placeholder="Replace with..." style="flex:1; padding:6px 10px; font-size:12px;" />
+              <button class="btn btn-sm" id="btnReplaceAllWords" type="button">Replace</button>
             </div>
             <div class="word-cloud" id="capWordGrid">
               <div class="drop-empty" style="width:100%; padding:36px 16px;">

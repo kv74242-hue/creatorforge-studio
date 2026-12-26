@@ -1082,6 +1082,45 @@ $("btnClearCapAudio").onclick = () => {
   $("btnClearCapAudio").hidden = true;
 };
 
+const capUndoStack = [];
+function pushCapUndo() {
+  capUndoStack.push(JSON.parse(JSON.stringify(state.capWords || [])));
+  if (capUndoStack.length > 20) capUndoStack.shift();
+  if ($("btnUndoWords")) $("btnUndoWords").disabled = capUndoStack.length === 0;
+}
+if ($("btnUndoWords")) {
+  $("btnUndoWords").onclick = () => {
+    if (!capUndoStack.length) return;
+    state.capWords = capUndoStack.pop();
+    $("btnUndoWords").disabled = capUndoStack.length === 0;
+    renderEditableWords();
+    updateCaptionPreview();
+    notify("Undid last transcript edit.");
+  };
+}
+if ($("btnReplaceAllWords")) {
+  $("btnReplaceAllWords").onclick = () => {
+    const find = ($("capFindWord")?.value || "").trim();
+    const rep = ($("capReplaceWord")?.value || "").trim();
+    if (!find) return notify("Enter a word to find.", "err");
+    if (!state.capWords.length) return notify("Extract words first.", "err");
+    const esc = find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`^([^\\w]*)${esc}([^\\w]*)$`, "i");
+    let count = 0;
+    const next = state.capWords.map((w) => {
+      const m = String(w.word || "").match(re);
+      if (m) { count++; return { ...w, word: `${m[1]}${rep}${m[2]}` }; }
+      return w;
+    });
+    if (!count) return notify(`No match found for "${find}".`, "err");
+    pushCapUndo();
+    state.capWords = next.filter((w) => w.word.trim());
+    renderEditableWords();
+    updateCaptionPreview();
+    notify(`Replaced ${count} occurrence${count === 1 ? "" : "s"} of "${find}"!`);
+  };
+}
+
 function renderEditableWords() {
   const grid = $("capWordGrid");
   $("capWordCount").textContent = `${state.capWords.length} words`;
@@ -1103,6 +1142,7 @@ function renderEditableWords() {
       }
     };
     chip.querySelector(".word-del").onclick = () => {
+      pushCapUndo();
       state.capWords.splice(idx, 1);
       renderEditableWords();
       updateCaptionPreview();
@@ -1114,6 +1154,7 @@ function renderEditableWords() {
 if ($("btnSmartClean")) {
   $("btnSmartClean").onclick = () => {
     if (!state.capWords.length) return notify("Extract words first.", "err");
+    pushCapUndo();
     let capNext = true;
     state.capWords.forEach((w) => {
       let t = String(w.word || "").replace(/\s+/g, " ").trim();
@@ -1133,8 +1174,9 @@ if ($("btnStripFillers")) {
     if (!state.capWords.length) return notify("Extract words first.", "err");
     const fillerRe = /^(um+|uh+|er+|ah+|hmm+|mhm+|uh-huh)[.,!?]*$/i;
     const before = state.capWords.length;
-    state.capWords = state.capWords.filter((w) => !fillerRe.test((w.word || "").trim()));
-    const removed = before - state.capWords.length;
+    const filtered = state.capWords.filter((w) => !fillerRe.test((w.word || "").trim()));
+    const removed = before - filtered.length;
+    if (removed > 0) { pushCapUndo(); state.capWords = filtered; }
     renderEditableWords();
     updateCaptionPreview();
     notify(removed > 0 ? `Removed ${removed} filler word${removed === 1 ? "" : "s"}!` : "No filler words found — transcript is clean!");

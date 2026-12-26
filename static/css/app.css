@@ -506,6 +506,7 @@ details.guide ol { margin: 8px 0 2px; padding-left: 18px; line-height: 1.55; }
 @media (max-width: 680px) {
   .workspace { padding: 16px 14px 36px; }
   .head, .flex-row, .engine-banner { flex-wrap: wrap; }
+  .flex-row > .grow, .flex-row > input.grow, .flex-row > select.grow { flex: 1 1 100%; min-width: 0; }
   .cols-2, .cols-3 { grid-template-columns: 1fr; }
   .mode-sidebar-card { width: 100%; justify-content: space-between; }
   .engine-health { width: 100%; margin-left: 0; }
