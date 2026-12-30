@@ -123,6 +123,8 @@ def _capture_and_mux_pass(
     v_steps: list[str] = []
     if cap_w != out_w or cap_h != out_h:
         v_steps.append(f"scale={out_w}:{out_h}:flags=lanczos")
+    # Studio finishing grade for Three.js / 2D renders (richer contrast, micro-sharpness, subtle vignette & fine film grain)
+    v_steps.append("eq=contrast=1.08:saturation=1.12:gamma=0.97,unsharp=3:3:0.50,vignette=PI/5.6,noise=alls=2:allf=t")
     v_steps.append("setsar=1")
     if ass_path and ass_path.exists():
         ass_esc = str(ass_path).replace("\\", "/").replace(":", "\\:")

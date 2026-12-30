@@ -900,8 +900,8 @@ class CreatorForgeTests(unittest.TestCase):
             )
             txt = p_ass.read_text(encoding="utf-8")
             self.assertIn("WrapStyle: 0", txt)
-            # 76 * (540/1080) = 38px (NOT unscaled 76px!)
-            self.assertIn(",38,", txt)
+            # 74 * (540/1080) = 37px (NOT unscaled 74px!)
+            self.assertIn(",37,", txt)
 
 
 if __name__ == "__main__":

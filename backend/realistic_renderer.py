@@ -337,18 +337,21 @@ def _prepare_oversampled_base(img_path: Path, out_w: int, out_h: int) -> np.ndar
         y0 = max(0, int((rh - pad_h) * 0.38))
         canvas = resized[y0:y0 + pad_h, x0:x0 + pad_w]
 
-    # Unified Netflix/Vox cinema color grade: richer contrast, teal-shadow / warm-gold highlight split-tone + micro clarity
-    blur = cv2.GaussianBlur(canvas, (0, 0), 1.4)
-    sharp = cv2.addWeighted(canvas, 1.18, blur, -0.18, 0)
+    # Hollywood Kodak 2383-inspired cinema grade: rich shadows, micro-clarity, warm gold highlights & clean skin/sky tones
+    blur = cv2.GaussianBlur(canvas, (0, 0), 1.3)
+    sharp = cv2.addWeighted(canvas, 1.24, blur, -0.24, 0)
     f = sharp.astype(np.float32) / 255.0
+    # Filmic S-curve contrast (deeper crushed blacks, lifted crisp mid-highs)
+    f = np.clip((f - 0.5) * 1.18 + 0.485, 0.0, 1.0)
     luma = 0.114 * f[:, :, 0] + 0.587 * f[:, :, 1] + 0.299 * f[:, :, 2]
-    # Gentle S-curve contrast lift
-    f = np.clip((f - 0.5) * 1.12 + 0.49, 0.0, 1.0)
-    # Split tone: cool teal deep shadows, warm amber sunlit highlights (BGR order)
-    shadow_w = np.clip(1.0 - luma * 2.0, 0.0, 1.0)[:, :, None]
-    hi_w = np.clip((luma - 0.42) * 1.72, 0.0, 1.0)[:, :, None]
-    f += shadow_w * np.array([0.032, 0.012, -0.016], dtype=np.float32)[None, None, :]
-    f += hi_w * np.array([-0.022, 0.014, 0.042], dtype=np.float32)[None, None, :]
+    # Rich natural vibrance boost (protect already-saturated reds/oranges)
+    sat_w = (1.0 - np.clip(np.max(f, axis=2) - np.min(f, axis=2), 0.0, 1.0))[:, :, None] * 0.16
+    f = np.clip(luma[:, :, None] + (f - luma[:, :, None]) * (1.08 + sat_w), 0.0, 1.0)
+    # Split tone: deep teal shadows, luminous warm amber highlights (BGR)
+    shadow_w = np.clip(1.0 - luma * 2.1, 0.0, 1.0)[:, :, None]
+    hi_w = np.clip((luma - 0.44) * 1.8, 0.0, 1.0)[:, :, None]
+    f += shadow_w * np.array([0.042, 0.014, -0.020], dtype=np.float32)[None, None, :]
+    f += hi_w * np.array([-0.026, 0.016, 0.048], dtype=np.float32)[None, None, :]
     return np.clip(f * 255.0, 0.0, 255.0).astype(np.uint8)
 
 
@@ -414,50 +417,64 @@ def _sample_ken_burns(base: np.ndarray, out_w: int, out_h: int, progress: float,
     return cv2.warpAffine(base, mat, (out_w, out_h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
 
 
-def _init_cinema_particles(out_w: int, out_h: int, seed: int, count: int = 26) -> list[tuple[float, float, float, float, float, tuple[int, int, int]]]:
-    """Generate continuous floating warm golden/cyan bokeh particles spanning all scenes."""
+def _init_cinema_particles(out_w: int, out_h: int, seed: int, count: int = 16) -> list[tuple[float, float, float, float, float, tuple[int, int, int]]]:
+    """Generate ultra-subtle fine warm film dust motes (NO giant distracting white polka dots)."""
     rng = np.random.default_rng(seed + 77)
-    palette = [(115, 210, 255), (165, 225, 255), (255, 210, 140), (200, 240, 255)]
+    palette = [(180, 220, 255), (150, 200, 255), (210, 232, 255)]
     parts = []
     for i in range(count):
         bx = float(rng.uniform(0.0, out_w))
         by = float(rng.uniform(0.0, out_h))
-        r = float(rng.uniform(out_w * 0.004, out_w * 0.018))
-        vx = float(rng.uniform(-16.0, 22.0))
-        vy = float(rng.uniform(-34.0, -12.0))
+        r = float(rng.uniform(1.0, max(1.6, out_w * 0.0022)))
+        vx = float(rng.uniform(-9.0, 11.0))
+        vy = float(rng.uniform(-22.0, -7.0))
         col = palette[i % len(palette)]
         parts.append((bx, by, r, vx, vy, col))
     return parts
 
 
+def _build_scrim_lut(out_w: int, out_h: int) -> np.ndarray:
+    """Smooth top/bottom cinema scrim multiplier so captions & framing read like Apple TV+ / Netflix."""
+    y = np.linspace(0.0, 1.0, out_h, dtype=np.float32)
+    top_dark = np.clip((0.14 - y) / 0.14, 0.0, 1.0) ** 1.6 * 0.34
+    bot_dark = np.clip((y - 0.58) / 0.42, 0.0, 1.0) ** 1.45 * 0.62
+    mult = np.clip(1.0 - top_dark - bot_dark, 0.32, 1.0)[:, None, None]
+    return np.repeat(mult, out_w, axis=1)
+
+
 def _composite_cinema_fx(
     frame: np.ndarray,
     t: float,
+    total_dur: float,
     leak_strength: float,
     particles: list[tuple[float, float, float, float, float, tuple[int, int, int]]],
     leak_grad_x: np.ndarray,
+    scrim_mult: np.ndarray,
 ) -> np.ndarray:
-    """Fast continuous atmospheric bokeh particles + warm anamorphic transition light leak."""
+    """Apply smooth cinema scrim, ultra-fine ambient motes, transition flare, and sleek progress rail."""
     h, w = frame.shape[:2]
-    # Draw soft bokeh particles on a downscaled overlay (4x faster & naturally blurred!)
-    ow, oh = max(1, w // 4), max(1, h // 4)
-    ov = np.zeros((oh, ow, 3), dtype=np.uint8)
-    for bx, by, r, vx, vy, col in particles:
-        px = int(((bx + vx * t + np.sin(t * 0.9 + by * 0.01) * 18.0) % w) * 0.25)
-        py = int(((by + vy * t) % h) * 0.25)
-        rr = max(1, int(round(r * 0.25)))
-        pulse = 0.55 + 0.45 * np.sin(t * 2.1 + bx * 0.02)
-        c = (int(col[0] * pulse * 0.52), int(col[1] * pulse * 0.52), int(col[2] * pulse * 0.52))
-        cv2.circle(ov, (px, py), rr, c, -1, lineType=cv2.LINE_AA)
-    ov = cv2.GaussianBlur(ov, (0, 0), 2.2)
-    ov_full = cv2.resize(ov, (w, h), interpolation=cv2.INTER_LINEAR)
-    out = cv2.add(frame, ov_full)
+    out = (frame.astype(np.float32) * scrim_mult).astype(np.uint8)
 
-    # Subtle warm anamorphic flare sweep right across transitions
+    # Subtle pinpoint dust motes (delicate atmospheric depth, never distracting)
+    for bx, by, r, vx, vy, col in particles:
+        px = int((bx + vx * t + np.sin(t * 0.8 + by * 0.01) * 10.0) % w)
+        py = int((by + vy * t) % h)
+        pulse = 0.22 + 0.18 * np.sin(t * 1.9 + bx * 0.02)
+        c = (int(col[0] * pulse), int(col[1] * pulse), int(col[2] * pulse))
+        cv2.circle(out, (px, py), max(1, int(round(r))), c, -1, lineType=cv2.LINE_AA)
+
+    # Soft warm anamorphic streak right across scene cuts
     if leak_strength > 0.01:
-        amp = float(min(1.0, leak_strength)) * 0.42
+        amp = float(min(1.0, leak_strength)) * 0.34
         leak = (leak_grad_x * amp).astype(np.uint8)
         out = cv2.add(out, leak)
+
+    # Sleek razor-thin Acid-Volt top retention progress rail (4px on 1080p)
+    bar_h = max(3, int(round(h * 0.0028)))
+    prog_w = int(round(w * max(0.0, min(1.0, t / max(0.1, total_dur)))))
+    out[0:bar_h, :] = (out[0:bar_h, :].astype(np.float32) * 0.45).astype(np.uint8)
+    if prog_w > 0:
+        out[0:bar_h, 0:prog_w] = (62, 255, 215)  # BGR for #d7ff3e Acid-Volt
     return out
 
 
@@ -538,7 +555,7 @@ def render_realistic_doc_pipeline(
             sfx_labels.append(f"[sx{s_idx}]")
             in_idx += 1
 
-    v_steps = ["vignette=PI/5.2", "noise=alls=2:allf=t", "setsar=1"]
+    v_steps = ["vignette=PI/5.8", "unsharp=3:3:0.45", "noise=alls=3:allf=t", "setsar=1"]
     if ass_path and ass_path.exists():
         ass_esc = str(ass_path).replace("\\", "/").replace(":", "\\:")
         v_steps.append(f"ass='{ass_esc}'")
@@ -596,7 +613,7 @@ def render_realistic_doc_pipeline(
         *sfx_inputs,
         "-filter_complex", ";".join(fc),
         "-map", "[vout]", "-map", "[aout]",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-threads", "0", "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", "fast", "-crf", "17", "-threads", "0", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k", "-movflags", "+faststart",
         str(final_mp4),
     ]
@@ -604,19 +621,20 @@ def render_realistic_doc_pipeline(
     ff_proc = subprocess.Popen(ff_cmd, stdin=subprocess.PIPE, stderr=log_fh)
 
     total_frames = max(1, int(round(total_dur * fps)))
-    fade_sec = 0.65
+    fade_sec = 0.38
 
     # Precompute scene index lookup
     s_bounds = [(float(s["start"]), float(s["end"])) for s in scenes]
     motions = [str(s.get("motion") or _MOTION_CYCLE[idx % len(_MOTION_CYCLE)]) for idx, s in enumerate(scenes)]
 
-    # Precompute continuous bokeh particle field, depth grid & warm anamorphic transition flare
+    # Precompute scrim, subtle atmospheric dust field, depth grid & warm anamorphic transition flare
     grid_xy = make_base_grid(out_w, out_h)
-    particles = _init_cinema_particles(out_w, out_h, topic_seed, count=28)
+    scrim_mult = _build_scrim_lut(out_w, out_h)
+    particles = _init_cinema_particles(out_w, out_h, topic_seed, count=14)
     gx = np.linspace(0.0, 1.0, out_w, dtype=np.float32)
     gy = np.linspace(0.0, 1.0, out_h, dtype=np.float32)
-    flare_m = np.exp(-((gx[None, :] - 0.22) ** 2) / 0.14) * np.exp(-((gy[:, None] - 0.38) ** 2) / 0.22)
-    leak_grad_x = (flare_m[:, :, None] * np.array([35.0, 130.0, 255.0], dtype=np.float32)[None, None, :]).astype(np.float32)
+    flare_m = np.exp(-((gx[None, :] - 0.25) ** 2) / 0.16) * np.exp(-((gy[:, None] - 0.42) ** 2) / 0.12)
+    leak_grad_x = (flare_m[:, :, None] * np.array([30.0, 125.0, 255.0], dtype=np.float32)[None, None, :]).astype(np.float32)
 
     def _sample_scene(idx: int, prog_v: float, t_g: float) -> np.ndarray:
         dm = depths[idx]
@@ -649,7 +667,7 @@ def render_realistic_doc_pipeline(
             elif cur_i > 0 and (t - st_t) < 0.35:
                 leak_s = float(1.0 - (t - st_t) / 0.35) * 0.32
 
-            frame = _composite_cinema_fx(frame, t, leak_s, particles, leak_grad_x)
+            frame = _composite_cinema_fx(frame, t, total_dur, leak_s, particles, leak_grad_x, scrim_mult)
 
             assert ff_proc.stdin is not None
             ff_proc.stdin.write(frame.tobytes())
