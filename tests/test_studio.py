@@ -866,6 +866,13 @@ class CreatorForgeTests(unittest.TestCase):
             v_tmp.unlink(missing_ok=True)
             a_tmp.unlink(missing_ok=True)
 
+    def test_vikings_realistic_doc_unique_primary_queries(self) -> None:
+        sb = compile_storyboard(prompt="What if the Vikings settled North America?", style="auto", target_seconds=35, script_engine="builtin")
+        self.assertEqual(sb["style"], "realistic_doc")
+        primaries = [str(s.get("image_query") or "").split("|")[0].strip().lower() for s in sb["scenes"]]
+        self.assertGreaterEqual(len(primaries), 5)
+        self.assertEqual(len(primaries), len(set(primaries)), msg=f"Duplicate scene image queries: {primaries}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1234,6 +1234,7 @@ def compile_storyboard(
         raw_items = [{"narration": ln} for ln in lines]
 
     scenes: list[dict[str, Any]] = []
+    seen_doc_queries: set[str] = set()
     prev_bg = "studio_blue" if style == "zach_3d" else "street"
     cursor = 0.0
     topic_low = f"{prompt} {script}".lower()
@@ -1491,7 +1492,30 @@ def compile_storyboard(
         }
         if style == "realistic_doc":
             q_str, ai_p, motion = _build_scene_image_query(line, idx, topic_low)
-            scene_obj["image_query"] = str(item.get("image_query") or q_str)
+            raw_q = str(item.get("image_query") or q_str)
+            parts = [p.strip() for p in raw_q.split("|") if p.strip()]
+            primary_key = (parts[0] if parts else raw_q).lower()
+            if primary_key in seen_doc_queries:
+                # Rotate pipe alternatives first, then pull a fresh topic-specific pool entry
+                rotated = [p for p in parts if p.lower() not in seen_doc_queries]
+                if rotated:
+                    parts = rotated + [p for p in parts if p not in rotated]
+                else:
+                    if re.search(r"\b(vikings?|norse|vinland|leif erikson|longship)\b", topic_low):
+                        alt_pool = ["Viking ship", "Oseberg ship", "L'Anse aux Meadows", "Norwegian fjord", "Runestone", "Borg Viking Museum", "Viking Age"]
+                    elif re.search(r"\b(roman|rome|caesar|augustus|colosseum)\b", topic_low):
+                        alt_pool = ["Colosseum", "Roman Forum", "Pantheon Rome", "Pont du Gard", "Appian Way", "Hagia Sophia", "Arch of Constantine"]
+                    elif re.search(r"\b(japan|samurai|kyoto|shogun|tokyo)\b", topic_low):
+                        alt_pool = ["Mount Fuji sunrise", "Samurai armor", "Fushimi Inari-taisha", "Himeji Castle", "Tokyo skyline night", "Kinkaku-ji Kyoto"]
+                    else:
+                        alt_pool = ["Historical world map", "Ancient manuscript", "Maritime sailing ship", "Historic stone fortress", "Earth from space NASA", "Sunset skyline aerial"]
+                    fresh = [a for a in alt_pool if a.lower() not in seen_doc_queries]
+                    if fresh:
+                        parts = [fresh[idx % len(fresh)], *parts]
+                raw_q = "|".join(parts)
+            if parts:
+                seen_doc_queries.add(parts[0].lower())
+            scene_obj["image_query"] = raw_q
             scene_obj["ai_prompt"] = str(item.get("ai_prompt") or ai_p)
             scene_obj["motion"] = str(item.get("motion") or motion)
         if grade:
