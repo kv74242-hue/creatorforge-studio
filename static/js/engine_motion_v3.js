@@ -47,7 +47,12 @@ function extractHeadline(text, maxWords = 5) {
   const clean = stripFactPrefix(text).replace(/[“”"']/g, "").replace(/\s+/g, " ").trim();
   if (!clean) return "BREAKTHROUGH";
   const words = clean.split(" ").filter(Boolean);
-  const weakEdges = new Set(["a", "an", "the", "of", "to", "in", "on", "at", "by", "for", "from", "with", "into", "about", "that", "this", "and", "or", "but", "as", "is", "are", "was", "were", "its", "our", "your", "their"]);
+  const weakEdges = new Set([
+    "a", "an", "the", "of", "to", "in", "on", "at", "by", "for", "from", "with", "into", "about",
+    "that", "this", "and", "or", "but", "yet", "as", "is", "are", "was", "were", "its", "our",
+    "your", "their", "so", "no", "not", "only", "also", "even", "still", "just", "very", "more",
+    "most", "some", "such", "both", "each", "all", "any", "every", "when", "while", "where", "then", "than",
+  ]);
   let picked = [];
   if (words.length <= maxWords) {
     picked = words.slice();
@@ -640,12 +645,20 @@ class MotionV3Engine {
     const D = this.D;
     const raw = stripFactPrefix(sc.narration || sc.text || "");
     const headline = extractHeadline(raw, 4);
-    const words = raw.replace(/[.,;!?]/g, "").split(/\s+/).filter((w) => w.length > 3);
-    const labels = [
-      (words[0] || "ORIGIN").toUpperCase().slice(0, 12),
-      (words[Math.floor(words.length / 2)] || "SHIFT").toUpperCase().slice(0, 12),
-      (words[words.length - 1] || "IMPACT").toUpperCase().slice(0, 12),
-    ];
+    const tlStop = new Set([
+      "first", "then", "next", "came", "come", "from", "into", "that", "this", "these", "those",
+      "were", "have", "been", "with", "over", "under", "about", "every", "still", "just", "even",
+      "also", "only", "more", "most", "made", "make", "shaped", "across", "after", "before", "when",
+      "while", "where", "their", "there", "they", "them", "your", "they", "because", "could", "would",
+    ]);
+    const words = raw
+      .replace(/[^a-zA-Z0-9\s-]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 4 && !tlStop.has(w.toLowerCase()));
+    const pickLabel = (idxW, fb) => ((words[idxW] || fb).toUpperCase().slice(0, 12));
+    const labels = words.length >= 3
+      ? [pickLabel(0, "ORIGIN"), pickLabel(Math.floor(words.length / 2), "SHIFT"), pickLabel(words.length - 1, "IMPACT")]
+      : [pickLabel(0, "ORIGIN"), pickLabel(1, "SHIFT"), "IMPACT"];
     const pathLen = 1180;
     const draw = easeOutCubic(clamp((localT - 0.1) / Math.min(1.6, dur * 0.55)));
     const pts = [

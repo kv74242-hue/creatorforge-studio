@@ -170,6 +170,8 @@ def extract_byok_from_headers(headers: Any) -> dict[str, str]:
         "runway_key": _g("X-Runway-Key"),
         "replicate_key": _g("X-Replicate-Key"),
         "pollinations_key": _g("X-Pollinations-Key"),
+        "pexels_key": _g("X-Pexels-Key"),
+        "pixabay_key": _g("X-Pixabay-Key"),
     }
 
 
