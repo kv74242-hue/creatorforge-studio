@@ -190,7 +190,9 @@ def build_cinema_prompt(
         return f"{custom_ai}. Style: {style_meta['prompt']}. No text, no watermark, no subtitles."
     narration = str(scene.get("narration") or scene.get("text") or "").strip()
     cam_txt = cam_meta["prompt"] or f"{str(scene.get('camera') or 'wide').replace('_', ' ')} camera movement"
-    mood = str(scene.get("emotion") or "dramatic")
+    chars = scene.get("characters") or []
+    char_emo = chars[0].get("emotion") if chars and isinstance(chars[0], dict) else None
+    mood = str(scene.get("emotion") or char_emo or "dramatic")
     return (
         f"{style_meta['prompt']}. Camera: {cam_txt}. Lighting mood: {mood}. "
         f"Visual continuity for film '{title}'. Shot action: {narration}. "
@@ -483,7 +485,7 @@ def render_byok_cinema_pipeline(
 
     v_filter = f"[0:v]ass='{str(ass_path).replace(chr(92), '/').replace(':', chr(92) + ':')}'[vout]" if ass_path and ass_path.exists() else "[0:v]copy[vout]"
     fc = [v_filter]
-    vo_chain = "[1:a]aresample=48000,aformat=channel_layouts=stereo,highpass=f=80,acompressor=threshold=-20dB:ratio=2.4:attack=12:release=140,loudnorm=I=-16:TP=-1.5:LRA=7,aresample=48000"
+    vo_chain = "[1:a]aresample=48000,aformat=channel_layouts=stereo,highpass=f=80,equalizer=f=185:t=q:w=1.1:g=2.0,equalizer=f=3000:t=q:w=1.2:g=2.2,equalizer=f=6500:t=q:w=1.4:g=1.2,acompressor=threshold=-20dB:ratio=2.4:attack=12:release=140,loudnorm=I=-16:TP=-1.5:LRA=7,aresample=48000"
     has_beds = bool(sfx_labels) or music_bed in ("warm", "tense")
     fc.append(f"{vo_chain},asplit=2[vo_sc][vo_mix]" if has_beds else f"{vo_chain}[vo_mix]")
     mix_sources = ["[vo_mix]"]
@@ -491,11 +493,18 @@ def render_byok_cinema_pipeline(
         fc.extend(sfx_filters)
         mix_sources.extend(sfx_labels)
     if music_bed in ("warm", "tense"):
-        bed_freq = 110 if music_bed == "warm" else 82
+        expr = (
+            "(0.16*sin(2*PI*220*t)+0.09*sin(2*PI*440*t)+0.06*sin(2*PI*329.63*t))*exp(-8.5*mod(t,0.46))"
+            "+(0.11*sin(2*PI*261.63*t)+0.05*sin(2*PI*523.25*t))*exp(-9.0*mod(t+0.23,0.46))"
+            "+0.12*sin(2*PI*110*t)*(0.7+0.3*sin(2*PI*0.35*t))"
+            if music_bed == "warm"
+            else "(0.18*sin(2*PI*146.83*t)+0.09*sin(2*PI*293.66*t)+0.06*sin(2*PI*220*t))*exp(-9.0*mod(t,0.40))"
+            "+0.14*sin(2*PI*73.42*t)*(0.6+0.4*sin(2*PI*0.9*t))"
+        )
         fc.append(
-            f"sine=frequency={bed_freq}:sample_rate=48000:duration={total_dur:.3f},lowpass=f=320,volume=0.05,"
-            f"aformat=channel_layouts=stereo[bed_raw];"
-            f"[bed_raw][vo_sc]sidechaincompress=threshold=0.02:ratio=4:attack=20:release=250[bed_duck]"
+            f"aevalsrc='{expr}':s=48000:d={total_dur:.3f},lowpass=f=950,"
+            f"aformat=channel_layouts=stereo,volume=0.052,afade=t=in:st=0:d=0.45,afade=t=out:st={max(0, total_dur-0.7):.3f}:d=0.7[bed_raw];"
+            f"[bed_raw][vo_sc]sidechaincompress=threshold=0.025:ratio=3.2:attack=15:release=220[bed_duck]"
         )
         mix_sources.append("[bed_duck]")
     if len(mix_sources) > 1:

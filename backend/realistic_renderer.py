@@ -20,7 +20,7 @@ _BAD_TITLE_WORDS = re.compile(
     r"\b(logo|icon|flag|coat of arms|emblem|seal|stamp|signature|diagram|chart|graph|pdf|svg|locator|silhouette|button|banner|placeholder|collage|montage|newspaper|cover|spacemobile|wordmark|bubo|bubonic|lesion|blister|ulcer|gangrene|autopsy|wound|rash|corpse)\b",
     re.I,
 )
-_HEADERS = {"User-Agent": "CreatorForgeStudio/1.0 (https://creatorforge.app; contact@creatorforge.app)"}
+_HEADERS = {"User-Agent": "CreatorForgeStudio/2.1 (https://creatorforge-studio.vercel.app; ks665951@gmail.com)"}
 
 _MOTION_CYCLE = ("zoom_in", "pan_right", "zoom_out", "pan_left", "tilt_up", "drift")
 
