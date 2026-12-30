@@ -533,6 +533,8 @@ def api_clipper_jumpcut(req: JumpCutReq, request: Request) -> dict[str, str]:
 @app.post("/api/clipper/render")
 def api_clip_render(req: ClipRenderReq, request: Request) -> dict[str, str]:
     src = _resolve_media_url(req.media_url)
+    if float(req.end) <= float(req.start) + 0.1:
+        raise HTTPException(status_code=400, detail="Clip End time must be greater than Start time.")
     _enforce_queue_capacity(request)
     job_id = jobs.create("clip", f"Render clip {req.title}")
     _run_with_workspace(
@@ -694,6 +696,9 @@ def api_generate_meta(req: SocialMetaReq) -> dict[str, Any]:
 
 @app.post("/api/anim/render")
 def api_anim_render(req: AnimRenderReq, request: Request) -> dict[str, str]:
+    scenes = req.storyboard.get("scenes") if isinstance(req.storyboard, dict) else None
+    if not scenes or not isinstance(scenes, list):
+        raise HTTPException(status_code=400, detail="Storyboard must contain at least one scene before rendering.")
     custom_audio = _resolve_media_url(req.custom_audio_url) if req.custom_audio_url else None
     _enforce_queue_capacity(request)
     job_id = jobs.create("animation", f"Animate {req.storyboard.get('title', 'short')}")

@@ -34,6 +34,8 @@ const state = {
   animTime: 0,
   animRaf: null,
   library: [],
+  libFilter: "all",
+  libSearch: "",
   toasts: new Map(),
 };
 
@@ -66,14 +68,19 @@ function renderDock() {
     el.className = `toast ${cls}`;
     const pctText = j.status === "running" ? `${j.progress}%` : (cls === "err" ? "Error" : "Ready");
     el.innerHTML = `
-      <div style="display:flex; justify-content:space-between; font-weight:700;">
-        <span>${j.label}</span>
-        <span style="color:${cls === "err" ? "#f87171" : (cls === "ok" ? "#34d399" : "#38bdf8")}">${pctText}</span>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-weight:700;">
+        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(j.label)}</span>
+        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+          <span style="color:${cls === "err" ? "#f87171" : (cls === "ok" ? "#34d399" : "#d7ff3e")}">${pctText}</span>
+          <button type="button" data-dismiss="${escHtml(j.id)}" title="Dismiss" style="background:none; border:none; color:var(--dim); cursor:pointer; font-size:13px; padding:0 2px; line-height:1;">&times;</button>
+        </div>
       </div>
-      <div style="color:var(--muted); font-size:12px; margin-top:4px; word-break:break-word;">${j.message}</div>
+      <div style="color:var(--muted); font-size:12px; margin-top:4px; word-break:break-word;">${escHtml(j.message)}</div>
       ${renderLinksHtml(j.links)}
       ${j.status === "running" ? `<div class="bar-bg"><div class="bar-fg" style="width:${j.progress}%;"></div></div>` : ""}
     `;
+    const db = el.querySelector("[data-dismiss]");
+    if (db) db.onclick = () => { state.toasts.delete(j.id); renderDock(); };
     dock.appendChild(el);
   }
 }
@@ -83,15 +90,27 @@ setInterval(async () => {
     if (item.status !== "running") continue;
     try {
       const data = await api(`/api/jobs/${id}`);
+      item._missCount = 0;
       Object.assign(item, data);
       renderDock();
       if (data.status === "done") {
         if (item.onDone) item.onDone(data.result);
         setTimeout(() => { state.toasts.delete(id); renderDock(); }, 2400);
       } else if (data.status === "error") {
-        setTimeout(() => { state.toasts.delete(id); renderDock(); }, 7500);
+        setTimeout(() => { state.toasts.delete(id); renderDock(); }, 8000);
       }
-    } catch (_) { }
+    } catch (err) {
+      item._missCount = (item._missCount || 0) + 1;
+      const isGone = /not found|404/i.test(String(err && err.message || ""));
+      if (isGone || item._missCount >= 4) {
+        item.status = "error";
+        item.message = isGone
+          ? "Job lost — the server restarted while rendering. Please retry."
+          : "Lost connection to render server. Check your network and retry.";
+        renderDock();
+        setTimeout(() => { state.toasts.delete(id); renderDock(); }, 9000);
+      }
+    }
   }
 }, 800);
 
@@ -506,6 +525,75 @@ async function init() {
 }
 
 // ---- Library ----
+function renderLibraryGrid() {
+  const grid = $("libraryGrid");
+  if (!grid) return;
+  const all = state.library || [];
+  const q = (state.libSearch || "").trim().toLowerCase();
+  const items = all.filter((m) => {
+    if (state.libFilter && state.libFilter !== "all" && m.folder !== state.libFilter) return false;
+    if (q && !String(m.filename || "").toLowerCase().includes(q)) return false;
+    return true;
+  });
+  if ($("libCountBadge")) {
+    $("libCountBadge").textContent = `${items.length}${items.length !== all.length ? ` / ${all.length}` : ""} item${items.length === 1 ? "" : "s"}`;
+  }
+  if (!items.length) {
+    grid.innerHTML = `<div class="card" style="grid-column:1/-1;"><div class="drop-empty"><div class="drop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg></div><strong>${all.length ? "No matching videos" : "Library is empty"}</strong><span>${all.length ? "Try clearing the search or choosing another filter." : "Fetch a video in Clipper or generate an animation to see your files here."}</span></div></div>`;
+    return;
+  }
+  grid.innerHTML = "";
+  for (const m of items) {
+    const card = document.createElement("div");
+    card.className = "lib-item";
+    const qBadge = m.quality ? `<span class="badge badge-green">Q ${m.quality.score}</span>` : "";
+    const srtBtn = m.srt_url ? `<a class="btn btn-sm" href="${mediaUrl(m.srt_url)}" download target="_blank" title="Download SRT captions">SRT</a>` : "";
+    card.innerHTML = `
+      <video src="${mediaUrl(m.url)}#t=0.6" controls preload="metadata" playsinline></video>
+      <div class="lib-meta">
+        <div style="font-weight:700; font-size:13px; word-break:break-all;">${escHtml(m.filename)}</div>
+        <div style="font-size:12px; color:var(--muted); display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+          <span>${m.width}×${m.height} • ${m.duration.toFixed(1)}s</span>
+          <span class="badge">${escHtml(m.folder)}</span>
+          ${qBadge}
+        </div>
+        <div class="flex-row" style="gap:6px;">
+          <a class="btn btn-sm btn-primary" style="flex:1; text-decoration:none;" href="${mediaUrl(m.url)}" download="${escHtml(m.filename)}" target="_blank" title="Download MP4">⬇ MP4</a>
+          ${srtBtn}
+          <button class="btn btn-sm" data-act="clip" title="Send to Clipper">Clip</button>
+          <button class="btn btn-sm" data-act="caption" title="Send to Captions">Captions</button>
+          <button class="btn btn-sm btn-danger" data-act="del" title="Delete">✕</button>
+        </div>
+      </div>
+    `;
+    card.querySelector('[data-act="clip"]').onclick = () => { loadClipSource(m); switchTab("clipper"); };
+    card.querySelector('[data-act="caption"]').onclick = () => { loadCapVideo(m.url); switchTab("captions"); };
+    card.querySelector('[data-act="del"]').onclick = async () => {
+      if (!window.confirm(`Delete "${m.filename}" from your workspace?`)) return;
+      try {
+        await api(`/api/library/${m.folder}/${encodeURIComponent(m.filename)}`, { method: "DELETE" });
+        refreshLibrary();
+      } catch (err) { notify(err.message, "err"); }
+    };
+    grid.appendChild(card);
+  }
+}
+
+document.querySelectorAll("#libFilterPills .seg-pill").forEach((pill) => {
+  pill.onclick = () => {
+    document.querySelectorAll("#libFilterPills .seg-pill").forEach((p) => p.classList.remove("active"));
+    pill.classList.add("active");
+    state.libFilter = pill.dataset.folder || "all";
+    renderLibraryGrid();
+  };
+});
+if ($("libSearchInput")) {
+  $("libSearchInput").addEventListener("input", (e) => {
+    state.libSearch = e.target.value || "";
+    renderLibraryGrid();
+  });
+}
+
 async function refreshLibrary() {
   try {
     const items = await api("/api/library");
@@ -527,45 +615,7 @@ async function refreshLibrary() {
       if (prev) sel.value = prev;
     }
 
-    const grid = $("libraryGrid");
-    if (!items.length) {
-      grid.innerHTML = `<div class="card" style="grid-column:1/-1;"><div class="drop-empty"><div class="drop-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg></div><strong>Library is empty</strong><span>Fetch a video in Clipper or generate an animation to see your files here.</span></div></div>`;
-      return;
-    }
-    grid.innerHTML = "";
-    for (const m of items) {
-      const card = document.createElement("div");
-      card.className = "lib-item";
-      const qBadge = m.quality ? `<span class="badge badge-green">Q ${m.quality.score}</span>` : "";
-      const srtBtn = m.srt_url ? `<a class="btn btn-sm" href="${mediaUrl(m.srt_url)}" download target="_blank" title="Download SRT captions">SRT</a>` : "";
-      card.innerHTML = `
-        <video src="${mediaUrl(m.url)}#t=0.6" controls preload="metadata" playsinline></video>
-        <div class="lib-meta">
-          <div style="font-weight:700; font-size:13px; word-break:break-all;">${escHtml(m.filename)}</div>
-          <div style="font-size:12px; color:var(--muted); display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-            <span>${m.width}×${m.height} • ${m.duration.toFixed(1)}s</span>
-            <span class="badge">${escHtml(m.folder)}</span>
-            ${qBadge}
-          </div>
-          <div class="flex-row" style="gap:6px;">
-            <a class="btn btn-sm btn-primary" style="flex:1; text-decoration:none;" href="${mediaUrl(m.url)}" download="${m.filename}" target="_blank" title="Download MP4">⬇ MP4</a>
-            ${srtBtn}
-            <button class="btn btn-sm" data-act="clip" title="Send to Clipper">Clip</button>
-            <button class="btn btn-sm" data-act="caption" title="Send to Captions">Captions</button>
-            <button class="btn btn-sm btn-danger" data-act="del" title="Delete">✕</button>
-          </div>
-        </div>
-      `;
-      card.querySelector('[data-act="clip"]').onclick = () => { loadClipSource(m); switchTab("clipper"); };
-      card.querySelector('[data-act="caption"]').onclick = () => { loadCapVideo(m.url); switchTab("captions"); };
-      card.querySelector('[data-act="del"]').onclick = async () => {
-        try {
-          await api(`/api/library/${m.folder}/${encodeURIComponent(m.filename)}`, { method: "DELETE" });
-          refreshLibrary();
-        } catch (err) { notify(err.message, "err"); }
-      };
-      grid.appendChild(card);
-    }
+    renderLibraryGrid();
   } catch (err) {
     console.error(err);
   }
@@ -1347,15 +1397,20 @@ if ($("btnCopyCapText")) {
 
 if ($("btnExportAss")) {
   $("btnExportAss").onclick = () => {
-    const cues = buildSubtitleCues();
-    if (!cues.length) return notify("Extract words first to export ASS.", "err");
+    const off = parseFloat($("capSyncOffset") ? $("capSyncOffset").value : "0") || 0;
+    const clean = (state.capWords || [])
+      .filter((w) => (w.word || "").trim())
+      .map((w) => ({ word: w.word.trim(), start: Math.max(0, w.start + off), end: Math.max(0.08, w.end + off) }));
+    if (!clean.length) return notify("Extract words first to export ASS.", "err");
     const font = $("capFontFamily") ? $("capFontFamily").value : "Arial Black";
     const size = parseInt($("capFontSize").value, 10) || 76;
     const upper = $("capUppercase").checked;
+    const animStyle = $("capAnimStyle") ? $("capAnimStyle").value : "pop";
+    const perChunk = Math.max(1, parseInt($("capWordsChunk")?.value || "3", 10));
     const yPct = parseFloat($("capYPct") ? $("capYPct").value : "14");
     const marginV = Math.round(1920 * (yPct / 100));
     const hex = (state.capHighlightHex || "#d7ff3e").replace("#", "");
-    const assCol = hex.length === 6 ? `&H00${hex.slice(4,6)}${hex.slice(2,4)}${hex.slice(0,2)}`.toUpperCase() : "&H003EFFD7";
+    const assHi = hex.length === 6 ? `&H00${hex.slice(4,6)}${hex.slice(2,4)}${hex.slice(0,2)}`.toUpperCase() : "&H003EFFD7";
     const toAssTs = (t) => {
       const cs = Math.max(0, Math.round(t * 100));
       const h = Math.floor(cs / 360000);
@@ -1364,15 +1419,49 @@ if ($("btnExportAss")) {
       const c = cs % 100;
       return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(c).padStart(2, "0")}`;
     };
-    const header = `[Script Info]\nTitle: CreatorForge Styled Captions\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,${font},${size},${assCol},${assCol},&H00000000,&H90000000,-1,0,0,0,100,100,1,0,1,8,3,2,50,50,${marginV},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
-    const body = cues.map((c) => `Dialogue: 0,${toAssTs(c.start)},${toAssTs(c.end)},Default,,0,0,0,,${upper ? c.text.toUpperCase() : c.text}`).join("\n");
-    const blob = new Blob([header + body + "\n"], { type: "text/x-ssa" });
+    const escAss = (s) => String(s).replace(/\{/g, "(").replace(/\}/g, ")");
+    const chunks = [];
+    let cur = [];
+    for (const w of clean) {
+      if (!cur.length) { cur.push(w); continue; }
+      const prev = cur[cur.length - 1];
+      if (/[.,!?;:]$/.test(prev.word) || (w.start - prev.end) > 0.24 || cur.length >= perChunk) {
+        chunks.push(cur); cur = [w];
+      } else cur.push(w);
+    }
+    if (cur.length) chunks.push(cur);
+    const lines = [];
+    for (let ci = 0; ci < chunks.length; ci++) {
+      const ch = chunks[ci];
+      const nextSt = ci + 1 < chunks.length ? chunks[ci + 1][0].start : ch[ch.length - 1].end + 0.14;
+      const chEnd = (nextSt - ch[ch.length - 1].end <= 0.25) ? nextSt : ch[ch.length - 1].end + 0.14;
+      for (let wi = 0; wi < ch.length; wi++) {
+        const st = ch[wi].start;
+        const en = Math.max(st + 0.08, wi + 1 < ch.length ? ch[wi + 1].start : chEnd);
+        const parts = ch.map((cw, j) => {
+          const txt = escAss(upper ? cw.word.toUpperCase() : cw.word);
+          if (j === wi) {
+            let tag = `\\c${assHi}&`;
+            if (animStyle === "pop") tag += "\\fscx106\\fscy106\\t(0,70,\\fscx120\\fscy120)";
+            else if (animStyle === "glow") tag += "\\bord11\\blur2.2\\fscx108\\fscy108";
+            else if (animStyle === "karaoke") tag += "\\fscx108\\fscy108";
+            else if (animStyle === "fade") tag += "\\fad(85,40)";
+            return `{${tag}}${txt}{\\r}`;
+          }
+          if (animStyle === "karaoke" && j < wi) return `{\\c${assHi}&}${txt}{\\r}`;
+          return txt;
+        });
+        lines.push(`Dialogue: 0,${toAssTs(st)},${toAssTs(en)},Default,,0,0,0,,${parts.join(" ")}`);
+      }
+    }
+    const header = `[Script Info]\nTitle: CreatorForge Animated Captions\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,${font},${size},&H00ECF3F6,${assHi},&H000B0A0A,&HB0000000,-1,0,0,0,100,100,1,0,1,8,3,2,50,50,${marginV},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
+    const blob = new Blob([header + lines.join("\n") + "\n"], { type: "text/x-ssa" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "captions.ass";
     a.click();
     URL.revokeObjectURL(a.href);
-    notify("Exported styled ASS subtitles (captions.ass)!");
+    notify(`Exported animated ASS subtitles (${animStyle}, captions.ass)!`);
   };
 }
 
@@ -1985,6 +2074,12 @@ if ($("btnClearAnimAudio")) {
 
 $("btnRenderAnimation").onclick = async () => {
   if (!state.storyboard) return;
+  const byokCfg = loadByokConfig();
+  if (byokCfg.mode === "byok" && activeVideoProviderLabel(byokCfg) === "No Key Configured") {
+    notify("Add a private video API key (fal.ai, Runway, Replicate, OpenAI, or Pollinations) or switch to Local Free mode.", "err", 6500);
+    openByokModal();
+    return;
+  }
   const capPreset = $("animCaptionPreset").value;
   try {
     const { job_id } = await api("/api/anim/render", {

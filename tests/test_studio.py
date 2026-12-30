@@ -247,7 +247,7 @@ class CreatorForgeTests(unittest.TestCase):
         self.assertIn("auth_enabled", h)
         with patch("backend.server.jobs.active_counts", return_value={"queued": 10, "running": 2, "active_total": 12}):
             with self.assertRaises(HTTPException) as ctx:
-                api_anim_render(AnimRenderReq(storyboard={"title": "busy", "scenes": []}), request=None)  # type: ignore[arg-type]
+                api_anim_render(AnimRenderReq(storyboard={"title": "busy", "scenes": [{"narration": "hi"}]}), request=None)  # type: ignore[arg-type]
             self.assertEqual(ctx.exception.status_code, 429)
 
     def test_saas_workspace_library_isolation(self) -> None:
@@ -872,6 +872,21 @@ class CreatorForgeTests(unittest.TestCase):
         primaries = [str(s.get("image_query") or "").split("|")[0].strip().lower() for s in sb["scenes"]]
         self.assertGreaterEqual(len(primaries), 5)
         self.assertEqual(len(primaries), len(set(primaries)), msg=f"Duplicate scene image queries: {primaries}")
+
+    def test_upfront_render_validation_returns_400(self) -> None:
+        from backend.config import UPLOADS_DIR
+        client = TestClient(app)
+        # Empty storyboard rejected immediately with 400
+        r1 = client.post("/api/anim/render", json={"storyboard": {"title": "empty", "scenes": []}})
+        self.assertEqual(r1.status_code, 400)
+        # Inverted clip trim range rejected immediately with 400
+        tmp = UPLOADS_DIR / "_test_bad_trim.mp4"
+        try:
+            tmp.write_bytes(b"mock")
+            r2 = client.post("/api/clipper/render", json={"media_url": "/media/uploads/_test_bad_trim.mp4", "start": 10.0, "end": 5.0})
+            self.assertEqual(r2.status_code, 400)
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
