@@ -1475,18 +1475,22 @@ function updateAnimPreview(t) {
     const localT = Math.max(0, t - sc.start);
     const dur = Math.max(0.2, (sc.end - sc.start) || sc.duration || 3);
     const wIdx = Math.min(words.length - 1, Math.floor((localT / dur) * words.length));
-    const perChunk = preset === "rick_center" ? 2 : 3;
+    const perChunk = preset === "rick_center" ? 2 : (preset === "editorial_serif" ? 4 : 3);
     const chunkStart = Math.floor(wIdx / perChunk) * perChunk;
     const chunk = words.slice(chunkStart, chunkStart + perChunk);
-    const upper = preset === "hormozi" || preset === "rick" || preset === "neon";
-    const hiColor = preset === "rick_center" ? "#ffffff" : (preset === "zachd" ? "#55aaff" : (preset === "neon" ? "#00f0ff" : "#fbbf24"));
-    capEl.style.bottom = preset === "rick_center" ? "22%" : "9%";
-    capEl.style.fontSize = preset === "rick_center" ? "15px" : "18px";
-    capEl.style.fontFamily = preset === "rick_center" ? "'Arial Black', 'Montserrat', sans-serif" : "";
+    const upper = preset === "hormozi" || preset === "rick" || preset === "neon" || preset === "volt_cinema";
+    const hiColor = (preset === "volt_cinema" || preset === "editorial_serif")
+      ? "#d7ff3e"
+      : (preset === "rick_center" ? "#ffffff" : (preset === "zachd" ? "#55aaff" : (preset === "neon" ? "#00f0ff" : "#fbbf24")));
+    capEl.style.bottom = preset === "rick_center" ? "20%" : "9%";
+    capEl.style.fontSize = preset === "rick_center" ? "15px" : (preset === "editorial_serif" ? "16px" : "18px");
+    capEl.style.fontFamily = preset === "editorial_serif"
+      ? 'Georgia, serif'
+      : (preset === "rick_center" || preset === "volt_cinema" ? "'Arial Black', 'Montserrat', sans-serif" : "");
     capEl.innerHTML = chunk.map((w, ci) => {
       const txt = upper ? w.toUpperCase() : w;
       const isHi = chunkStart + ci === wIdx && (perChunk > 1 || wIdx % 2 === 0);
-      return isHi ? `<span style="color:${hiColor}">${txt}</span>` : `<span style="color:#fff">${txt}</span>`;
+      return isHi ? `<span style="color:${hiColor}">${escHtml(txt)}</span>` : `<span style="color:#f6f3ec">${escHtml(txt)}</span>`;
     }).join(" ");
     capEl.classList.add("visible");
   }
@@ -1537,10 +1541,56 @@ function renderStoryboardUI() {
   const optHtml = (pairs, cur) => pairs.map(([v, lbl]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${lbl}</option>`).join("");
 
   const isByokMode = loadByokConfig().mode === "byok";
+  const MOTIONS = [["zoom_in", "Zoom In (Push)"], ["zoom_out", "Zoom Out (Pull)"], ["pan_right", "Pan Right"], ["pan_left", "Pan Left"], ["tilt_up", "Tilt Up"], ["drift", "Gentle Drift"]];
+  const isDocStyle = sb.style === "realistic_doc";
+  const isKineticStyle = sb.style === "kinetic";
   sb.scenes.forEach((sc, idx) => {
     const el = document.createElement("div");
     el.className = "scene-card";
     const hero = sc.characters && sc.characters[0] ? sc.characters[0] : { action: "talk", emotion: "neutral" };
+    const engineFieldsHtml = isDocStyle ? `
+      <div class="cols-2">
+        <div class="field"><label>Camera Motion</label><select data-f="motion">${optHtml(MOTIONS, sc.motion || "zoom_in")}</select></div>
+        <div class="field">
+          <label>Duration (sec)</label>
+          <input type="number" data-f="dur" value="${Number(sc.duration || 4).toFixed(1)}" min="1.2" max="15" step="0.5" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Realistic Visual Search Query (Fresh Photo / AI)</label>
+        <input type="text" data-f="imgq" value="${escHtml(sc.image_query || "")}" placeholder="e.g. Taj Mahal sunrise Agra|Yamuna river mist" />
+      </div>` : (isKineticStyle ? `
+      <div class="cols-2">
+        <div class="field">
+          <label>Stat / Callout Badge</label>
+          <input type="text" data-f="callout" value="${escHtml(sc.callout || "")}" placeholder="e.g. 450°C, 99.8%, 1,300×..." />
+        </div>
+        <div class="field"><label>Theme Backdrop</label><select data-f="bg">${optHtml(BGS, sc.background)}</select></div>
+      </div>
+      <div class="field">
+        <label>Visual Cue Props (comma-separated)</label>
+        <input type="text" data-f="props" value="${escHtml((sc.props || []).join(", "))}" placeholder="planet, rocket, black_hole, wave..." />
+      </div>` : `
+      <div class="cols-2">
+        <div class="field"><label>Background</label><select data-f="bg">${optHtml(BGS, sc.background)}</select></div>
+        <div class="field"><label>Camera</label><select data-f="cam">${optHtml(CAMS, sc.camera)}</select></div>
+        <div class="field"><label>Mood</label><select data-f="emo">${optHtml(EMOS, hero.emotion)}</select></div>
+        <div class="field"><label>Action</label><select data-f="act">${optHtml(ACTS, hero.action)}</select></div>
+      </div>
+      <div class="field">
+        <label>Character Hand Pose</label>
+        <select data-f="pose">${optHtml(POSES, hero.pose || "")}</select>
+      </div>
+      <div class="cols-2">
+        <div class="field">
+          <label>Props (comma-separated)</label>
+          <input type="text" data-f="props" value="${escHtml((sc.props || []).join(", "))}" placeholder="money_stack, golden_ticket, bullet, armor_vest..." />
+        </div>
+        <div class="field">
+          <label>Callout Badge</label>
+          <input type="text" data-f="callout" value="${escHtml(sc.callout || "")}" placeholder="e.g. 500 m/s, $21M..." />
+        </div>
+      </div>`);
     el.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <b>Scene ${idx + 1} <span class="badge">${sc.start.toFixed(1)}s – ${sc.end.toFixed(1)}s</span></b>
@@ -1556,40 +1606,17 @@ function renderStoryboardUI() {
         <label>Narration</label>
         <input type="text" data-f="narration" value="${escHtml(sc.narration)}" />
       </div>
-      <div class="cols-2">
-        <div class="field"><label>Background</label><select data-f="bg">${optHtml(BGS, sc.background)}</select></div>
-        <div class="field"><label>Camera</label><select data-f="cam">${optHtml(CAMS, sc.camera)}</select></div>
-        <div class="field"><label>Mood</label><select data-f="emo">${optHtml(EMOS, hero.emotion)}</select></div>
-        <div class="field"><label>Action</label><select data-f="act">${optHtml(ACTS, hero.action)}</select></div>
-      </div>
-      <div class="field">
-        <label>Character Hand Pose</label>
-        <select data-f="pose">${optHtml(POSES, hero.pose || "")}</select>
-      </div>
-      <div class="cols-2">
-        <div class="field">
-          <label>Props (comma-separated)</label>
-          <input type="text" data-f="props" value="${(sc.props || []).join(", ")}" placeholder="money_stack, golden_ticket, bullet, armor_vest..." />
-        </div>
-        <div class="field">
-          <label>Callout Badge</label>
-          <input type="text" data-f="callout" value="${(sc.callout || "").replace(/"/g, "&quot;")}" placeholder="e.g. 500 m/s, $21M..." />
-        </div>
-      </div>
+      ${engineFieldsHtml}
       ${isByokMode ? `
       <div class="field">
         <div class="flex-row" style="justify-content:space-between; gap:6px;">
-          <label style="color:#ddd6fe; margin:0;">AI Cinema Prompt Override (Optional)</label>
+          <label style="color:var(--accent); margin:0;">AI Cinema Prompt Override (Optional)</label>
           <button class="btn btn-sm" type="button" data-act="copy_ai_prompt" style="padding:3px 8px; font-size:11px;">Copy Prompt</button>
         </div>
         <input type="text" data-f="ai_prompt" value="${escHtml(sc.ai_prompt || "")}" placeholder="Auto-directed from narration + style look, or type exact shot prompt..." />
       </div>` : ""}
-      ${sb.style === "realistic_doc" ? `
-      <div class="field">
-        <label>Realistic Visual Search Query (Fresh Photo / AI)</label>
-        <input type="text" data-f="imgq" value="${(sc.image_query || "").replace(/"/g, "&quot;")}" placeholder="e.g. Taj Mahal sunrise Agra|Yamuna river mist" />
-      </div>` : ""}
     `;
+    const bind = (sel, evt, fn) => { const node = el.querySelector(sel); if (node) node[evt] = fn; };
     el.querySelector('[data-act="up"]').onclick = () => {
       if (idx === 0) return;
       [sb.scenes[idx - 1], sb.scenes[idx]] = [sb.scenes[idx], sb.scenes[idx - 1]];
@@ -1624,20 +1651,27 @@ function renderStoryboardUI() {
       recalcStoryboardTimes();
       renderStoryboardUI();
     };
-    el.querySelector('[data-f="narration"]').oninput = (ev) => { sc.narration = ev.target.value; updateAnimPreview(state.animTime); };
-    el.querySelector('[data-f="bg"]').onchange = (ev) => { sc.background = ev.target.value; updateAnimPreview(sc.start + 0.1); };
-    el.querySelector('[data-f="cam"]').onchange = (ev) => { sc.camera = ev.target.value; sc.slow_mo = ev.target.value === "slow_mo"; updateAnimPreview(sc.start + 0.1); };
-    el.querySelector('[data-f="emo"]').onchange = (ev) => { if (sc.characters[0]) sc.characters[0].emotion = ev.target.value; updateAnimPreview(sc.start + 0.1); };
-    el.querySelector('[data-f="act"]').onchange = (ev) => { if (sc.characters[0]) sc.characters[0].action = ev.target.value; updateAnimPreview(sc.start + 0.1); };
-    el.querySelector('[data-f="pose"]').onchange = (ev) => { if (sc.characters[0]) sc.characters[0].pose = ev.target.value; updateAnimPreview(sc.start + 0.1); };
-    el.querySelector('[data-f="props"]').onchange = (ev) => {
+    bind('[data-f="narration"]', "oninput", (ev) => { sc.narration = ev.target.value; updateAnimPreview(state.animTime); });
+    bind('[data-f="motion"]', "onchange", (ev) => { sc.motion = ev.target.value; updateAnimPreview(sc.start + 0.2); });
+    bind('[data-f="dur"]', "onchange", (ev) => {
+      const v = Math.max(1.2, Math.min(15, parseFloat(ev.target.value) || 4));
+      sc.duration = v;
+      recalcStoryboardTimes();
+      renderStoryboardUI();
+    });
+    bind('[data-f="bg"]', "onchange", (ev) => { sc.background = ev.target.value; updateAnimPreview(sc.start + 0.1); });
+    bind('[data-f="cam"]', "onchange", (ev) => { sc.camera = ev.target.value; sc.slow_mo = ev.target.value === "slow_mo"; updateAnimPreview(sc.start + 0.1); });
+    bind('[data-f="emo"]', "onchange", (ev) => { if (sc.characters[0]) sc.characters[0].emotion = ev.target.value; updateAnimPreview(sc.start + 0.1); });
+    bind('[data-f="act"]', "onchange", (ev) => { if (sc.characters[0]) sc.characters[0].action = ev.target.value; updateAnimPreview(sc.start + 0.1); });
+    bind('[data-f="pose"]', "onchange", (ev) => { if (sc.characters[0]) sc.characters[0].pose = ev.target.value; updateAnimPreview(sc.start + 0.1); });
+    bind('[data-f="props"]', "onchange", (ev) => {
       sc.props = ev.target.value.split(",").map((x) => x.trim()).filter(Boolean);
       updateAnimPreview(sc.start + 0.1);
-    };
-    el.querySelector('[data-f="callout"]').oninput = (ev) => {
+    });
+    bind('[data-f="callout"]', "oninput", (ev) => {
       sc.callout = ev.target.value;
       updateAnimPreview(sc.start + 0.2);
-    };
+    });
     const aiPromptEl = el.querySelector('[data-f="ai_prompt"]');
     if (aiPromptEl) {
       aiPromptEl.oninput = (ev) => { sc.ai_prompt = ev.target.value; };

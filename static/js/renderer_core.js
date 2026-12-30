@@ -189,22 +189,22 @@ export class StoryboardPlayer {
         shown.forEach((ln, i) => ctx.fillText(ln, W / 2, startY + i * lh));
       }
 
-      // Photo query chip
+      // Photo query chip (positioned cleanly above live caption band)
       const qTxt = String(scene.image_query || "").split("|")[0].trim().slice(0, 34) || "auto photo search";
-      const qLbl = `PHOTO QUERY: ${qTxt}`;
-      ctx.font = `600 ${Math.round(D * 0.024)}px "JetBrains Mono", Consolas, monospace`;
-      const qW = Math.min(fw - 28, ctx.measureText(qLbl).width + 34);
-      const qH = Math.round(D * 0.054);
-      ctx.fillStyle = "rgba(255,255,255,0.05)";
-      ctx.strokeStyle = "rgba(246,243,236,0.18)";
+      const qLbl = `PHOTO: ${qTxt}`;
+      ctx.font = `700 ${Math.round(D * 0.026)}px "JetBrains Mono", Consolas, monospace`;
+      const qW = Math.min(fw - 24, ctx.measureText(qLbl).width + 38);
+      const qH = Math.round(D * 0.058);
+      ctx.fillStyle = "rgba(255,255,255,0.065)";
+      ctx.strokeStyle = "rgba(246,243,236,0.22)";
       ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.roundRect(W / 2 - qW / 2, H * 0.625, qW, qH, 10); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(W / 2 - qW / 2, H * 0.585, qW, qH, 10); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#f6f3ec";
-      ctx.fillText(qLbl, W / 2, H * 0.625 + qH / 2 + 1);
+      ctx.fillText(qLbl, W / 2, H * 0.585 + qH / 2 + 1);
 
-      ctx.fillStyle = "#736f67";
-      ctx.font = `500 ${Math.round(D * 0.021)}px "Inter", "Segoe UI", Arial, sans-serif`;
-      ctx.fillText("Real HD photo + Depth Anything V2 parallax renders on MP4 export", W / 2, H * 0.705);
+      ctx.fillStyle = "#a6a197";
+      ctx.font = `500 ${Math.round(D * 0.023)}px "Inter", "Segoe UI", Arial, sans-serif`;
+      ctx.fillText("HD photo + Depth Anything V2 renders on export", W / 2, H * 0.665);
       ctx.textBaseline = "alphabetic";
     } else {
       render2DScene(this.ctx2d, this.c2d.width, this.c2d.height, scene, localT, progress);
