@@ -975,6 +975,12 @@ class CreatorForgeTests(unittest.TestCase):
         self.assertEqual(_extract_fal_video_url({"output": {"url": "https://c.mp4"}}), "https://c.mp4")
         self.assertIsNone(_extract_fal_video_url({"status": "ok"}))
 
+        # Verify Runway & Replicate catalog IDs translate cleanly to real API model strings!
+        from backend.byok_engine import _resolve_provider_model
+        self.assertEqual(_resolve_provider_model("runway", "runway_gen4_turbo"), "gen4_turbo")
+        self.assertEqual(_resolve_provider_model("replicate", "replicate_minimax"), "minimax/video-01")
+        self.assertEqual(_resolve_provider_model("runway", ""), "gen4_turbo")
+
 
 if __name__ == "__main__":
     unittest.main()

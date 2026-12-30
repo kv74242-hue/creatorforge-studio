@@ -296,6 +296,41 @@ def _image_path_to_data_uri(img_path: Path | None) -> str | None:
     return f"data:{mime};base64,{b64}"
 
 
+def _resolve_provider_model(provider: str, model: str) -> str:
+    """Translate catalog IDs (e.g. 'runway_gen4_turbo', 'replicate_minimax') to real provider model strings."""
+    m = (model or "").strip()
+    for entry in CINEMA_MODEL_CATALOG:
+        if entry["provider"] == provider and m in (entry["id"], entry["t2v"], entry["i2v"]):
+            return entry["t2v"]
+    if provider == "runway":
+        return m or "gen4_turbo"
+    if provider == "replicate":
+        return m or "minimax/video-01"
+    return m
+
+
+def _get_with_retry(cli: httpx.Client, url: str, headers: dict[str, str], attempts: int = 3) -> httpx.Response:
+    """Retry transient 429/502/503/504/network blips during long paid video polling."""
+    last_exc: Exception | None = None
+    for i in range(attempts):
+        try:
+            r = cli.get(url, headers=headers)
+            if r.status_code in (429, 502, 503, 504) and i < attempts - 1:
+                time.sleep(2.0 * (i + 1))
+                continue
+            r.raise_for_status()
+            return r
+        except (httpx.TransportError, httpx.TimeoutException) as exc:
+            last_exc = exc
+            if i < attempts - 1:
+                time.sleep(2.0 * (i + 1))
+                continue
+            raise
+    if last_exc:
+        raise last_exc
+    raise RuntimeError(f"Failed to poll {url}")
+
+
 def _resolve_fal_endpoint(model: str, has_ref_image: bool) -> str:
     m = (model or "").strip()
     if has_ref_image:
@@ -405,12 +440,10 @@ def _generate_scene_fal_video(
             raise RuntimeError(f"fal.ai queue response missing URLs: {data}")
         t0 = time.time()
         while time.time() - t0 < 240:
-            st_r = cli.get(status_url, headers=headers)
-            st_r.raise_for_status()
+            st_r = _get_with_retry(cli, status_url, headers)
             st = st_r.json().get("status")
             if st == "COMPLETED":
-                res_r = cli.get(resp_url, headers=headers)
-                res_r.raise_for_status()
+                res_r = _get_with_retry(cli, resp_url, headers)
                 vid_url = _extract_fal_video_url(res_r.json())
                 if not vid_url:
                     raise RuntimeError(f"fal.ai completed without video URL: {res_r.text[:300]}")
@@ -431,7 +464,7 @@ def _generate_scene_runway_video(
     out_mp4: Path,
     ref_data_uri: str | None = None,
 ) -> None:
-    rw_model = (model or "gen4_turbo").strip()
+    rw_model = _resolve_provider_model("runway", model)
     ratio = "720:1280" if out_h > out_w else "1280:720"
     headers = {"Authorization": f"Bearer {key}", "X-Runway-Version": "2024-11-06", "Content-Type": "application/json"}
     endpoint = "https://api.dev.runwayml.com/v1/image_to_video" if ref_data_uri else "https://api.dev.runwayml.com/v1/text_to_video"
@@ -440,14 +473,14 @@ def _generate_scene_runway_video(
         body["promptImage"] = ref_data_uri
     with httpx.Client(timeout=60.0, trust_env=False) as cli:
         sub = cli.post(endpoint, headers=headers, json=body)
-        sub.raise_for_status()
+        if sub.status_code >= 400:
+            raise RuntimeError(f"Runway rejected {rw_model} (HTTP {sub.status_code}): {sub.text[:350]}")
         task_id = sub.json().get("id")
         if not task_id:
             raise RuntimeError(f"Runway response missing task id: {sub.text[:300]}")
         t0 = time.time()
         while time.time() - t0 < 240:
-            tr = cli.get(f"https://api.dev.runwayml.com/v1/tasks/{task_id}", headers=headers)
-            tr.raise_for_status()
+            tr = _get_with_retry(cli, f"https://api.dev.runwayml.com/v1/tasks/{task_id}", headers)
             td = tr.json()
             st = td.get("status")
             if st == "SUCCEEDED":
@@ -463,7 +496,7 @@ def _generate_scene_runway_video(
 
 
 def _generate_scene_replicate_video(prompt: str, key: str, model: str, out_mp4: Path) -> None:
-    rep_model = (model or "minimax/video-01").strip()
+    rep_model = _resolve_provider_model("replicate", model)
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     with httpx.Client(timeout=60.0, trust_env=False) as cli:
         sub = cli.post(
@@ -471,15 +504,15 @@ def _generate_scene_replicate_video(prompt: str, key: str, model: str, out_mp4: 
             headers=headers,
             json={"input": {"prompt": prompt}},
         )
-        sub.raise_for_status()
+        if sub.status_code >= 400:
+            raise RuntimeError(f"Replicate rejected {rep_model} (HTTP {sub.status_code}): {sub.text[:350]}")
         pd = sub.json()
         poll_url = (pd.get("urls") or {}).get("get")
         if not poll_url:
             raise RuntimeError(f"Replicate missing poll URL: {sub.text[:300]}")
         t0 = time.time()
         while time.time() - t0 < 260:
-            pr = cli.get(poll_url, headers=headers)
-            pr.raise_for_status()
+            pr = _get_with_retry(cli, poll_url, headers)
             cur = pr.json()
             st = cur.get("status")
             if st == "succeeded":
