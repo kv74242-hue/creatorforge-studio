@@ -268,36 +268,40 @@ def render_motion_v3_pipeline(
     sb_path = work_dir / "v3_storyboard.json"
     sb_path.write_text(json.dumps(v3_sb), encoding="utf-8")
 
-    # Pre-assign template names deterministically on Python side so SFX hits match rendered templates!
-    pool = ["doc_collage", "dossier_highlight", "split_compare", "timeline_route", "big_stat_counter"]
+    # Pre-assign template names deterministically with uniqueness priority so no two scenes repeat unnecessarily!
+    pool = ["doc_collage", "dossier_highlight", "timeline_route", "split_compare", "big_stat_counter"]
     last_tpl = ""
+    used_tpls: set[str] = set()
     for i, sc in enumerate(scenes):
         if sc.get("v3_template"):
             last_tpl = str(sc["v3_template"])
+            used_tpls.add(last_tpl)
             continue
         txt = re.sub(r"^\s*(?:fact|number|reason|rule|step|myth|tip|point)\s*#?\d+\s*[:.)\-–—]\s*", "", str(sc.get("narration") or sc.get("text") or ""), flags=re.I)
-        has_stat = bool(re.search(r"\d+(?:[.,]\d+)?\s*(?:%|×|x\b|°[CF]|km|mph|min|million|billion|times)", txt, re.I))
+        has_stat = bool(re.search(r"\d+(?:[.,]\d+)?\s*(?:%|×|x\b|°[CF]|km/h|mi/h|m/s|km|mph|min|million|billion|thousand|years?|times)", txt, re.I))
         if i == 0:
             tpl = "hook_slam"
         elif i == len(scenes) - 1 and len(scenes) >= 4:
             tpl = "finale_punch"
-        elif has_stat and last_tpl != "big_stat_counter":
-            tpl = "big_stat_counter"
-        elif len(sc.get("media_images") or []) >= 2 and i % 2 == 1 and last_tpl != "split_compare":
-            tpl = "split_compare"
-        elif len(sc.get("media_images") or []) >= 2 and last_tpl != "doc_collage":
-            tpl = "doc_collage"
-        elif re.search(r"\b(vs|versus|compare|instead|but|however|while|unlike|myth|truth|actually)\b", txt, re.I) and last_tpl != "split_compare":
-            tpl = "split_compare"
-        elif re.search(r"\b(first|then|next|travel|path|route|year|century|km|miles|steps?|phase|timeline|history|map)\b", txt, re.I) and last_tpl != "timeline_route":
-            tpl = "timeline_route"
-        elif re.search(r"\b(secret|hidden|truth|shocking|proof|fact|scientist|discovered|report|study|banned|myth)\b", txt, re.I) and last_tpl != "dossier_highlight":
-            tpl = "dossier_highlight"
         else:
-            cand = [p for p in pool if p != last_tpl and (p != "big_stat_counter" or has_stat)]
-            tpl = cand[i % len(cand)] if cand else "doc_collage"
+            preferred: list[str] = []
+            if has_stat:
+                preferred.append("big_stat_counter")
+            if re.search(r"\b(secret|hidden|truth|shocking|proof|fact|scientist|discovered|report|study|banned|myth|still stands|concrete|engineers?|survive\w*)\b", txt, re.I):
+                preferred.append("dossier_highlight")
+            if re.search(r"\b(first|then|next|travel|path|route|year|century|km|miles|steps?|phase|timeline|history|map|spread|roads?|across|built)\b", txt, re.I):
+                preferred.append("timeline_route")
+            if re.search(r"\b(vs|versus|compare|instead|but|however|while|unlike|modern|ancient|today|then|now)\b", txt, re.I):
+                preferred.append("split_compare")
+            if len(sc.get("media_images") or []) >= 2:
+                preferred.append("doc_collage")
+
+            candidates = [p for p in preferred + pool if p != last_tpl and (p != "big_stat_counter" or has_stat)]
+            unused = [p for p in candidates if p not in used_tpls]
+            tpl = unused[0] if unused else (candidates[0] if candidates else "doc_collage")
         sc["v3_template"] = tpl
         last_tpl = tpl
+        used_tpls.add(tpl)
     v3_sb["scenes"] = scenes
     sb_path.write_text(json.dumps(v3_sb), encoding="utf-8")
 

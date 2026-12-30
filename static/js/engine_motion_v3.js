@@ -67,7 +67,7 @@ function extractHeadline(text, maxWords = 5) {
 
 function parseStat(text) {
   const clean = stripFactPrefix(text);
-  const m = clean.match(/(\$?)(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(%|×|x\b|°[CF]|m\/s²?|km\/s|km\b|mph|min(?:utes?)?\b|sec(?:onds?)?\b|dB|Hz|years?|million(?:\s+km)?|billion|thousand|times)?/i);
+  const m = clean.match(/(\$?)(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(%|×|x\b|°[CF]|km\/h|mi\/h|m\/s²?|km\/s|km\b|mph|min(?:utes?)?\b|sec(?:onds?)?\b|dB|Hz|years?|million(?:\s+km)?|billion|thousand|times)?/i);
   if (!m) return null;
   const numStr = m[2].replace(/,/g, "");
   const val = parseFloat(numStr);

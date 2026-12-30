@@ -118,11 +118,17 @@ def _try_wikipedia_lead_photo(query: str, out_path: Path, used_urls: set[str]) -
             if r.status_code != 200:
                 return False
             pages = (r.json().get("query") or {}).get("pages") or {}
+            q_tokens = [tok for tok in re.sub(r"[^\w\s]", " ", q.lower()).split() if len(tok) >= 3 and tok not in {"the", "and", "for", "with", "from", "into", "night", "twilight", "sunset", "sunrise", "photo", "view", "skyline", "ruins", "detail", "interior", "exterior"}]
             # Sort by search index so best Wikipedia article matches first
             ordered = sorted(pages.values(), key=lambda p: int(p.get("index") or 99))
             for pg in ordered:
                 title = str(pg.get("title") or "")
                 if _BAD_TITLE_WORDS.search(title):
+                    continue
+                t_low = title.lower()
+                if q_tokens and not any(tok in t_low for tok in q_tokens):
+                    continue
+                if re.search(r"\b(actor|actress|politician|footballer|singer|rapper|film|movie|album|episode|season|novel|band|person|premiere)\b", t_low):
                     continue
                 th = pg.get("thumbnail") or {}
                 url = str(th.get("source") or "")
@@ -179,6 +185,7 @@ def _try_wikimedia_photo(query: str, out_path: Path, width: int, height: int, us
             if r is None or r.status_code != 200:
                 return False
             pages = (r.json().get("query") or {}).get("pages") or {}
+            q_tokens = [tok for tok in re.sub(r"[^\w\s]", " ", q.lower()).split() if len(tok) >= 3 and tok not in {"the", "and", "for", "with", "from", "into", "detail", "aerial", "night", "history", "interior", "close", "map", "sunset", "photo", "view"}]
             candidates: list[tuple[float, str]] = []
             for pg in pages.values():
                 title = str(pg.get("title") or "")
@@ -198,14 +205,18 @@ def _try_wikimedia_photo(query: str, out_path: Path, width: int, height: int, us
                 url = str(ii.get("thumburl") or ii.get("url") or "")
                 if not url or url in used_urls:
                     continue
-                score = min(w * h / 1_000_000.0, 4.0)
+                t_low = title.lower()
+                hits = sum(1 for tok in q_tokens if tok in t_low)
+                if q_tokens and hits == 0:
+                    continue
+                score = min(w * h / 1_000_000.0, 4.0) + hits * 2.8
                 if want_portrait and h >= w:
                     score += 3.0
                 elif (not want_portrait) and w >= h:
                     score += 2.5
                 if mime == "image/jpeg":
                     score += 0.6
-                if re.search(r"\b(photo|sunrise|sunset|view|fort|temple|palace|painting|ship|river|market|food|rocket|moon|skyline|hall|square)\b", title, re.I):
+                if re.search(r"\b(photo|sunrise|sunset|view|fort|temple|palace|painting|ship|river|market|food|rocket|moon|skyline|hall|square|colosseum|aqueduct|forum|pantheon|road)\b", title, re.I):
                     score += 0.8
                 candidates.append((score, url))
 
