@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .anim_renderer import render_animation_job
-from .byok_engine import CAMERA_MOTION_PRESETS, CINEMA_STYLE_PRESETS, extract_byok_from_headers, test_provider_key
+from .byok_engine import CAMERA_MOTION_PRESETS, CINEMA_MODEL_CATALOG, CINEMA_STYLE_PRESETS, LENS_PRESETS, extract_byok_from_headers, test_provider_key
 from .config import (
     ANIMATIONS_DIR,
     CAPTIONED_DIR,
@@ -57,7 +57,7 @@ from .social_upload import (
 from .story_compiler import SFX_MAP, compile_storyboard, generate_social_metadata
 from .tts_tools import FREE_VOICES
 
-app = FastAPI(title="CreatorForge Studio", version="2.1.0")
+app = FastAPI(title="CreatorForge Studio", version="2.2.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -215,6 +215,7 @@ class AnimRenderReq(BaseModel):
     voice: str = "en-US-AndrewNeural"
     voice_rate: int | str = 4
     custom_audio_url: str | None = None
+    reference_image_url: str | None = None
     add_captions: bool = True
     caption_preset: str = "hormozi"
     caption_overrides: dict[str, Any] | None = None
@@ -269,9 +270,11 @@ def api_health() -> dict[str, Any]:
         "queued_jobs": counts["queued"],
         "max_workers": jobs.max_workers,
         "auth_enabled": bool(os.environ.get("CREATORFORGE_ACCESS_KEY", "").strip()),
-        "version": "2.1.0",
+        "version": "2.2.0",
         "mode": "hybrid_local_byok",
         "byok_providers": ["fal", "runway", "replicate", "openai", "gemini", "groq", "pollinations"],
+        "cinema_models": CINEMA_MODEL_CATALOG,
+        "cinema_lenses": LENS_PRESETS,
         "cinema_styles": CINEMA_STYLE_PRESETS,
         "cinema_cameras": CAMERA_MOTION_PRESETS,
         "presets": CAPTION_PRESETS,
@@ -414,10 +417,11 @@ async def api_upload(request: Request, file: UploadFile = File(...)) -> dict[str
     ext = Path(raw_name).suffix.lower() or ".mp4"
     video_exts = {".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v"}
     audio_exts = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".opus"}
-    if ext not in video_exts and ext not in audio_exts:
+    image_exts = {".jpg", ".jpeg", ".png", ".webp"}
+    if ext not in video_exts and ext not in audio_exts and ext not in image_exts:
         raise HTTPException(
             status_code=400,
-            detail=f"Unsupported file type '{ext}'. Upload MP4, MOV, WebM, MKV, MP3, WAV, or M4A.",
+            detail=f"Unsupported file type '{ext}'. Upload MP4, MOV, WebM, MKV, MP3, WAV, M4A, JPG, PNG, or WebP.",
         )
     stem = sanitize_stem(Path(raw_name).stem)
     out_path = UPLOADS_DIR / f"{stem}_{uuid.uuid4().hex[:6]}{ext}"
@@ -430,6 +434,19 @@ async def api_upload(request: Request, file: UploadFile = File(...)) -> dict[str
                 if written > max_bytes:
                     raise HTTPException(status_code=413, detail=f"Upload exceeds limit of {max_bytes // (1024 * 1024)} MB.")
                 f.write(chunk)
+        if ext in image_exts:
+            if written == 0:
+                raise HTTPException(status_code=400, detail="Uploaded image is empty.")
+            _tag_workspace_sidecar(out_path, ws)
+            return {
+                "filename": out_path.name,
+                "url": f"/media/uploads/{out_path.name}",
+                "size_bytes": written,
+                "is_image": True,
+                "has_video": False,
+                "has_audio": False,
+                "duration": 0.0,
+            }
         if written == 0:
             raise HTTPException(status_code=400, detail="Uploaded file is empty.")
         if ext in video_exts:
@@ -700,6 +717,7 @@ def api_anim_render(req: AnimRenderReq, request: Request) -> dict[str, str]:
     if not scenes or not isinstance(scenes, list):
         raise HTTPException(status_code=400, detail="Storyboard must contain at least one scene before rendering.")
     custom_audio = _resolve_media_url(req.custom_audio_url) if req.custom_audio_url else None
+    ref_image = _resolve_media_url(req.reference_image_url) if req.reference_image_url else None
     _enforce_queue_capacity(request)
     job_id = jobs.create("animation", f"Animate {req.storyboard.get('title', 'short')}")
     raw_rate = str(req.voice_rate).strip().rstrip("%")
@@ -722,6 +740,7 @@ def api_anim_render(req: AnimRenderReq, request: Request) -> dict[str, str]:
         auto_optimize=req.auto_optimize,
         server_port=SERVER_PORT,
         byok=extract_byok_from_headers(request.headers),
+        reference_image_path=ref_image,
     )
     return {"job_id": job_id}
 

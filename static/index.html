@@ -39,7 +39,7 @@
         </div>
         <div>
           <div class="brand-name">CreatorForge</div>
-          <div class="brand-sub">Hybrid AI Studio v2.1</div>
+          <div class="brand-sub">Hybrid AI Studio v2.2</div>
         </div>
       </div>
 
@@ -566,12 +566,38 @@
             </div>
           </div>
 
-          <div id="byokCinemaControls" hidden style="display:flex; flex-direction:column; gap:10px; padding:12px; border-radius:11px; border:1px solid rgba(215,255,62,0.32); background:rgba(215,255,62,0.045);">
-            <div class="flex-row" style="justify-content:space-between;">
-              <span style="font-size:11.5px; font-weight:600; color:var(--accent); letter-spacing:0.04em; text-transform:uppercase;">Cinema Director Controls (BYOK)</span>
-              <span class="badge badge-violet" id="animByokEstimate">Configure a video key to estimate</span>
+          <div id="byokCinemaControls" hidden style="display:flex; flex-direction:column; gap:12px; padding:14px; border-radius:12px; border:1px solid rgba(215,255,62,0.34); background:linear-gradient(180deg,rgba(215,255,62,0.06),rgba(10,10,12,0.4));">
+            <div class="flex-row" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+              <span style="font-size:11.5px; font-weight:700; color:var(--accent); letter-spacing:0.05em; text-transform:uppercase;">Cinema Director Hub (BYOK &middot; 0% Markup)</span>
+              <span class="badge badge-violet" id="animByokEstimate">Select a model to estimate cost</span>
             </div>
-            <div class="cols-3">
+            <div class="cols-2">
+              <div class="field">
+                <label>AI Video Foundation Model</label>
+                <select id="animCinemaModel">
+                  <option value="fal_wan_30" data-provider="fal" data-rate="0.06">Wan 3.0 &middot; Budget Open-Weights (~$0.06/s)</option>
+                  <option value="fal_hailuo_h3" data-provider="fal" data-rate="0.09">MiniMax Hailuo H3 &middot; Smooth Motion (~$0.09/s)</option>
+                  <option value="fal_kling_25_turbo" data-provider="fal" data-rate="0.10" selected>Kling 2.5 Turbo Pro &middot; Fast Cinema (~$0.10/s)</option>
+                  <option value="fal_kling_v3_pro" data-provider="fal" data-rate="0.20">Kling 3.0 Pro &middot; Top Physics &amp; Action (~$0.20/s)</option>
+                  <option value="fal_veo_31" data-provider="fal" data-rate="0.40">Google Veo 3.1 &middot; Ultra Photoreal (~$0.40/s)</option>
+                  <option value="runway_gen4_turbo" data-provider="runway" data-rate="0.10">Runway Gen-4 Turbo (~$0.10/s)</option>
+                  <option value="replicate_minimax" data-provider="replicate" data-rate="0.10">Replicate MiniMax Video-01 (~$0.10/s)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Character / Style Lock (Image-to-Video)</label>
+                <div class="flex-row" style="gap:8px;">
+                  <label class="btn btn-sm" style="cursor:pointer; flex:1;">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                    <span id="animRefBtnLbl">Upload Ref Image (I2V)</span>
+                    <input type="file" id="animRefImageInput" accept="image/png,image/jpeg,image/webp" hidden />
+                  </label>
+                  <img id="animRefThumb" hidden alt="Reference frame" style="width:36px; height:36px; object-fit:cover; border-radius:7px; border:1px solid var(--accent);" />
+                  <button type="button" class="btn btn-sm" id="btnClearRefImage" hidden title="Remove reference image">&times;</button>
+                </div>
+              </div>
+            </div>
+            <div class="cols-4" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px;">
               <div class="field">
                 <label>Cinema Style Look</label>
                 <select id="animCinemaStyle">
@@ -584,11 +610,23 @@
                 </select>
               </div>
               <div class="field">
+                <label>Virtual Lens</label>
+                <select id="animCinemaLens">
+                  <option value="auto">Auto Lens</option>
+                  <option value="anamorphic_35mm">35mm Anamorphic</option>
+                  <option value="arri_alexa_65">ARRI Alexa 65</option>
+                  <option value="vintage_50mm">Vintage 50mm f/1.4</option>
+                  <option value="wide_16mm">16mm Ultra-Wide</option>
+                  <option value="macro_85mm">85mm Macro / Portrait</option>
+                </select>
+              </div>
+              <div class="field">
                 <label>Camera Motion</label>
                 <select id="animCinemaCamera">
                   <option value="auto">Auto (From Scene)</option>
                   <option value="dolly_in">Dolly Push-In</option>
                   <option value="handheld_crash">Handheld Crash Zoom</option>
+                  <option value="snorricam">Snorricam Actor Lock</option>
                   <option value="fpv_dive">FPV Drone Dive</option>
                   <option value="slow_orbit">Slow 360 Orbit</option>
                   <option value="bullet_time">Bullet-Time Freeze</option>

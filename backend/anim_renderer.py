@@ -258,6 +258,7 @@ def render_animation_job(
     auto_optimize: bool = True,
     server_port: int = 8765,
     byok: dict[str, str] | None = None,
+    reference_image_path: Path | None = None,
 ) -> dict[str, Any]:
     """Synthesize voiceover, align scenes, run Chrome render + ML/Vision hit-and-trial quality critic."""
     scenes = storyboard.get("scenes") or []
@@ -282,6 +283,7 @@ def render_animation_job(
             auto_optimize=auto_optimize,
             server_port=server_port,
             byok=byok,
+            reference_image_path=reference_image_path,
         )
     finally:
         if os.environ.get("CREATORFORGE_KEEP_TEMP") != "1":
@@ -304,6 +306,7 @@ def _execute_render_animation_job(
     auto_optimize: bool,
     server_port: int,
     byok: dict[str, str] | None = None,
+    reference_image_path: Path | None = None,
 ) -> dict[str, Any]:
     fps = int(storyboard.get("fps") or 24)
     aspect = storyboard.get("aspect") or "9:16"
@@ -412,6 +415,7 @@ def _execute_render_animation_job(
             caption_overrides=caption_overrides,
             music_bed=music_bed,
             work_dir=work_dir,
+            reference_image_path=reference_image_path,
         )
 
     if storyboard.get("style") == "realistic_doc":
@@ -431,6 +435,7 @@ def _execute_render_animation_job(
             caption_overrides=caption_overrides,
             music_bed=music_bed,
             work_dir=work_dir,
+            reference_image_path=reference_image_path,
         )
 
     slug = sanitize_stem(storyboard.get("title") or "animation")

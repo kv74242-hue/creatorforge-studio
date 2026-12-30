@@ -643,7 +643,7 @@ class CreatorForgeTests(unittest.TestCase):
                 check=True,
             )
 
-            def _fake_fal(prompt: str, key: str, model: str, aspect: str, out_mp4: Path) -> None:
+            def _fake_fal(prompt: str, key: str, model: str, aspect: str, out_mp4: Path, ref_data_uri: str | None = None) -> None:
                 subprocess.run(
                     [find_ffmpeg(), "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=#1d2336:s=540x960:d=1.2:r=24", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(out_mp4)],
                     check=True,
@@ -841,9 +841,9 @@ class CreatorForgeTests(unittest.TestCase):
         # 2. 4:5 Instagram portrait dimensions supported natively
         self.assertEqual(_aspect_dims("4:5"), (1080, 1350))
 
-        # 3. Health reports v2.1.0
+        # 3. Health reports v2.x
         client = TestClient(app)
-        self.assertEqual(client.get("/api/health").json()["version"], "2.1.0")
+        self.assertTrue(client.get("/api/health").json()["version"].startswith("2."))
 
         # 4. Captions render with voiceover forwards sync_offset & enhance_audio
         v_tmp = UPLOADS_DIR / "_test_vo_v21.mp4"
@@ -902,6 +902,53 @@ class CreatorForgeTests(unittest.TestCase):
             self.assertIn("WrapStyle: 0", txt)
             # 74 * (540/1080) = 37px (NOT unscaled 74px!)
             self.assertIn(",37,", txt)
+
+    def test_v22_cinema_hub_models_lenses_i2v_and_keyword_fixes(self) -> None:
+        from backend.byok_engine import _resolve_fal_endpoint, build_cinema_prompt
+
+        client = TestClient(app)
+        hd = client.get("/api/health").json()
+        self.assertEqual(hd["version"], "2.2.0")
+        model_ids = {m["id"] for m in hd["cinema_models"]}
+        self.assertTrue({"fal_wan_30", "fal_hailuo_h3", "fal_kling_25_turbo", "fal_kling_v3_pro", "fal_veo_31"}.issubset(model_ids))
+        self.assertIn("anamorphic_35mm", hd["cinema_lenses"])
+        self.assertIn("snorricam", hd["cinema_cameras"])
+
+        # T2V vs I2V endpoint routing
+        self.assertEqual(_resolve_fal_endpoint("fal_kling_v3_pro", False), "fal-ai/kling-video/v3/pro/text-to-video")
+        self.assertEqual(_resolve_fal_endpoint("fal_kling_v3_pro", True), "fal-ai/kling-video/v3/pro/image-to-video")
+        self.assertEqual(_resolve_fal_endpoint("fal_wan_30", True), "alibaba/wan-3.0/reference-to-video")
+        self.assertEqual(_resolve_fal_endpoint("fal_veo_31", True), "fal-ai/veo3.1/image-to-video")
+
+        # Prompt includes virtual lens + Snorricam motion
+        p = build_cinema_prompt(
+            {"narration": "She sprints through neon rain", "characters": [{"emotion": "determined"}]},
+            "Runner",
+            cinema_style="dark_scifi",
+            camera_motion="snorricam",
+            cinema_lens="anamorphic_35mm",
+        )
+        self.assertIn("Panavision 35mm anamorphic", p)
+        self.assertIn("snorricam", p.lower())
+        self.assertIn("determined", p)
+
+        # Reference image upload allowed & returns is_image=True
+        tiny_png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0\x00\x00\x03\x01\x01\x00\x18\xdd\x8d\xb0\x00\x00\x00\x00IEND\xaeB`\x82"
+        up = client.post("/api/clipper/upload", files={"file": ("ref_hero.png", tiny_png, "image/png")})
+        self.assertEqual(up.status_code, 200)
+        self.assertTrue(up.json()["is_image"])
+        from backend.config import UPLOADS_DIR
+        (UPLOADS_DIR / up.json()["filename"]).unlink(missing_ok=True)
+        (UPLOADS_DIR / up.json()["filename"]).with_suffix(".meta.json").unlink(missing_ok=True)
+
+        # Story compiler keyword bug fixes (no cash_stack on "million Earths", no rain_thermal on Moon!)
+        sb_sp = compile_storyboard(prompt="Top 5 surprising facts about space and planets", style="kinetic", target_seconds=28, script_engine="builtin")
+        all_props = {pr for s in sb_sp["scenes"] for pr in (s.get("props") or [])}
+        self.assertNotIn("cash_stack", all_props)
+        all_bgs = {s.get("background") for s in sb_sp["scenes"]}
+        self.assertNotIn("rain_thermal", all_bgs)
+        callouts = [str(s.get("callout") or "") for s in sb_sp["scenes"]]
+        self.assertTrue(any("1,300" in c for c in callouts), msg=f"Missing 1,300x callout in {callouts}")
 
 
 if __name__ == "__main__":

@@ -54,10 +54,93 @@ CINEMA_STYLE_PRESETS: dict[str, dict[str, str]] = {
     },
 }
 
+CINEMA_MODEL_CATALOG: list[dict[str, Any]] = [
+    {
+        "id": "fal_wan_30",
+        "provider": "fal",
+        "label": "Wan 3.0 (Budget Open-Weights)",
+        "t2v": "alibaba/wan-3.0/text-to-video",
+        "i2v": "alibaba/wan-3.0/reference-to-video",
+        "cost_per_sec": 0.06,
+        "supports_i2v": True,
+        "tier": "Budget",
+    },
+    {
+        "id": "fal_hailuo_h3",
+        "provider": "fal",
+        "label": "MiniMax Hailuo H3 (Balanced Motion)",
+        "t2v": "minimax/h3-max/text-to-video",
+        "i2v": "fal-ai/minimax/hailuo-02-fast/image-to-video",
+        "cost_per_sec": 0.09,
+        "supports_i2v": True,
+        "tier": "Value",
+    },
+    {
+        "id": "fal_kling_25_turbo",
+        "provider": "fal",
+        "label": "Kling 2.5 Turbo Pro (Fast Cinema)",
+        "t2v": "fal-ai/kling-video/v2.5-turbo/pro/text-to-video",
+        "i2v": "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
+        "cost_per_sec": 0.10,
+        "supports_i2v": True,
+        "tier": "Cinema",
+    },
+    {
+        "id": "fal_kling_v3_pro",
+        "provider": "fal",
+        "label": "Kling 3.0 Pro (Top Physics & Action)",
+        "t2v": "fal-ai/kling-video/v3/pro/text-to-video",
+        "i2v": "fal-ai/kling-video/v3/pro/image-to-video",
+        "cost_per_sec": 0.20,
+        "supports_i2v": True,
+        "tier": "Flagship",
+    },
+    {
+        "id": "fal_veo_31",
+        "provider": "fal",
+        "label": "Google Veo 3.1 (Ultra Photoreal)",
+        "t2v": "fal-ai/veo3.1",
+        "i2v": "fal-ai/veo3.1/image-to-video",
+        "cost_per_sec": 0.40,
+        "supports_i2v": True,
+        "tier": "Ultra",
+    },
+    {
+        "id": "runway_gen4_turbo",
+        "provider": "runway",
+        "label": "Runway Gen-4 Turbo",
+        "t2v": "gen4_turbo",
+        "i2v": "gen4_turbo",
+        "cost_per_sec": 0.10,
+        "supports_i2v": True,
+        "tier": "Cinema",
+    },
+    {
+        "id": "replicate_minimax",
+        "provider": "replicate",
+        "label": "Replicate MiniMax Video-01",
+        "t2v": "minimax/video-01",
+        "i2v": "minimax/video-01",
+        "cost_per_sec": 0.10,
+        "supports_i2v": False,
+        "tier": "Value",
+    },
+]
+
+LENS_PRESETS: dict[str, dict[str, str]] = {
+    "auto": {"label": "Auto Lens", "prompt": ""},
+    "anamorphic_35mm": {"label": "35mm Anamorphic", "prompt": "shot on Panavision 35mm anamorphic lens, oval bokeh, subtle blue horizontal flare"},
+    "arri_alexa_65": {"label": "ARRI Alexa 65", "prompt": "shot on ARRI Alexa 65 large format cinema camera, razor micro-contrast, deep dynamic range"},
+    "vintage_50mm": {"label": "Vintage 50mm f/1.4", "prompt": "shot on vintage Cooke 50mm f/1.4 prime lens, creamy falloff, warm organic halation"},
+    "wide_16mm": {"label": "16mm Ultra-Wide", "prompt": "shot on 16mm ultra-wide cinema lens, expansive dramatic perspective, epic environmental scale"},
+    "macro_85mm": {"label": "85mm Portrait / Macro", "prompt": "shot on 85mm telephoto cinema lens, compressed background, crisp subject isolation"},
+}
+
 CAMERA_MOTION_PRESETS: dict[str, dict[str, str]] = {
     "auto": {"label": "Auto (From Scene)", "prompt": ""},
     "dolly_in": {"label": "Dolly Push-In", "prompt": "smooth motorized dolly push-in towards the main subject"},
     "handheld_crash": {"label": "Handheld Crash Zoom", "prompt": "urgent handheld cinema camera with subtle crash zoom"},
+    "snorricam": {"label": "Snorricam Actor Lock", "prompt": "snorricam body-rigged shot locked tightly onto the protagonist while the world whips around"},
     "fpv_dive": {"label": "FPV Drone Dive", "prompt": "sweeping high-speed FPV drone camera diving through the scene"},
     "slow_orbit": {"label": "Slow 360 Orbit", "prompt": "smooth slow orbital camera arc around the focal subject"},
     "bullet_time": {"label": "Bullet-Time Freeze", "prompt": "dramatic slow-motion bullet-time arc capturing suspended motion"},
@@ -78,6 +161,7 @@ def extract_byok_from_headers(headers: Any) -> dict[str, str]:
         "video_model": _g("X-Video-Model"),
         "cinema_style": _g("X-Cinema-Style") or "cinematic_35mm",
         "cinema_camera": _g("X-Cinema-Camera") or "auto",
+        "cinema_lens": _g("X-Cinema-Lens") or "auto",
         "cinema_transition": (_g("X-Cinema-Transition") or "fade").lower(),
         "openai_key": _g("X-OpenAI-Key"),
         "gemini_key": _g("X-Gemini-Key"),
@@ -182,22 +266,49 @@ def build_cinema_prompt(
     *,
     cinema_style: str = "cinematic_35mm",
     camera_motion: str = "auto",
+    cinema_lens: str = "auto",
 ) -> str:
     custom_ai = str(scene.get("ai_prompt") or "").strip()
     style_meta = CINEMA_STYLE_PRESETS.get(cinema_style) or CINEMA_STYLE_PRESETS["cinematic_35mm"]
     cam_meta = CAMERA_MOTION_PRESETS.get(camera_motion) or CAMERA_MOTION_PRESETS["auto"]
+    lens_meta = LENS_PRESETS.get(cinema_lens) or LENS_PRESETS["auto"]
+    lens_txt = f" Lens: {lens_meta['prompt']}." if lens_meta["prompt"] else ""
     if custom_ai:
-        return f"{custom_ai}. Style: {style_meta['prompt']}. No text, no watermark, no subtitles."
+        return f"{custom_ai}. Style: {style_meta['prompt']}.{lens_txt} No text, no watermark, no subtitles."
     narration = str(scene.get("narration") or scene.get("text") or "").strip()
     cam_txt = cam_meta["prompt"] or f"{str(scene.get('camera') or 'wide').replace('_', ' ')} camera movement"
     chars = scene.get("characters") or []
     char_emo = chars[0].get("emotion") if chars and isinstance(chars[0], dict) else None
     mood = str(scene.get("emotion") or char_emo or "dramatic")
     return (
-        f"{style_meta['prompt']}. Camera: {cam_txt}. Lighting mood: {mood}. "
+        f"{style_meta['prompt']}.{lens_txt} Camera: {cam_txt}. Lighting mood: {mood}. "
         f"Visual continuity for film '{title}'. Shot action: {narration}. "
         "No on-screen text, no watermark, no subtitles, no distorted faces."
     )
+
+
+def _image_path_to_data_uri(img_path: Path | None) -> str | None:
+    if not img_path or not img_path.exists():
+        return None
+    ext = img_path.suffix.lower().lstrip(".")
+    mime = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}.get(ext, "image/png")
+    b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
+    return f"data:{mime};base64,{b64}"
+
+
+def _resolve_fal_endpoint(model: str, has_ref_image: bool) -> str:
+    m = (model or "").strip()
+    if has_ref_image:
+        for entry in CINEMA_MODEL_CATALOG:
+            if entry["provider"] == "fal" and m in (entry["id"], entry["t2v"], entry["i2v"]):
+                return entry["i2v"]
+        if m.endswith("/text-to-video"):
+            return m[: -len("/text-to-video")] + "/image-to-video"
+        return m or "fal-ai/kling-video/v2.5-turbo/pro/image-to-video"
+    for entry in CINEMA_MODEL_CATALOG:
+        if entry["provider"] == "fal" and m in (entry["id"], entry["t2v"], entry["i2v"]):
+            return entry["t2v"]
+    return m or "fal-ai/kling-video/v2.5-turbo/pro/text-to-video"
 
 
 def _download_file(url: str, out_path: Path, headers: dict[str, str] | None = None) -> None:
@@ -207,10 +318,22 @@ def _download_file(url: str, out_path: Path, headers: dict[str, str] | None = No
         out_path.write_bytes(r.content)
 
 
-def _generate_scene_fal_video(prompt: str, key: str, model: str, aspect: str, out_mp4: Path) -> None:
-    fal_model = (model or "fal-ai/kling-video/v1.6/standard/text-to-video").strip()
+def _generate_scene_fal_video(
+    prompt: str,
+    key: str,
+    model: str,
+    aspect: str,
+    out_mp4: Path,
+    ref_data_uri: str | None = None,
+) -> None:
+    fal_model = _resolve_fal_endpoint(model, bool(ref_data_uri))
     headers = {"Authorization": f"Key {key}", "Content-Type": "application/json", **_HEADERS}
     payload: dict[str, Any] = {"prompt": prompt, "aspect_ratio": aspect, "duration": "5"}
+    if ref_data_uri:
+        if "reference-to-video" in fal_model:
+            payload["reference_image_urls"] = [ref_data_uri]
+        else:
+            payload["image_url"] = ref_data_uri
     with httpx.Client(timeout=60.0, trust_env=False) as cli:
         sub = cli.post(f"https://queue.fal.run/{fal_model}", headers=headers, json=payload)
         sub.raise_for_status()
@@ -238,16 +361,24 @@ def _generate_scene_fal_video(prompt: str, key: str, model: str, aspect: str, ou
     raise TimeoutError("fal.ai video generation timed out.")
 
 
-def _generate_scene_runway_video(prompt: str, key: str, model: str, out_w: int, out_h: int, out_mp4: Path) -> None:
+def _generate_scene_runway_video(
+    prompt: str,
+    key: str,
+    model: str,
+    out_w: int,
+    out_h: int,
+    out_mp4: Path,
+    ref_data_uri: str | None = None,
+) -> None:
     rw_model = (model or "gen4_turbo").strip()
     ratio = "720:1280" if out_h > out_w else "1280:720"
     headers = {"Authorization": f"Bearer {key}", "X-Runway-Version": "2024-11-06", "Content-Type": "application/json"}
+    endpoint = "https://api.dev.runwayml.com/v1/image_to_video" if ref_data_uri else "https://api.dev.runwayml.com/v1/text_to_video"
+    body: dict[str, Any] = {"model": rw_model, "promptText": prompt[:950], "ratio": ratio, "duration": 5}
+    if ref_data_uri:
+        body["promptImage"] = ref_data_uri
     with httpx.Client(timeout=60.0, trust_env=False) as cli:
-        sub = cli.post(
-            "https://api.dev.runwayml.com/v1/text_to_video",
-            headers=headers,
-            json={"model": rw_model, "promptText": prompt[:950], "ratio": ratio, "duration": 5},
-        )
+        sub = cli.post(endpoint, headers=headers, json=body)
         sub.raise_for_status()
         task_id = sub.json().get("id")
         if not task_id:
@@ -410,6 +541,7 @@ def render_byok_cinema_pipeline(
     caption_overrides: dict[str, Any] | None,
     music_bed: str,
     work_dir: Path,
+    reference_image_path: Path | None = None,
 ) -> dict[str, Any]:
     """Render every scene using the user's private cloud AI video/image key and stitch with voice, SFX & captions."""
     provider, key = resolve_video_provider(byok)
@@ -424,6 +556,8 @@ def render_byok_cinema_pipeline(
     model = byok.get("video_model") or ""
     cinema_style = byok.get("cinema_style") or "cinematic_35mm"
     cinema_camera = byok.get("cinema_camera") or "auto"
+    cinema_lens = byok.get("cinema_lens") or "auto"
+    ref_data_uri = _image_path_to_data_uri(reference_image_path)
     transition = (byok.get("cinema_transition") or "fade").lower()
     if transition not in ("fade", "fadeblack", "cut"):
         transition = "fade"
@@ -437,16 +571,17 @@ def render_byok_cinema_pipeline(
         pad = fade_pad if idx < len(scenes) - 1 else 0.0
         dur = round(base_dur + pad, 3)
         pct = 26 + int(52 * (idx / max(1, len(scenes))))
-        jobs.update(job_id, progress=pct, message=f"Generating scene {idx + 1}/{len(scenes)} via {provider} ({cinema_style})...")
-        c_prompt = build_cinema_prompt(scene, title, cinema_style=cinema_style, camera_motion=cinema_camera)
+        mode_tag = "I2V" if ref_data_uri else "T2V"
+        jobs.update(job_id, progress=pct, message=f"Generating scene {idx + 1}/{len(scenes)} via {provider} ({mode_tag}, {cinema_style})...")
+        c_prompt = build_cinema_prompt(scene, title, cinema_style=cinema_style, camera_motion=cinema_camera, cinema_lens=cinema_lens)
         raw_mp4 = work_dir / f"byok_raw_{idx}.mp4"
         fit_mp4 = work_dir / f"byok_fit_{idx}.mp4"
 
         if provider == "fal":
-            _generate_scene_fal_video(c_prompt, key, model, aspect, raw_mp4)
+            _generate_scene_fal_video(c_prompt, key, model, aspect, raw_mp4, ref_data_uri=ref_data_uri)
             _fit_clip_duration(raw_mp4, fit_mp4, dur, out_w, out_h, fps)
         elif provider == "runway":
-            _generate_scene_runway_video(c_prompt, key, model, out_w, out_h, raw_mp4)
+            _generate_scene_runway_video(c_prompt, key, model, out_w, out_h, raw_mp4, ref_data_uri=ref_data_uri)
             _fit_clip_duration(raw_mp4, fit_mp4, dur, out_w, out_h, fps)
         elif provider == "replicate":
             _generate_scene_replicate_video(c_prompt, key, model, raw_mp4)

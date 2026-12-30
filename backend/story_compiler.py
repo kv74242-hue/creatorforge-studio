@@ -18,7 +18,7 @@ BACKGROUND_KEYWORDS = [
     (re.compile(r"\b(gps|smartphone\w* dead|no signal|satellites? drop|internet.*down)\b", re.I), "usa_tech"),
     (re.compile(r"\b(apollo|moon landing|space race|red rocket|nasa)\b", re.I), "usa_space"),
     (re.compile(r"\b(pitch black|blind(?:ed|ness|ly)?|grope|lamppost|street pole|bumped? into|slam\w*.*pole)\b", re.I), "blind_street"),
-    (re.compile(r"\b(raindrops?|rain\w*\s+silhouette|thermal|heat signature|muddy footprints?|footprints?)\b", re.I), "rain_thermal"),
+    (re.compile(r"\b(raindrops?|rain\w*\s+silhouette|thermal|heat signature|muddy footprints?)\b", re.I), "rain_thermal"),
     (re.compile(r"\b(sound waves?|anti[- ]?noise|noise[- ]?cancel\w*|phase[- ]?cancel\w*|oscilloscop\w*|interferenc\w*|wi-?fi|radio waves?|bluetooth|frequency|decibel\w*|pressure waves?|acoustic|electromagnetic)\b", re.I), "wave_physics"),
     (re.compile(r"\b(monarch\w*|crown\w*|throne|guillotine|royal power)\b", re.I), "usa_monarchy"),
     (re.compile(r"\b(world war|artillery|ww2|wwii|no factories)\b", re.I), "usa_ww2"),
@@ -63,7 +63,7 @@ PROP_KEYWORDS = [
     (re.compile(r"\b(bullet|shoot|gun|shot|pistol|velocity|speed)\b", re.I), "bullet"),
     (re.compile(r"\b(armor|vest|kevlar|bulletproof|plate|chainmail)\b", re.I), "armor_vest"),
     (re.compile(r"\b(shield|protect|block|defend)\b", re.I), "shield"),
-    (re.compile(r"\b(money|cash|dollar|\$\d|million|thousand|billion|profit|cost|bill|rich|wealth|tip)\b", re.I), "cash_stack"),
+    (re.compile(r"\b(money|cash|dollars?|\$\d|profit|cost|bill|rich|wealth|salary|wage|stolen|steal)\b", re.I), "cash_stack"),
     (re.compile(r"\b(ticket|pass|golden|vip|key)\b", re.I), "golden_ticket"),
     (re.compile(r"\b(folder|audit|file|report|document|paper|contract)\b", re.I), "audit_folder"),
     (re.compile(r"\b(champagne|toast|celebrate|pop|drink)\b", re.I), "champagne"),
@@ -75,8 +75,8 @@ PROP_KEYWORDS = [
     (re.compile(r"\b(mountain|himalaya|peak|terrain)\b", re.I), "mountain"),
     (re.compile(r"\b(car|vehicle|drive|crash|truck)\b", re.I), "car"),
     (re.compile(r"\b(heart|pulse|blood|chest|alive)\b", re.I), "heart"),
-    (re.compile(r"\b(brain|mind|think|smart|genius|idea|memory)\b", re.I), "brain"),
-    (re.compile(r"\b(chart|ticker|graph|number|10,000|million|percent|data|stats|climb)\b", re.I), "chart"),
+    (re.compile(r"\b(brain|neuro\w*|think|smart|genius|idea|memory)\b", re.I), "brain"),
+    (re.compile(r"\b(chart|ticker|graph|10,000|percent|data|stats|climb)\b", re.I), "chart"),
     (re.compile(r"\b(laptop|computer|code|ai|app|software|screen)\b", re.I), "laptop"),
     (re.compile(r"\b(phone|mobile|text|call|social|scroll)\b", re.I), "phone"),
     (re.compile(r"\b(flashlight|torch|beam)\b", re.I), "flashlight"),
@@ -1465,7 +1465,8 @@ def compile_storyboard(
 
         raw_callout = str(item.get("callout") or "").strip()[:26]
         if not raw_callout and style != "rick_2d":
-            m_num = re.search(r"(\$[\d,\.]+[MKmk]?|\d+(?:\.\d+)?\s*(?:%|m/s²|m/s|mph|km/h|°[CF]|db|x))", line, re.I)
+            line_no_fact = re.sub(r"^\s*(?:fact|number|reason|rule|step|myth|tip)\s*#?\d+\s*[:.)\-–—]\s*", "", line, flags=re.I)
+            m_num = re.search(r"(\$[\d,\.]+[MKmk]?|\d+(?:[.,]\d+)?\s*(?:%|×|x\b|m/s²?|mph|km/h|km\b|°[CF]|min(?:utes?)?\b|db|million(?:\s+km)?|billion))", line_no_fact, re.I)
             if m_num:
                 raw_callout = m_num.group(1).upper()[:24]
             elif re.search(r"\b(zero point zero|gravity flips to zero)\b", low_ln):

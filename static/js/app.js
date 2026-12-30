@@ -29,6 +29,7 @@ const state = {
   storyboard: null,
   animStyle: "auto",
   animAudioUrl: null,
+  animRefImageUrl: null,
   animLastOutputUrl: null,
   animPlaying: false,
   animTime: 0,
@@ -138,6 +139,7 @@ function buildApiHeaders(extra = {}) {
   if (byok.videoModel) headers.set("X-Video-Model", byok.videoModel);
   if (byok.cinemaStyle) headers.set("X-Cinema-Style", byok.cinemaStyle);
   if (byok.cinemaCamera) headers.set("X-Cinema-Camera", byok.cinemaCamera);
+  if (byok.cinemaLens) headers.set("X-Cinema-Lens", byok.cinemaLens);
   if (byok.cinemaTransition) headers.set("X-Cinema-Transition", byok.cinemaTransition);
   const keyHeaders = {
     fal: "X-Fal-Key",
@@ -270,14 +272,15 @@ function loadByokConfig() {
     return {
       mode: parsed.mode === "byok" ? "byok" : "local",
       videoProvider: parsed.videoProvider || "auto",
-      videoModel: parsed.videoModel || "",
+      videoModel: parsed.videoModel || "fal_kling_25_turbo",
       cinemaStyle: parsed.cinemaStyle || "cinematic_35mm",
       cinemaCamera: parsed.cinemaCamera || "auto",
+      cinemaLens: parsed.cinemaLens || "auto",
       cinemaTransition: parsed.cinemaTransition || "fade",
       keys: parsed.keys || {},
     };
   } catch (_) {
-    return { mode: "local", videoProvider: "auto", videoModel: "", cinemaStyle: "cinematic_35mm", cinemaCamera: "auto", cinemaTransition: "fade", keys: {} };
+    return { mode: "local", videoProvider: "auto", videoModel: "fal_kling_25_turbo", cinemaStyle: "cinematic_35mm", cinemaCamera: "auto", cinemaLens: "auto", cinemaTransition: "fade", keys: {} };
   }
 }
 
@@ -334,8 +337,13 @@ function syncByokUI() {
   }
   const cc = $("byokCinemaControls");
   if (cc) cc.hidden = !isByok;
+  if ($("animCinemaModel") && cfg.videoModel) {
+    const hasOpt = Array.from($("animCinemaModel").options).some((o) => o.value === cfg.videoModel);
+    if (hasOpt) $("animCinemaModel").value = cfg.videoModel;
+  }
   if ($("animCinemaStyle")) $("animCinemaStyle").value = cfg.cinemaStyle || "cinematic_35mm";
   if ($("animCinemaCamera")) $("animCinemaCamera").value = cfg.cinemaCamera || "auto";
+  if ($("animCinemaLens")) $("animCinemaLens").value = cfg.cinemaLens || "auto";
   if ($("animCinemaTransition")) $("animCinemaTransition").value = cfg.cinemaTransition || "fade";
   updateByokEstimate();
   if (state.storyboard) renderStoryboardUI();
@@ -345,15 +353,16 @@ function updateByokEstimate() {
   const est = $("animByokEstimate");
   if (!est) return;
   const cfg = loadByokConfig();
-  const prov = activeVideoProviderLabel(cfg);
-  if (prov === "No Key Configured") {
-    est.textContent = "Add a private video key to estimate";
-    return;
-  }
-  const n = state.storyboard && state.storyboard.scenes ? state.storyboard.scenes.length : Math.max(4, Math.round(parseInt($("animTargetSec")?.value || "35", 10) / 4));
-  const secPerScene = prov.includes("Image") || prov.includes("Flux") ? 8 : 38;
-  const mins = Math.max(1, Math.ceil((n * secPerScene) / 60));
-  est.textContent = `${n} scenes · ~${mins} min via ${prov}`;
+  const sel = $("animCinemaModel");
+  const opt = sel && sel.selectedOptions ? sel.selectedOptions[0] : null;
+  const rate = opt ? parseFloat(opt.dataset.rate || "0.10") : 0.10;
+  const modelName = opt ? opt.textContent.split("·")[0].split("(")[0].trim() : activeVideoProviderLabel(cfg);
+  const n = state.storyboard && state.storyboard.scenes ? state.storyboard.scenes.length : Math.max(4, Math.round(parseInt($("animTargetSec")?.value || "35", 10) / 5));
+  const estSec = n * 5;
+  const estUsd = (estSec * rate).toFixed(2);
+  const modeTag = state.animRefImageUrl ? " · I2V" : " · T2V";
+  const hasAnyKey = activeVideoProviderLabel(cfg) !== "No Key Configured";
+  est.textContent = `${n} scenes (~${estSec}s) · ~$${estUsd} on ${modelName}${modeTag}${hasAnyKey ? "" : " (Add Key)"}`;
 }
 
 function openByokModal() {
@@ -407,17 +416,52 @@ function wireByokControls() {
       notify("Private API settings saved in browser only.");
     };
   }
-  ["animCinemaStyle", "animCinemaCamera", "animCinemaTransition"].forEach((id) => {
+  ["animCinemaModel", "animCinemaStyle", "animCinemaLens", "animCinemaCamera", "animCinemaTransition"].forEach((id) => {
     const el = $(id);
     if (!el) return;
     el.addEventListener("change", () => {
       const cfg = loadByokConfig();
+      if (id === "animCinemaModel") {
+        cfg.videoModel = el.value;
+        const opt = el.selectedOptions && el.selectedOptions[0];
+        if (opt && opt.dataset.provider) cfg.videoProvider = opt.dataset.provider;
+      }
       if (id === "animCinemaStyle") cfg.cinemaStyle = el.value;
+      if (id === "animCinemaLens") cfg.cinemaLens = el.value;
       if (id === "animCinemaCamera") cfg.cinemaCamera = el.value;
       if (id === "animCinemaTransition") cfg.cinemaTransition = el.value;
       saveByokConfig(cfg);
     });
   });
+  if ($("animTargetSec")) $("animTargetSec").addEventListener("input", updateByokEstimate);
+  if ($("animRefImageInput")) {
+    $("animRefImageInput").onchange = async (e) => {
+      const f = e.target.files[0];
+      e.target.value = "";
+      if (!f) return;
+      try {
+        notify(`Uploading reference image ${f.name}...`, "ok", 2200);
+        const meta = await uploadWithProgress(f, {
+          bar: "animUploadBar", lbl: "animUploadLbl", pct: "animUploadPct", fill: "animUploadFill",
+        });
+        state.animRefImageUrl = meta.url;
+        if ($("animRefThumb")) { $("animRefThumb").src = mediaUrl(meta.url); $("animRefThumb").hidden = false; }
+        if ($("btnClearRefImage")) $("btnClearRefImage").hidden = false;
+        if ($("animRefBtnLbl")) $("animRefBtnLbl").textContent = f.name.slice(0, 18);
+        updateByokEstimate();
+        notify(`Locked reference image (${f.name}) for Image-to-Video consistency!`);
+      } catch (err) { notify(err.message, "err", 6500); }
+    };
+  }
+  if ($("btnClearRefImage")) {
+    $("btnClearRefImage").onclick = () => {
+      state.animRefImageUrl = null;
+      if ($("animRefThumb")) { $("animRefThumb").hidden = true; $("animRefThumb").src = ""; }
+      $("btnClearRefImage").hidden = true;
+      if ($("animRefBtnLbl")) $("animRefBtnLbl").textContent = "Upload Ref Image (I2V)";
+      updateByokEstimate();
+    };
+  }
   if ($("btnClearByok")) {
     $("btnClearByok").onclick = () => {
       saveByokConfig({ mode: "local", videoProvider: "auto", videoModel: "", keys: {} });
@@ -2090,6 +2134,7 @@ $("btnRenderAnimation").onclick = async () => {
         voice: $("animVoice").value,
         voice_rate: parseInt($("animVoiceRate")?.value ?? "-2", 10),
         custom_audio_url: state.animAudioUrl,
+        reference_image_url: state.animRefImageUrl,
         add_captions: capPreset !== "none",
         caption_preset: capPreset === "none" ? "hormozi" : capPreset,
         music_bed: $("animMusicBed").value,
