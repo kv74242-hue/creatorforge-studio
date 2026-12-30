@@ -950,6 +950,31 @@ class CreatorForgeTests(unittest.TestCase):
         callouts = [str(s.get("callout") or "") for s in sb_sp["scenes"]]
         self.assertTrue(any("1,300" in c for c in callouts), msg=f"Missing 1,300x callout in {callouts}")
 
+    def test_fal_model_payloads_and_video_url_extraction(self) -> None:
+        from backend.byok_engine import _build_fal_payload, _extract_fal_video_url
+
+        p_veo = _build_fal_payload("fal-ai/veo3.1", "epic ocean", "9:16")
+        self.assertEqual(p_veo["duration"], "6s")
+        self.assertEqual(p_veo["resolution"], "1080p")
+
+        p_kling = _build_fal_payload("fal-ai/kling-video/v3/pro/image-to-video", "hero sprint", "9:16", ref_data_uri="data:image/png;base64,AAA")
+        self.assertEqual(p_kling["duration"], "5")
+        self.assertIn("negative_prompt", p_kling)
+        self.assertEqual(p_kling["image_url"], "data:image/png;base64,AAA")
+
+        p_wan = _build_fal_payload("alibaba/wan-3.0/reference-to-video", "city flyover", "16:9", ref_data_uri="data:image/png;base64,BBB")
+        self.assertEqual(p_wan["reference_image_urls"], ["data:image/png;base64,BBB"])
+        self.assertNotIn("duration", p_wan)
+
+        p_hl = _build_fal_payload("minimax/h3-max/text-to-video", "rainy street", "9:16")
+        self.assertTrue(p_hl["prompt_optimizer"])
+        self.assertNotIn("duration", p_hl)
+
+        self.assertEqual(_extract_fal_video_url({"video": {"url": "https://a.mp4"}}), "https://a.mp4")
+        self.assertEqual(_extract_fal_video_url({"videos": [{"url": "https://b.mp4"}]}), "https://b.mp4")
+        self.assertEqual(_extract_fal_video_url({"output": {"url": "https://c.mp4"}}), "https://c.mp4")
+        self.assertIsNone(_extract_fal_video_url({"status": "ok"}))
+
 
 if __name__ == "__main__":
     unittest.main()

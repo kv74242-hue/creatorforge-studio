@@ -318,6 +318,71 @@ def _download_file(url: str, out_path: Path, headers: dict[str, str] | None = No
         out_path.write_bytes(r.content)
 
 
+_CINEMA_NEGATIVE_PROMPT = (
+    "blurry, distorted, deformed hands, extra limbs, flickering, jitter, "
+    "text, watermark, subtitles, logo, cartoon, low resolution, morphing face, compression artifacts"
+)
+
+
+def _build_fal_payload(
+    fal_model: str,
+    prompt: str,
+    aspect: str,
+    ref_data_uri: str | None = None,
+) -> dict[str, Any]:
+    """Build schema-accurate payload per fal.ai foundation model (Kling / Veo / Wan / Hailuo)."""
+    m = (fal_model or "").lower()
+    payload: dict[str, Any] = {"prompt": prompt}
+
+    if "veo" in m:
+        payload["aspect_ratio"] = aspect
+        payload["duration"] = "6s"
+        payload["resolution"] = "1080p"
+        if ref_data_uri:
+            payload["image_url"] = ref_data_uri
+    elif "kling" in m:
+        payload["aspect_ratio"] = aspect
+        payload["duration"] = "5"
+        payload["cfg_scale"] = 0.5
+        payload["negative_prompt"] = _CINEMA_NEGATIVE_PROMPT
+        if ref_data_uri:
+            payload["image_url"] = ref_data_uri
+    elif "wan" in m:
+        payload["aspect_ratio"] = aspect
+        payload["negative_prompt"] = _CINEMA_NEGATIVE_PROMPT
+        if ref_data_uri:
+            if "reference-to-video" in m:
+                payload["reference_image_urls"] = [ref_data_uri]
+            else:
+                payload["image_url"] = ref_data_uri
+    elif "minimax" in m or "hailuo" in m:
+        payload["prompt_optimizer"] = True
+        if ref_data_uri:
+            payload["image_url"] = ref_data_uri
+    else:
+        payload["aspect_ratio"] = aspect
+        payload["duration"] = "5"
+        if ref_data_uri:
+            payload["image_url"] = ref_data_uri
+    return payload
+
+
+def _extract_fal_video_url(data: dict[str, Any]) -> str | None:
+    """Handle differing fal.ai output wrappers across Kling, Veo, Wan, and Hailuo."""
+    v = data.get("video")
+    if isinstance(v, dict) and v.get("url"):
+        return str(v["url"])
+    vs = data.get("videos")
+    if isinstance(vs, list) and vs and isinstance(vs[0], dict) and vs[0].get("url"):
+        return str(vs[0]["url"])
+    out = data.get("output")
+    if isinstance(out, dict) and out.get("url"):
+        return str(out["url"])
+    if isinstance(out, str) and out.startswith("http"):
+        return out
+    return None
+
+
 def _generate_scene_fal_video(
     prompt: str,
     key: str,
@@ -328,15 +393,11 @@ def _generate_scene_fal_video(
 ) -> None:
     fal_model = _resolve_fal_endpoint(model, bool(ref_data_uri))
     headers = {"Authorization": f"Key {key}", "Content-Type": "application/json", **_HEADERS}
-    payload: dict[str, Any] = {"prompt": prompt, "aspect_ratio": aspect, "duration": "5"}
-    if ref_data_uri:
-        if "reference-to-video" in fal_model:
-            payload["reference_image_urls"] = [ref_data_uri]
-        else:
-            payload["image_url"] = ref_data_uri
+    payload = _build_fal_payload(fal_model, prompt, aspect, ref_data_uri=ref_data_uri)
     with httpx.Client(timeout=60.0, trust_env=False) as cli:
         sub = cli.post(f"https://queue.fal.run/{fal_model}", headers=headers, json=payload)
-        sub.raise_for_status()
+        if sub.status_code >= 400:
+            raise RuntimeError(f"fal.ai rejected {fal_model} (HTTP {sub.status_code}): {sub.text[:350]}")
         data = sub.json()
         status_url = data.get("status_url")
         resp_url = data.get("response_url")
@@ -350,7 +411,7 @@ def _generate_scene_fal_video(
             if st == "COMPLETED":
                 res_r = cli.get(resp_url, headers=headers)
                 res_r.raise_for_status()
-                vid_url = ((res_r.json().get("video") or {}).get("url"))
+                vid_url = _extract_fal_video_url(res_r.json())
                 if not vid_url:
                     raise RuntimeError(f"fal.ai completed without video URL: {res_r.text[:300]}")
                 _download_file(vid_url, out_mp4)
@@ -474,13 +535,13 @@ def _generate_scene_image_clip(prompt: str, provider: str, key: str, dur: float,
 
 
 def _fit_clip_duration(src_mp4: Path, out_mp4: Path, dur: float, out_w: int, out_h: int, fps: int) -> None:
-    """Loop/trim and letterbox-free fill any cloud AI clip cleanly to exact scene duration."""
+    """Loop/trim and letterbox-free fill any cloud AI clip cleanly at near-lossless CRF 16."""
     subprocess.run(
         [
             find_ffmpeg(), "-y", "-v", "error",
             "-stream_loop", "-1", "-i", str(src_mp4),
-            "-vf", f"scale={out_w}:{out_h}:force_original_aspect_ratio=increase,crop={out_w}:{out_h},eq=contrast=1.04:saturation=1.06,noise=alls=3:allf=t,format=yuv420p,setsar=1",
-            "-t", f"{dur:.3f}", "-r", str(fps), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-an",
+            "-vf", f"scale={out_w}:{out_h}:force_original_aspect_ratio=increase:flags=lanczos,crop={out_w}:{out_h},eq=contrast=1.04:saturation=1.05,unsharp=3:3:0.28,noise=alls=2:allf=t,format=yuv420p,setsar=1",
+            "-t", f"{dur:.3f}", "-r", str(fps), "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-an",
             str(out_mp4),
         ],
         check=True,
@@ -517,7 +578,7 @@ def _stitch_cinema_segments(seg_paths: list[Path], durations: list[float], trans
             *inputs,
             "-filter_complex", ";".join(fc),
             "-map", "[vx]", "-r", str(fps),
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-an",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-an",
             str(out_mp4),
         ],
         check=True,
@@ -652,7 +713,7 @@ def render_byok_cinema_pipeline(
         "-i", str(merged_v), "-i", str(vo_wav), *sfx_inputs,
         "-filter_complex", ";".join(fc),
         "-map", "[vout]", "-map", "[aout]",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
         str(final_mp4),
     ]
@@ -668,6 +729,8 @@ def render_byok_cinema_pipeline(
         "model": model or "default",
         "cinema_style": cinema_style,
         "cinema_camera": cinema_camera,
+        "cinema_lens": cinema_lens,
+        "mode": "i2v" if ref_data_uri else "t2v",
         "transition": transition,
     }
     sidecar = save_media_sidecar(final_mp4, quality=res["quality"], words=words)
