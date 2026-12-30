@@ -92,25 +92,120 @@ export class StoryboardPlayer {
     } else if (this.storyboard.style === "realistic_doc") {
       const ctx = this.ctx2d;
       const W = this.c2d.width, H = this.c2d.height;
+      const D = Math.min(W, H);
+      const scenes = (this.storyboard && this.storyboard.scenes) || [];
+      const scNum = scene.id || (scenes.indexOf(scene) + 1) || 1;
+      const totalSc = scenes.length || 1;
+
+      // Obsidian cinema editorial backdrop with subtle Acid-Volt top glow
       const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#1c1917"); g.addColorStop(0.55, "#292524"); g.addColorStop(1, "#0c0a09");
+      g.addColorStop(0, "#141418"); g.addColorStop(0.5, "#0d0d10"); g.addColorStop(1, "#070709");
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      const scale = 1.0 + progress * 0.08;
+
+      const glow = ctx.createRadialGradient(W * 0.5, H * 0.34, 10, W * 0.5, H * 0.34, W * 0.62);
+      glow.addColorStop(0, "rgba(215,255,62,0.12)");
+      glow.addColorStop(0.55, "rgba(215,255,62,0.03)");
+      glow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+
+      // Subtle dot grid
+      ctx.fillStyle = "rgba(246,243,236,0.065)";
+      for (let gx = 32; gx < W; gx += 38) {
+        for (let gy = 32; gy < H; gy += 38) {
+          ctx.fillRect(gx, gy, 2, 2);
+        }
+      }
+
+      // Animated motion frame (visualizes zoom/pan path live while scrubbing!)
+      const mType = String(scene.motion || "zoom_in").toLowerCase();
+      let panX = 0, panY = 0, scale = 1.0;
+      if (mType.includes("zoom_in")) scale = 1.0 + progress * 0.08;
+      else if (mType.includes("zoom_out")) scale = 1.08 - progress * 0.08;
+      else if (mType.includes("pan_right")) panX = (progress - 0.5) * 28;
+      else if (mType.includes("pan_left")) panX = (0.5 - progress) * 28;
+      else if (mType.includes("tilt_up")) panY = (0.5 - progress) * 24;
+      else { panX = Math.sin(progress * Math.PI) * 14; scale = 1.02 + progress * 0.03; }
+
+      const pad = Math.round(D * 0.075);
+      const fw = W - pad * 2, fh = H - pad * 2;
       ctx.save();
-      ctx.translate(W / 2, H / 2); ctx.scale(scale, scale); ctx.translate(-W / 2, -H / 2);
-      ctx.strokeStyle = "rgba(245,158,11,0.45)"; ctx.lineWidth = 4;
-      ctx.strokeRect(48, 84, W - 96, H - 168);
+      ctx.translate(W / 2 + panX, H / 2 + panY);
+      ctx.scale(scale, scale);
+      ctx.translate(-W / 2, -H / 2);
+      ctx.strokeStyle = "rgba(246,243,236,0.16)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(pad, pad, fw, fh);
+
+      // Acid-Volt viewfinder corner brackets
+      const br = 28;
+      ctx.strokeStyle = "#d7ff3e";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(pad, pad + br); ctx.lineTo(pad, pad); ctx.lineTo(pad + br, pad);
+      ctx.moveTo(pad + fw - br, pad); ctx.lineTo(pad + fw, pad); ctx.lineTo(pad + fw, pad + br);
+      ctx.moveTo(pad, pad + fh - br); ctx.lineTo(pad, pad + fh); ctx.lineTo(pad + br, pad + fh);
+      ctx.moveTo(pad + fw - br, pad + fh); ctx.lineTo(pad + fw, pad + fh); ctx.lineTo(pad + fw, pad + fh - br);
+      ctx.stroke();
       ctx.restore();
-      ctx.fillStyle = "#f59e0b"; ctx.font = `900 ${Math.round(Math.min(W, H) * 0.055)}px "Segoe UI", Arial, sans-serif`;
+
+      // Top HUD pill
+      const pillText = `SCENE ${String(scNum).padStart(2, "0")} / ${String(totalSc).padStart(2, "0")}  ·  DEPTH V2 2.5D`;
+      ctx.font = `700 ${Math.round(D * 0.025)}px "JetBrains Mono", Consolas, monospace`;
+      const pillW = Math.min(fw - 24, ctx.measureText(pillText).width + 38);
+      const pillH = Math.round(D * 0.056);
+      ctx.fillStyle = "rgba(215,255,62,0.12)";
+      ctx.strokeStyle = "rgba(215,255,62,0.48)";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(W / 2 - pillW / 2, H * 0.19, pillW, pillH, 999); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#d7ff3e";
       ctx.textAlign = "center";
-      ctx.fillText(`SCENE ${scene.id || 1} · CINEMATIC REAL`, W / 2, H * 0.36);
-      ctx.fillStyle = "#f8fafc"; ctx.font = `700 ${Math.round(Math.min(W, H) * 0.036)}px "Segoe UI", Arial, sans-serif`;
-      ctx.fillText((scene.motion || "zoom_in").replace(/_/g, " ").toUpperCase(), W / 2, H * 0.43);
-      ctx.fillStyle = "#bae6fd"; ctx.font = `600 ${Math.round(Math.min(W, H) * 0.028)}px Consolas, monospace`;
-      const qTxt = String(scene.image_query || "").split("|")[0].slice(0, 38);
-      ctx.fillText(`📷 ${qTxt}`, W / 2, H * 0.51);
-      ctx.fillStyle = "#e7e5e4"; ctx.font = `600 ${Math.round(Math.min(W, H) * 0.026)}px "Segoe UI", Arial, sans-serif`;
-      ctx.fillText("Real HD photo/AI fetched fresh on render", W / 2, H * 0.57);
+      ctx.textBaseline = "middle";
+      ctx.fillText(pillText, W / 2, H * 0.19 + pillH / 2 + 1);
+
+      // Motion label
+      ctx.fillStyle = "#a6a197";
+      ctx.font = `600 ${Math.round(D * 0.024)}px "JetBrains Mono", Consolas, monospace`;
+      ctx.fillText(`CAMERA: ${mType.replace(/_/g, " ").toUpperCase()}  ·  ${dur.toFixed(1)}S`, W / 2, H * 0.285);
+
+      // Word-wrapped narration preview card
+      const rawNarr = String(scene.narration || "").trim();
+      if (rawNarr) {
+        ctx.fillStyle = "#f6f3ec";
+        const fSz = Math.round(D * 0.041);
+        ctx.font = `700 ${fSz}px "Inter", "Segoe UI", Arial, sans-serif`;
+        const maxW = fw - 64;
+        const words = rawNarr.split(/\s+/);
+        const lines = [];
+        let cur = "";
+        for (const w of words) {
+          const test = cur ? `${cur} ${w}` : w;
+          if (ctx.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; }
+          else cur = test;
+        }
+        if (cur) lines.push(cur);
+        const shown = lines.slice(0, 5);
+        const lh = Math.round(fSz * 1.32);
+        const startY = H * 0.44 - ((shown.length - 1) * lh) / 2;
+        shown.forEach((ln, i) => ctx.fillText(ln, W / 2, startY + i * lh));
+      }
+
+      // Photo query chip
+      const qTxt = String(scene.image_query || "").split("|")[0].trim().slice(0, 34) || "auto photo search";
+      const qLbl = `PHOTO QUERY: ${qTxt}`;
+      ctx.font = `600 ${Math.round(D * 0.024)}px "JetBrains Mono", Consolas, monospace`;
+      const qW = Math.min(fw - 28, ctx.measureText(qLbl).width + 34);
+      const qH = Math.round(D * 0.054);
+      ctx.fillStyle = "rgba(255,255,255,0.05)";
+      ctx.strokeStyle = "rgba(246,243,236,0.18)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(W / 2 - qW / 2, H * 0.625, qW, qH, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f6f3ec";
+      ctx.fillText(qLbl, W / 2, H * 0.625 + qH / 2 + 1);
+
+      ctx.fillStyle = "#736f67";
+      ctx.font = `500 ${Math.round(D * 0.021)}px "Inter", "Segoe UI", Arial, sans-serif`;
+      ctx.fillText("Real HD photo + Depth Anything V2 parallax renders on MP4 export", W / 2, H * 0.705);
+      ctx.textBaseline = "alphabetic";
     } else {
       render2DScene(this.ctx2d, this.c2d.width, this.c2d.height, scene, localT, progress);
     }

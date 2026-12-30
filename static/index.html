@@ -517,7 +517,7 @@
             </div>
           </details>
 
-          <div class="cols-3" style="align-items:end;">
+          <div class="cols-2" style="align-items:end;">
             <div class="field">
               <label>Aspect Ratio</label>
               <select id="animAspect">
@@ -533,33 +533,42 @@
               </div>
               <audio id="voiceSamplePlayer" hidden></audio>
             </div>
+          </div>
+
+          <div class="cols-3" style="align-items:end;">
             <div class="field">
-              <label>Captions, Pace &amp; Music Bed</label>
-              <div class="flex-row" style="gap:6px;">
-                <select class="grow" id="animCaptionPreset">
-                  <option value="rick_center" selected>Rick Story (Word Pop)</option>
-                  <option value="hormozi">Hormozi Gold Pop</option>
-                  <option value="rick">Rick Clips Bold</option>
-                  <option value="zachd">Zach D Clean</option>
-                  <option value="none">No Captions</option>
-                </select>
-                <select id="animVoiceRate" style="width:116px;" title="Narration speed">
-                  <option value="-8">Slow (-8%)</option>
-                  <option value="-2" selected>Balanced</option>
-                  <option value="5">Fast (+5%)</option>
-                </select>
-                <select id="animMusicBed" style="width:112px;">
-                  <option value="warm">Warm Bed</option>
-                  <option value="tense">Tense Pulse</option>
-                  <option value="none">No Music</option>
-                </select>
-              </div>
+              <label>Caption Style</label>
+              <select id="animCaptionPreset">
+                <option value="rick_center" selected>Rick Story (Word Pop)</option>
+                <option value="volt_cinema">Acid Volt Cinema</option>
+                <option value="editorial_serif">A24 Editorial Clean</option>
+                <option value="hormozi">Hormozi Gold Pop</option>
+                <option value="rick">Rick Clips Bold</option>
+                <option value="zachd">Zach D Clean</option>
+                <option value="none">No Captions</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Narration Pace</label>
+              <select id="animVoiceRate" title="Narration speed">
+                <option value="-8">Slow (-8%)</option>
+                <option value="-2" selected>Balanced</option>
+                <option value="5">Fast (+5%)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Music Bed</label>
+              <select id="animMusicBed">
+                <option value="warm">Warm Marimba Bed</option>
+                <option value="tense">Tense Pulse Bed</option>
+                <option value="none">No Music</option>
+              </select>
             </div>
           </div>
 
-          <div id="byokCinemaControls" hidden style="display:flex; flex-direction:column; gap:10px; padding:12px; border-radius:11px; border:1px solid rgba(167,139,250,0.28); background:rgba(167,139,250,0.05);">
+          <div id="byokCinemaControls" hidden style="display:flex; flex-direction:column; gap:10px; padding:12px; border-radius:11px; border:1px solid rgba(215,255,62,0.32); background:rgba(215,255,62,0.045);">
             <div class="flex-row" style="justify-content:space-between;">
-              <span style="font-size:11.5px; font-weight:600; color:#ddd6fe; letter-spacing:0.04em; text-transform:uppercase;">Cinema Director Controls (BYOK)</span>
+              <span style="font-size:11.5px; font-weight:600; color:var(--accent); letter-spacing:0.04em; text-transform:uppercase;">Cinema Director Controls (BYOK)</span>
               <span class="badge badge-violet" id="animByokEstimate">Configure a video key to estimate</span>
             </div>
             <div class="cols-3">
