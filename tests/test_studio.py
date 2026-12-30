@@ -981,6 +981,29 @@ class CreatorForgeTests(unittest.TestCase):
         self.assertEqual(_resolve_provider_model("replicate", "replicate_minimax"), "minimax/video-01")
         self.assertEqual(_resolve_provider_model("runway", ""), "gen4_turbo")
 
+    def test_v3_motion_engine_assets_sfx_and_broll(self) -> None:
+        from backend.config import SFX_DIR, STATIC_DIR
+        from backend.motion_v3_renderer import _build_event_sfx_list
+
+        self.assertTrue((STATIC_DIR / "motion_render.html").exists())
+        self.assertTrue((STATIC_DIR / "js" / "engine_motion_v3.js").exists())
+        for name in ("cf_bass_drop.wav", "cf_whoosh.wav", "cf_shutter.wav", "cf_stamp.wav", "cf_marker.wav", "cf_tick.wav", "cf_ding.wav", "cf_riser.wav"):
+            self.assertTrue((SFX_DIR / name).exists(), msg=f"Missing V3 SFX: {name}")
+
+        scenes = [
+            {"id": 1, "start": 0.0, "end": 4.0, "v3_template": "hook_slam"},
+            {"id": 2, "start": 4.0, "end": 8.0, "v3_template": "doc_collage"},
+            {"id": 3, "start": 8.0, "end": 12.0, "v3_template": "dossier_highlight"},
+            {"id": 4, "start": 12.0, "end": 16.0, "v3_template": "big_stat_counter"},
+        ]
+        ev = _build_event_sfx_list(scenes, 16.0)
+        names = {p.name for p, _, _ in ev}
+        self.assertIn("cf_bass_drop.wav", names)
+        self.assertIn("cf_whoosh.wav", names)
+        self.assertIn("cf_stamp.wav", names)
+        self.assertIn("cf_tick.wav", names)
+        self.assertLessEqual(len(ev), 28)
+
 
 if __name__ == "__main__":
     unittest.main()

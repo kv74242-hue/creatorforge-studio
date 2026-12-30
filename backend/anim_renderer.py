@@ -418,6 +418,28 @@ def _execute_render_animation_job(
             reference_image_path=reference_image_path,
         )
 
+    if storyboard.get("style") in ("realistic_doc", "kinetic", "motion_v3") and not storyboard.get("legacy_renderer"):
+        if os.environ.get("CREATORFORGE_LEGACY_RENDER", "").strip() != "1":
+            from .motion_v3_renderer import render_motion_v3_pipeline
+            return render_motion_v3_pipeline(
+                job_id,
+                storyboard=storyboard,
+                scenes=scenes,
+                vo_wav=vo_wav,
+                words=words,
+                total_dur=total_dur,
+                out_w=out_w,
+                out_h=out_h,
+                fps=fps,
+                add_captions=add_captions,
+                music_bed=music_bed,
+                server_port=server_port,
+                work_dir=work_dir,
+                reference_image_path=reference_image_path,
+                pexels_key=str((byok or {}).get("pexels_key") or ""),
+                pixabay_key=str((byok or {}).get("pixabay_key") or ""),
+            )
+
     if storyboard.get("style") == "realistic_doc":
         from .realistic_renderer import render_realistic_doc_pipeline
         return render_realistic_doc_pipeline(
