@@ -619,7 +619,7 @@ class CreatorForgeTests(unittest.TestCase):
         h = client.get("/api/health")
         self.assertEqual(h.status_code, 200)
         hd = h.json()
-        self.assertEqual(hd["version"], "2.0.0")
+        self.assertTrue(hd["version"].startswith("2."))
         self.assertEqual(hd["mode"], "hybrid_local_byok")
         self.assertIn("fal", hd["byok_providers"])
         self.assertIn("runway", hd["byok_providers"])
@@ -825,6 +825,46 @@ class CreatorForgeTests(unittest.TestCase):
             grid = make_base_grid(144, 256)
             out = render_parallax_frame(img, dm, grid, 144, 256, 0.5, "pan_right", t_global=1.2)
             self.assertEqual(out.shape, (256, 144, 3))
+
+    def test_v21_security_and_4x5_and_vo_sync_forwarding(self) -> None:
+        from unittest.mock import patch
+        from backend.config import UPLOADS_DIR
+        from backend.media_tools import _aspect_dims
+        from backend.server import _resolve_media_url
+        from fastapi import HTTPException
+
+        # 1. Arbitrary server path rejected (strict FOLDER_MAP containment)
+        with self.assertRaises(HTTPException) as ctx:
+            _resolve_media_url(str(Path(__file__).resolve()))
+        self.assertEqual(ctx.exception.status_code, 404)
+
+        # 2. 4:5 Instagram portrait dimensions supported natively
+        self.assertEqual(_aspect_dims("4:5"), (1080, 1350))
+
+        # 3. Health reports v2.1.0
+        client = TestClient(app)
+        self.assertEqual(client.get("/api/health").json()["version"], "2.1.0")
+
+        # 4. Captions render with voiceover forwards sync_offset & enhance_audio
+        v_tmp = UPLOADS_DIR / "_test_vo_v21.mp4"
+        a_tmp = UPLOADS_DIR / "_test_vo_v21.wav"
+        try:
+            v_tmp.write_bytes(b"v")
+            a_tmp.write_bytes(b"a")
+            with patch("backend.server._run_with_workspace") as mk_run:
+                res = client.post("/api/captions/render", json={
+                    "media_url": "/media/uploads/_test_vo_v21.mp4",
+                    "voiceover_url": "/media/uploads/_test_vo_v21.wav",
+                    "sync_offset": 0.35,
+                    "enhance_audio": False,
+                })
+                self.assertEqual(res.status_code, 200)
+                kw = mk_run.call_args.kwargs
+                self.assertAlmostEqual(kw["sync_offset"], 0.35, places=2)
+                self.assertFalse(kw["enhance_audio"])
+        finally:
+            v_tmp.unlink(missing_ok=True)
+            a_tmp.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

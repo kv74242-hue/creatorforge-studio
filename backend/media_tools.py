@@ -812,6 +812,8 @@ def detect_smart_crop_x(video_path: Path, start: float, end: float, out_w: int, 
 def _aspect_dims(aspect: str) -> tuple[int, int]:
     if aspect.startswith("9:16"):
         return 1080, 1920
+    if aspect == "4:5":
+        return 1080, 1350
     if aspect == "1:1":
         return 1080, 1080
     return 1920, 1080
@@ -903,7 +905,7 @@ def render_clip_job(
             vf_parts.append(f"scale=-2:{out_h}:flags=lanczos,crop={out_w}:{out_h}:{x_arg}:0")
         else:
             vf_parts.append(f"scale={out_w}:{out_h}:force_original_aspect_ratio=increase,crop={out_w}:{out_h}")
-    elif effective_aspect in ("9:16_crop", "1:1", "16:9"):
+    elif effective_aspect in ("9:16_crop", "4:5", "1:1", "16:9"):
         vf_parts.append(f"scale={out_w}:{out_h}:force_original_aspect_ratio=increase,crop={out_w}:{out_h}")
 
     if abs(speed - 1.0) > 0.01:
@@ -921,7 +923,6 @@ def render_clip_job(
         base_lbl = "base" if fc_str else None
 
     if hook_zoom:
-        hz_expr = f"scale={int(out_w*1.12)}:{int(out_h*1.12)}:force_original_aspect_ratio=increase,crop={out_w}:{out_h}"
         if not fc_str:
             vf_parts.append(f"scale=w='trunc(iw*(1+0.09*max(0,1-t/1.8))/2)*2':h='trunc(ih*(1+0.09*max(0,1-t/1.8))/2)*2':eval=frame,crop={out_w}:{out_h}")
         else:
@@ -1027,6 +1028,8 @@ def sync_video_voiceover_job(
     caption_preset: str = "hormozi",
     caption_overrides: dict[str, Any] | None = None,
     custom_words: list[dict[str, Any]] | None = None,
+    sync_offset: float = 0.0,
+    enhance_audio: bool = True,
 ) -> dict[str, Any]:
     """Detect scenes in video, stretch/map them smoothly to voiceover duration, mix SFX, and add captions."""
     from .optimizer import audit_rendered_video
@@ -1038,7 +1041,18 @@ def sync_video_voiceover_job(
     if vo_dur <= 0.2:
         raise ValueError("Voiceover audio is empty or unreadable.")
 
-    tr = {"words": clean_words(custom_words)} if custom_words else (transcribe_media(audio_path) if add_captions else {"words": []})
+    raw_words = clean_words(custom_words) if custom_words else (transcribe_media(audio_path)["words"] if add_captions else [])
+    off = max(-5.0, min(5.0, float(sync_offset or 0.0)))
+    if off and raw_words:
+        raw_words = [
+            {
+                "word": w["word"],
+                "start": max(0.0, float(w["start"]) + off),
+                "end": max(0.08, float(w["end"]) + off),
+            }
+            for w in raw_words
+        ]
+    tr = {"words": raw_words}
 
     # Detect scene boundaries in source video
     sc_cmd = [
@@ -1110,7 +1124,11 @@ def sync_video_voiceover_job(
         v_chain += f",ass='{ass_esc}'"
     fc.append(v_chain + "[vout]")
 
-    fc.append("[1:a]aresample=48000,aformat=channel_layouts=stereo,loudnorm=I=-16:TP=-1.5:LRA=7,asplit=2[vo_sc][vo_mix]")
+    vo_chain = "[1:a]aresample=48000,aformat=channel_layouts=stereo"
+    if enhance_audio:
+        vo_chain += ",highpass=f=80,equalizer=f=185:t=q:w=1.1:g=1.6,equalizer=f=3200:t=q:w=1.2:g=2.0,acompressor=threshold=-20dB:ratio=2.4:attack=12:release=140"
+    vo_chain += ",loudnorm=I=-16:TP=-1.5:LRA=7,asplit=2[vo_sc][vo_mix]"
+    fc.append(vo_chain)
     if v_meta["has_audio"] and a_lbls:
         fc.append(f"{''.join(a_lbls)}concat=n={n}:v=0:a=1,aresample=48000,aformat=channel_layouts=stereo,volume=0.4[sfx]")
         fc.append("[sfx][vo_sc]sidechaincompress=threshold=0.025:ratio=3.5:attack=15:release=220[sfxd]")

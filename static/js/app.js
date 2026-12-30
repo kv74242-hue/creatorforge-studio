@@ -17,16 +17,19 @@ const mediaUrl = (u) => apiUrl(u);
 
 const state = {
   clipSourceUrl: null,
+  clipSourceMetaText: "",
   clipAspect: "9:16_auto",
   clipWords: [],
   clipSuggestions: [],
   capSourceUrl: null,
+  capPreviewingOutput: false,
   capAudioUrl: null,
   capWords: [],
   capHighlightHex: "#d7ff3e",
   storyboard: null,
   animStyle: "auto",
   animAudioUrl: null,
+  animLastOutputUrl: null,
   animPlaying: false,
   animTime: 0,
   animRaf: null,
@@ -588,9 +591,13 @@ function loadClipSource(meta) {
   vp.hidden = false;
   $("clipEmptyState").style.display = "none";
   vp.load();
-  $("clipSourceMeta").textContent = `${meta.width}×${meta.height} • ${meta.duration.toFixed(1)}s`;
+  state.clipSourceMetaText = `${meta.width}×${meta.height} • ${meta.duration.toFixed(1)}s`;
+  $("clipSourceMeta").textContent = state.clipSourceMetaText;
+  $("clipSourceMeta").className = "badge";
+  if ($("btnClipBackSource")) $("btnClipBackSource").hidden = true;
   $("clipStart").value = "0";
   $("clipEnd").value = Math.min(35, meta.duration || 30).toFixed(1);
+  updateClipTrimUI();
   renderClipWaveform(mediaUrl(meta.url), meta.size_bytes || 0);
 }
 
@@ -705,21 +712,31 @@ function updateClipTrimUI() {
   const en = Math.max(st + 0.2, Math.min(dur, parseFloat($("clipEnd").value || dur)));
   const win = $("clipTrimWindow");
   const ph = $("clipTrimPlayhead");
+  const durBadge = $("clipDurBadge");
+  if (durBadge && state.clipSourceUrl) {
+    const selDur = Math.max(0, en - st);
+    durBadge.hidden = false;
+    durBadge.textContent = `${selDur.toFixed(1)}s clip`;
+    durBadge.className = (selDur >= 15 && selDur <= 60)
+      ? "badge badge-violet"
+      : (selDur > 60 ? "badge badge-warn" : "badge");
+  }
   if (win) {
     win.style.left = `${(st / dur) * 100}%`;
     win.style.width = `${Math.max(1.5, ((en - st) / dur) * 100)}%`;
   }
   if (ph) ph.style.left = `${Math.min(100, ((vp.currentTime || 0) / dur) * 100)}%`;
 
-  // Update live crop safe-frame guide on landscape video when targeting 9:16 or 1:1
+  // Update live crop safe-frame guide on landscape video when targeting 9:16, 4:5, or 1:1
   const guide = $("clipCropGuide");
   const glbl = $("clipCropGuideLbl");
   if (guide && vp.videoWidth > 0 && vp.videoHeight > 0 && !vp.hidden) {
     const vAr = vp.videoWidth / vp.videoHeight;
     const isVert = state.clipAspect.startsWith("9:16") && state.clipAspect !== "9:16_blur";
+    const isFourFive = state.clipAspect === "4:5";
     const isSq = state.clipAspect === "1:1";
-    const targetAr = isVert ? (9 / 16) : (isSq ? 1 : vAr);
-    if ((isVert || isSq) && vAr > targetAr * 1.15) {
+    const targetAr = isVert ? (9 / 16) : (isFourFive ? (4 / 5) : (isSq ? 1 : vAr));
+    if ((isVert || isFourFive || isSq) && vAr > targetAr * 1.12) {
       const r = vp.getBoundingClientRect();
       const stageR = $("clipDropZone").getBoundingClientRect();
       const renderedW = Math.min(r.width, r.height * vAr);
@@ -729,7 +746,7 @@ function updateClipTrimUI() {
       guide.style.top = `${r.top - stageR.top}px`;
       guide.style.bottom = "auto";
       guide.hidden = false;
-      if (glbl) glbl.textContent = isVert ? "9:16 CROP" : "1:1 CROP";
+      if (glbl) glbl.textContent = isVert ? "9:16 CROP" : (isFourFive ? "4:5 CROP" : "1:1 CROP");
     } else {
       guide.hidden = true;
     }
@@ -857,13 +874,31 @@ async function renderOneClip(start, end, titleHint = "short_clip") {
     }),
   });
   trackJob(job_id, (res) => {
-    $("clipPlayer").src = mediaUrl(res.url);
+    const vp = $("clipPlayer");
+    vp.src = mediaUrl(res.url);
+    vp.hidden = false;
+    $("clipSourceMeta").textContent = `Rendered: ${res.width}×${res.height} • ${res.duration.toFixed(1)}s`;
+    $("clipSourceMeta").className = "badge badge-green";
+    if ($("btnClipBackSource")) $("btnClipBackSource").hidden = false;
     refreshLibrary();
     const q = res.quality ? ` • Quality ${res.quality.score}/100` : "";
     const links = [{ label: "⬇ Download MP4", href: res.url, name: res.filename }];
     if (res.srt_url) links.push({ label: "SRT", href: res.srt_url, name: "" });
     notify(`Rendered clip: ${res.filename}${q}`, "ok", 14000, links);
   });
+}
+
+if ($("btnClipBackSource")) {
+  $("btnClipBackSource").onclick = () => {
+    if (!state.clipSourceUrl) return;
+    const vp = $("clipPlayer");
+    vp.src = mediaUrl(state.clipSourceUrl);
+    vp.load();
+    $("clipSourceMeta").textContent = state.clipSourceMetaText || "Source video";
+    $("clipSourceMeta").className = "badge";
+    $("btnClipBackSource").hidden = true;
+    updateClipTrimUI();
+  };
 }
 
 $("btnRenderClip").onclick = async () => {
@@ -905,15 +940,24 @@ if ($("btnRenderTop3")) {
 }
 
 // ---- TAB 2: CAPTIONS & SYNC (PRO STUDIO) ----
-function loadCapVideo(url) {
-  state.capSourceUrl = url;
+function loadCapVideo(url, isOutput = false) {
+  if (!isOutput) state.capSourceUrl = url;
+  state.capPreviewingOutput = isOutput;
   const vp = $("capPlayer");
   vp.src = mediaUrl(url);
   vp.onerror = () => notify("Video preview could not load — try uploading an MP4 file.", "err");
   vp.hidden = false;
   $("capEmptyState").style.display = "none";
-  if ($("capLibrarySelect")) $("capLibrarySelect").value = url;
+  if (!isOutput && $("capLibrarySelect")) $("capLibrarySelect").value = url;
+  if ($("capOutputBadge")) $("capOutputBadge").hidden = !isOutput;
+  if ($("btnCapBackSource")) $("btnCapBackSource").hidden = !isOutput;
   updateCaptionPreview();
+}
+
+if ($("btnCapBackSource")) {
+  $("btnCapBackSource").onclick = () => {
+    if (state.capSourceUrl) loadCapVideo(state.capSourceUrl, false);
+  };
 }
 
 function getActiveCaptionTokens(t) {
@@ -964,7 +1008,7 @@ function updateCaptionPreview() {
   prev.style.top = "auto";
   prev.style.bottom = `${yPct}%`;
 
-  if (!state.capSourceUrl) {
+  if (!state.capSourceUrl || state.capPreviewingOutput) {
     prev.classList.remove("visible");
     return;
   }
@@ -991,6 +1035,14 @@ function updateCaptionPreview() {
       if (curT >= w.start && curT <= w.end + 0.08) { spIdx = i; break; }
     }
     chips.forEach((el, i) => el.classList.toggle("speaking", i === spIdx));
+    if (spIdx >= 0 && chips[spIdx] && $("capWordGrid")) {
+      const box = $("capWordGrid");
+      const chip = chips[spIdx];
+      const top = chip.offsetTop - box.offsetTop;
+      if (top < box.scrollTop || top + chip.offsetHeight > box.scrollTop + box.clientHeight) {
+        box.scrollTop = Math.max(0, top - box.clientHeight * 0.35);
+      }
+    }
   }
 }
 
@@ -1223,6 +1275,54 @@ function buildSubtitleCues() {
   return cues;
 }
 
+function parseSrtToWords(srtText) {
+  const blocks = String(srtText || "").replace(/\r\n/g, "\n").trim().split(/\n{2,}/);
+  const toSec = (ts) => {
+    const m = ts.trim().match(/(\d+):(\d+):(\d+)[,.](\d+)/);
+    if (!m) return 0;
+    return (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + (+m[4].padEnd(3, "0").slice(0, 3)) / 1000;
+  };
+  const out = [];
+  for (const b of blocks) {
+    const lines = b.split("\n").map((l) => l.trim()).filter(Boolean);
+    const tsIdx = lines.findIndex((l) => l.includes("-->"));
+    if (tsIdx === -1) continue;
+    const [a, c] = lines[tsIdx].split("-->");
+    const st = toSec(a);
+    const en = Math.max(st + 0.15, toSec(c));
+    const toks = lines.slice(tsIdx + 1).join(" ").replace(/<[^>]+>/g, "").trim().split(/\s+/).filter(Boolean);
+    if (!toks.length) continue;
+    const step = (en - st) / toks.length;
+    toks.forEach((tok, idx) => {
+      out.push({
+        word: tok,
+        start: Number((st + idx * step).toFixed(3)),
+        end: Number((st + (idx + 1) * step).toFixed(3)),
+      });
+    });
+  }
+  return out;
+}
+
+if ($("capSrtUpload")) {
+  $("capSrtUpload").onchange = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    try {
+      const parsed = parseSrtToWords(await f.text());
+      if (!parsed.length) return notify("Could not find valid caption cues in that .srt file.", "err");
+      pushCapUndo();
+      state.capWords = parsed;
+      renderEditableWords();
+      updateCaptionPreview();
+      notify(`Imported ${parsed.length} timed words from ${f.name}!`);
+    } catch (err) {
+      notify(err.message || "Failed to read .srt file.", "err");
+    }
+  };
+}
+
 $("btnExportSrt").onclick = () => {
   const cues = buildSubtitleCues();
   if (!cues.length) return notify("Extract words first to export SRT.", "err");
@@ -1335,7 +1435,7 @@ $("btnRenderCap").onclick = async () => {
       }),
     });
     trackJob(job_id, (res) => {
-      loadCapVideo(res.url);
+      loadCapVideo(res.url, true);
       refreshLibrary();
       const q = res.quality ? ` • Quality ${res.quality.score}/100` : "";
       const links = [{ label: "⬇ Download MP4", href: res.url, name: res.filename }];
@@ -1828,16 +1928,26 @@ $("animAudioUpload").onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   try {
-    notify(`Uploading voiceover ${file.name}...`, "ok", 2500);
     const meta = await uploadWithProgress(file, {
-      bar: "clipUploadBar", lbl: "clipUploadLbl", pct: "clipUploadPct", fill: "clipUploadFill",
+      bar: "animUploadBar", lbl: "animUploadLbl", pct: "animUploadPct", fill: "animUploadFill",
     });
     state.animAudioUrl = meta.url;
     $("animCustomAudioBadge").textContent = `Custom: ${file.name}`;
     $("animCustomAudioBadge").className = "badge badge-green";
+    if ($("btnClearAnimAudio")) $("btnClearAnimAudio").hidden = false;
     notify(`Attached custom voiceover: ${file.name}`);
   } catch (err) { notify(err.message, "err", 7500); }
 };
+
+if ($("btnClearAnimAudio")) {
+  $("btnClearAnimAudio").onclick = () => {
+    state.animAudioUrl = null;
+    $("animCustomAudioBadge").textContent = "Using Free Edge TTS";
+    $("animCustomAudioBadge").className = "badge";
+    $("btnClearAnimAudio").hidden = true;
+    notify("Switched back to Free Edge TTS voiceover.");
+  };
+}
 
 $("btnRenderAnimation").onclick = async () => {
   if (!state.storyboard) return;
@@ -1859,6 +1969,24 @@ $("btnRenderAnimation").onclick = async () => {
     trackJob(job_id, (res) => {
       refreshLibrary();
       loadPubVideo(res.url, res.filename);
+      state.animLastOutputUrl = res.url;
+      const outCard = $("animOutputCard");
+      if (outCard) {
+        outCard.hidden = false;
+        const ov = $("animOutputPlayer");
+        ov.src = mediaUrl(res.url);
+        ov.load();
+        $("animOutputDlMp4").href = mediaUrl(res.url);
+        $("animOutputDlMp4").download = res.filename;
+        const srtA = $("animOutputDlSrt");
+        if (res.srt_url && srtA) { srtA.href = mediaUrl(res.srt_url); srtA.hidden = false; }
+        else if (srtA) srtA.hidden = true;
+        if ($("animOutputMeta")) {
+          const scoreTxt = res.quality ? `Q ${res.quality.score}/100 · ` : "";
+          $("animOutputMeta").textContent = `${scoreTxt}${res.width}×${res.height} · ${res.duration.toFixed(1)}s`;
+        }
+        outCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
       const q = res.quality ? ` • Quality ${res.quality.score}/100 (${res.quality.trials} pass${res.quality.trials > 1 ? "es" : ""})` : "";
       const links = [{ label: "⬇ Download MP4", href: res.url, name: res.filename }];
       if (res.srt_url) links.push({ label: "SRT", href: res.srt_url, name: "" });
@@ -1866,6 +1994,14 @@ $("btnRenderAnimation").onclick = async () => {
     });
   } catch (err) { notify(err.message, "err"); }
 };
+
+if ($("btnAnimSendCaptions")) {
+  $("btnAnimSendCaptions").onclick = () => {
+    if (!state.animLastOutputUrl) return;
+    loadCapVideo(state.animLastOutputUrl, false);
+    switchTab("captions");
+  };
+}
 
 // ---- TAB 4: PUBLISH & ACCOUNTS ----
 function loadPubVideo(url, titleHint = "") {

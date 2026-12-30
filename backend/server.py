@@ -57,7 +57,7 @@ from .social_upload import (
 from .story_compiler import SFX_MAP, compile_storyboard, generate_social_metadata
 from .tts_tools import FREE_VOICES
 
-app = FastAPI(title="CreatorForge Studio", version="2.0.0")
+app = FastAPI(title="CreatorForge Studio", version="2.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -144,9 +144,6 @@ def _resolve_media_url(media_url: str) -> Path:
         parts = clean[len("/media/"):].split("/", 1)
         if len(parts) == 2:
             return _resolve_media(parts[0], parts[1])
-    p = Path(clean)
-    if p.exists():
-        return p
     raise HTTPException(status_code=404, detail=f"Media not found: {media_url}")
 
 
@@ -272,7 +269,7 @@ def api_health() -> dict[str, Any]:
         "queued_jobs": counts["queued"],
         "max_workers": jobs.max_workers,
         "auth_enabled": bool(os.environ.get("CREATORFORGE_ACCESS_KEY", "").strip()),
-        "version": "2.0.0",
+        "version": "2.1.0",
         "mode": "hybrid_local_byok",
         "byok_providers": ["fal", "runway", "replicate", "openai", "gemini", "groq", "pollinations"],
         "cinema_styles": CINEMA_STYLE_PRESETS,
@@ -577,6 +574,18 @@ def api_captions_transcribe(req: AnalyzeReq, request: Request) -> dict[str, str]
 def api_captions_render(req: CaptionRenderReq, request: Request) -> dict[str, str]:
     src = _resolve_media_url(req.media_url)
     ws = _extract_workspace(request)
+    off = max(-5.0, min(5.0, float(req.sync_offset or 0.0)))
+    shifted_words = None
+    if req.custom_words:
+        shifted_words = [
+            {
+                "word": w["word"],
+                "start": max(0.0, float(w["start"]) + off),
+                "end": max(0.08, float(w["end"]) + off),
+            }
+            for w in req.custom_words
+            if str(w.get("word") or "").strip()
+        ]
     if req.voiceover_url:
         vo_path = _resolve_media_url(req.voiceover_url)
         _enforce_queue_capacity(request)
@@ -590,26 +599,25 @@ def api_captions_render(req: CaptionRenderReq, request: Request) -> dict[str, st
             add_captions=True,
             caption_preset=req.caption_preset,
             caption_overrides=req.caption_overrides,
-            custom_words=req.custom_words,
+            custom_words=shifted_words,
+            sync_offset=0.0 if shifted_words is not None else off,
+            enhance_audio=req.enhance_audio,
         )
         return {"job_id": job_id}
 
     meta = probe_media(src)
-    aspect = "9:16_crop" if meta["height"] > meta["width"] else ("1:1" if meta["width"] == meta["height"] else "16:9")
+    w, h = int(meta.get("width") or 0), int(meta.get("height") or 0)
+    ar = (w / h) if h > 0 else 0.5625
+    if 0.72 <= ar <= 0.88:
+        aspect = "4:5"
+    elif h > w:
+        aspect = "9:16_crop"
+    elif w == h:
+        aspect = "1:1"
+    else:
+        aspect = "16:9"
     _enforce_queue_capacity(request)
     job_id = jobs.create("caption", f"Caption {src.name}")
-    shifted_words = None
-    if req.custom_words:
-        off = max(-5.0, min(5.0, float(req.sync_offset or 0.0)))
-        shifted_words = [
-            {
-                "word": w["word"],
-                "start": max(0.0, float(w["start"]) + off),
-                "end": max(0.08, float(w["end"]) + off),
-            }
-            for w in req.custom_words
-            if str(w.get("word") or "").strip()
-        ]
     _run_with_workspace(
         job_id,
         ws,

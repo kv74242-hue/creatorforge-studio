@@ -10,8 +10,8 @@
   <meta property="og:type" content="website" />
   <meta property="og:image" content="https://creatorforge-studio.vercel.app/og-preview.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="CreatorForge Studio — Stickman Explainer Shorts Studio" />
-  <meta name="twitter:description" content="Type a topic. Get a physics-animated stickman Short with voiceover, SFX, and auto captions." />
+  <meta name="twitter:title" content="CreatorForge Studio — AI Video Clipper, Captions &amp; Vertical Cinema" />
+  <meta name="twitter:description" content="Pro Video Clipper, Whisper Word Captions, Depth Anything V2 2.5D, 3D Physics &amp; BYOK Kling/Runway." />
   <meta name="twitter:image" content="https://creatorforge-studio.vercel.app/og-preview.jpg" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -112,7 +112,11 @@
           <div class="card">
             <div class="card-title">
               <span>Preview &amp; Trim</span>
-              <span class="badge" id="clipSourceMeta">Waiting for video</span>
+              <div class="flex-row" style="gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-sm" id="btnClipBackSource" type="button" hidden title="Return preview to original source video">&#8634; Source</button>
+                <span class="badge" id="clipDurBadge" hidden>0.0s clip</span>
+                <span class="badge" id="clipSourceMeta">Waiting for video</span>
+              </div>
             </div>
 
             <div class="stage" id="clipDropZone">
@@ -158,6 +162,7 @@
                 <button class="seg-pill" data-val="9:16_smart">9:16 Face Focus</button>
                 <button class="seg-pill" data-val="9:16_blur">9:16 Blurred BG</button>
                 <button class="seg-pill" data-val="9:16_crop">9:16 Center</button>
+                <button class="seg-pill" data-val="4:5">4:5 Portrait</button>
                 <button class="seg-pill" data-val="16:9">16:9 Original</button>
                 <button class="seg-pill" data-val="1:1">1:1 Square</button>
               </div>
@@ -253,8 +258,14 @@
             </div>
 
             <div class="flex-row" style="justify-content:space-between;">
-              <span class="badge" id="capAudioStatus">Audio: Original video track</span>
-              <button class="btn btn-sm" id="btnClearCapAudio" hidden>Use Original Audio</button>
+              <div class="flex-row" style="gap:6px; flex-wrap:wrap;">
+                <span class="badge" id="capAudioStatus">Audio: Original video track</span>
+                <span class="badge badge-green" id="capOutputBadge" hidden>Previewing Captioned MP4</span>
+              </div>
+              <div class="flex-row" style="gap:6px;">
+                <button class="btn btn-sm" id="btnCapBackSource" type="button" hidden>&#8634; Edit Source</button>
+                <button class="btn btn-sm" id="btnClearCapAudio" hidden>Use Original Audio</button>
+              </div>
             </div>
 
             <div id="capUploadBar" hidden class="upload-progress">
@@ -365,6 +376,10 @@
 
             <div class="flex-row" style="flex-wrap:wrap;">
               <button class="btn" id="btnTranscribeCap" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>Extract Words</button>
+              <label class="btn" style="cursor:pointer;" title="Import existing .srt captions into the Word Editor">
+                Import SRT
+                <input type="file" id="capSrtUpload" accept=".srt" hidden />
+              </label>
               <button class="btn" id="btnExportSrt" title="Download edited .srt subtitles">SRT</button>
               <button class="btn" id="btnExportVtt" title="Download edited .vtt subtitles">VTT</button>
               <button class="btn" id="btnExportAss" title="Download styled .ass subtitles for DaVinci / Premiere / VLC">ASS</button>
@@ -483,13 +498,21 @@
             <summary>Optional: Paste Custom Line-by-Line Script or Upload Voiceover</summary>
             <div style="margin-top:10px; display:flex; flex-direction:column; gap:10px;">
               <textarea id="animScript" placeholder="Leave blank to auto-generate from your prompt, or write one sentence per scene..."></textarea>
-              <div class="flex-row">
+              <div class="flex-row" style="flex-wrap:wrap; gap:8px;">
                 <label class="btn btn-sm" style="cursor:pointer;">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>
                   Upload Custom Voiceover
                   <input type="file" id="animAudioUpload" accept="audio/*" hidden />
                 </label>
                 <span class="badge" id="animCustomAudioBadge">Using Free Edge TTS</span>
+                <button class="btn btn-sm" id="btnClearAnimAudio" type="button" hidden>Use Edge TTS</button>
+              </div>
+              <div id="animUploadBar" hidden class="upload-progress">
+                <div class="flex-row" style="justify-content:space-between; font-size:11.5px;">
+                  <span id="animUploadLbl">Uploading voiceover...</span>
+                  <span id="animUploadPct" style="color:var(--accent); font-weight:700;">0%</span>
+                </div>
+                <div class="bar-bg"><div class="bar-fg" id="animUploadFill" style="width:0%;"></div></div>
               </div>
             </div>
           </details>
@@ -608,6 +631,18 @@
               <input class="grow" type="range" id="animScrub" min="0" max="10" step="0.05" value="0" />
             </div>
             <div style="font-size:11px; color:var(--dim); text-align:right;">Shortcuts: Space play/pause &middot; &larr;/&rarr; step scene &middot; Esc close modal</div>
+            <div id="animOutputCard" class="output-card" hidden>
+              <div class="card-title">
+                <span>Rendered Final MP4</span>
+                <span class="badge badge-green" id="animOutputMeta">Ready</span>
+              </div>
+              <video id="animOutputPlayer" controls playsinline style="width:100%; max-height:360px; background:#040406; border-radius:10px;"></video>
+              <div class="flex-row" style="flex-wrap:wrap; gap:6px;">
+                <a class="btn btn-sm btn-primary" id="animOutputDlMp4" href="#" download target="_blank" style="flex:1; text-decoration:none;">&#8595; Download MP4</a>
+                <a class="btn btn-sm" id="animOutputDlSrt" href="#" download target="_blank" hidden style="text-decoration:none;">SRT</a>
+                <button class="btn btn-sm" id="btnAnimSendCaptions" type="button">Edit Captions</button>
+              </div>
+            </div>
           </div>
 
           <div class="card">
