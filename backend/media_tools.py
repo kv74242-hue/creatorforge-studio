@@ -693,7 +693,11 @@ def generate_ass_captions(
         if ass_pr:
             cfg["primary_color"] = ass_pr
     scale_y = play_res_y / 1920.0
-    font_size = max(34, int(round(cfg["font_size"] * (0.78 if play_res_x > play_res_y else 1.0))))
+    scale_res = min(play_res_x / 1080.0, 1.0) if play_res_y >= play_res_x else min(play_res_y / 1080.0, 1.0)
+    font_size = max(24, int(round(cfg["font_size"] * scale_res * (0.78 if play_res_x > play_res_y else 1.0))))
+    margin_lr = max(24, int(round(50 * (play_res_x / 1080.0))))
+    outline_px = max(2, int(round(cfg["outline"] * scale_res)))
+    shadow_px = max(1, int(round(cfg["shadow"] * scale_res)))
     margin_v = int(round(cfg["margin_v"] * scale_y))
     if overrides and overrides.get("y_pct") is not None:
         yp = max(5.0, min(88.0, float(overrides["y_pct"])))
@@ -718,12 +722,12 @@ Title: CreatorForge Captions
 ScriptType: v4.00+
 PlayResX: {play_res_x}
 PlayResY: {play_res_y}
-WrapStyle: 2
+WrapStyle: 0
 ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,{font_name},{font_size},{cfg['primary_color']},{cfg['highlight_color']},{cfg['outline_color']},{cfg['back_color']},-1,0,0,0,100,100,1,0,1,{cfg['outline']},{cfg['shadow']},2,50,50,{margin_v},1
+Style: Default,{font_name},{font_size},{cfg['primary_color']},{cfg['highlight_color']},{cfg['outline_color']},{cfg['back_color']},-1,0,0,0,100,100,1,0,1,{outline_px},{shadow_px},2,{margin_lr},{margin_lr},{margin_v},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

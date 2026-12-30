@@ -1454,7 +1454,7 @@ if ($("btnExportAss")) {
         lines.push(`Dialogue: 0,${toAssTs(st)},${toAssTs(en)},Default,,0,0,0,,${parts.join(" ")}`);
       }
     }
-    const header = `[Script Info]\nTitle: CreatorForge Animated Captions\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,${font},${size},&H00ECF3F6,${assHi},&H000B0A0A,&HB0000000,-1,0,0,0,100,100,1,0,1,8,3,2,50,50,${marginV},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
+    const header = `[Script Info]\nTitle: CreatorForge Animated Captions\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,${font},${size},&H00ECF3F6,${assHi},&H000B0A0A,&HB0000000,-1,0,0,0,100,100,1,0,1,8,3,2,50,50,${marginV},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
     const blob = new Blob([header + lines.join("\n") + "\n"], { type: "text/x-ssa" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);

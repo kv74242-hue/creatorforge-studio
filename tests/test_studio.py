@@ -888,6 +888,21 @@ class CreatorForgeTests(unittest.TestCase):
         finally:
             tmp.unlink(missing_ok=True)
 
+    def test_ass_captions_scale_properly_for_540x960_and_wrap(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            p_ass = generate_ass_captions(
+                [{"word": "CreatorForge", "start": 0.0, "end": 0.6}, {"word": "Sync", "start": 0.6, "end": 1.0}],
+                1.2,
+                Path(td) / "small.ass",
+                preset_id="volt_cinema",
+                play_res_x=540,
+                play_res_y=960,
+            )
+            txt = p_ass.read_text(encoding="utf-8")
+            self.assertIn("WrapStyle: 0", txt)
+            # 76 * (540/1080) = 38px (NOT unscaled 76px!)
+            self.assertIn(",38,", txt)
+
 
 if __name__ == "__main__":
     unittest.main()

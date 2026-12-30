@@ -711,7 +711,7 @@ def _build_scene_image_query(line: str, idx: int, topic_low: str) -> tuple[str, 
     # Pinpoint curated unique queries for Japan topics
     if re.search(r"\b(japan|samurai|kyoto|shogun|tokyo)\b", topic_low):
         jp_pool = [
-            "Mount Fuji sunrise|Kinkaku-ji Kyoto",
+            "Mount Fuji Kawaguchiko|Lake Kawaguchi Fuji",
             "Samurai armor|Himeji Castle",
             "Fushimi Inari-taisha|Torii gate Kyoto",
             "Tokyo skyline night|Shinkansen bullet train",
@@ -1506,7 +1506,7 @@ def compile_storyboard(
                     elif re.search(r"\b(roman|rome|caesar|augustus|colosseum)\b", topic_low):
                         alt_pool = ["Colosseum", "Roman Forum", "Pantheon Rome", "Pont du Gard", "Appian Way", "Hagia Sophia", "Arch of Constantine"]
                     elif re.search(r"\b(japan|samurai|kyoto|shogun|tokyo)\b", topic_low):
-                        alt_pool = ["Mount Fuji sunrise", "Samurai armor", "Fushimi Inari-taisha", "Himeji Castle", "Tokyo skyline night", "Kinkaku-ji Kyoto"]
+                        alt_pool = ["Mount Fuji Kawaguchiko", "Samurai armor", "Fushimi Inari-taisha", "Himeji Castle", "Tokyo skyline night", "Kinkaku-ji Kyoto"]
                     else:
                         alt_pool = ["Historical world map", "Ancient manuscript", "Maritime sailing ship", "Historic stone fortress", "Earth from space NASA", "Sunset skyline aerial"]
                     fresh = [a for a in alt_pool if a.lower() not in seen_doc_queries]
