@@ -691,6 +691,34 @@ def _build_scene_image_query(line: str, idx: int, topic_low: str) -> tuple[str, 
         if re.search(r"\b(stopping one battle|1526 rewrites)\b", low):
             return "Historical map of India 1600|Mughal Empire map 1526|Red Fort Delhi ramparts", ai_prompt, motion
 
+    # Pinpoint curated unique queries for Vikings / Norse topics
+    if re.search(r"\b(vikings?|norse|vinland|leif erikson|longship|anse aux meadows)\b", topic_low):
+        if re.search(r"\b(longship|ships?|atlantic|sailed|crossed|ocean|icy)\b", low):
+            return "Viking ship|Oseberg ship|Norwegian fjord", ai_prompt, motion
+        if re.search(r"\b(settlement|meadows|anse|village|houses?|colony|linked)\b", low):
+            return "L'Anse aux Meadows|Viking ring fortress|Borg Viking Museum", ai_prompt, motion
+        if re.search(r"\b(map|europe|america|columbus|routes?|trade)\b", low):
+            return "Viking expansion map|Vinland Map|Medieval nautical chart", ai_prompt, motion
+        viking_pool = [
+            "Viking ship|Norwegian fjord",
+            "Oseberg ship|Viking Age",
+            "L'Anse aux Meadows|Newfoundland coast",
+            "Runestone|Norse mythology",
+            "Borg Viking Museum|Norwegian coast",
+        ]
+        return viking_pool[idx % len(viking_pool)], ai_prompt, motion
+
+    # Pinpoint curated unique queries for Japan topics
+    if re.search(r"\b(japan|samurai|kyoto|shogun|tokyo)\b", topic_low):
+        jp_pool = [
+            "Mount Fuji sunrise|Kinkaku-ji Kyoto",
+            "Samurai armor|Himeji Castle",
+            "Fushimi Inari-taisha|Torii gate Kyoto",
+            "Tokyo skyline night|Shinkansen bullet train",
+            "Edo period map Japan|Arashiyama bamboo grove",
+        ]
+        return jp_pool[idx % len(jp_pool)], ai_prompt, motion
+
     # Pinpoint curated unique queries for Roman Empire topics
     if re.search(r"\b(roman|rome|caesar|augustus|colosseum|byzantine)\b", topic_low):
         rome_pool = [
@@ -757,28 +785,33 @@ def _build_scene_image_query(line: str, idx: int, topic_low: str) -> tuple[str, 
     if "1776 rewrites" in low:
         return "Declaration of Independence painting Trumbull|Independence Hall Philadelphia sunset", ai_prompt, motion
 
-    # Universal topic-anchored keyword extraction for ANY other topic
+    # Universal topic-anchored keyword extraction for ANY other topic (avoid generic verbs & repeated photos!)
     stop = {
         "the", "and", "that", "with", "from", "into", "about", "what", "when", "where",
         "would", "could", "should", "never", "still", "every", "turns", "their", "there",
         "inside", "across", "along", "behind", "through", "before", "after", "really",
         "imagine", "first", "instead", "today", "tomorrow", "completely", "forever",
-        "seconds", "minutes", "hours", "years", "people", "world", "things", "something",
+        "seconds", "minutes", "hours", "years", "year", "people", "world", "things", "something",
         "wait", "global", "history", "shifts", "split", "second", "classic", "iconic",
         "strategic", "major", "rival", "alternate", "rewrites", "centuries", "everyday",
         "life", "earth", "busy", "modern", "entire", "local", "prosperous", "didn", "existed",
         "exist", "fell", "fall", "without", "happens", "happened", "live", "trace", "balance",
+        "stayed", "stay", "have", "been", "were", "they", "them", "this", "these", "those",
+        "around", "called", "linked", "became", "come", "came", "went", "made", "make",
+        "thousand", "hundred", "million", "billion", "crossed", "left", "kept", "keep",
     }
     topic_toks = [w for w in re.sub(r"[^\w\s]", " ", topic_low).split() if len(w) > 3 and w not in stop]
-    anchor = " ".join(topic_toks[:2])
-    toks = [w for w in re.sub(r"[^\w\s]", " ", line).split() if len(w) > 3 and w.lower() not in stop and w.lower() not in topic_toks[:2]]
-    if anchor and toks:
-        primary = f"{anchor} {' '.join(toks[:2])}"
-    elif toks:
-        primary = " ".join(toks[:4])
+    anchor = topic_toks[0] if topic_toks else ""
+    line_clean = re.sub(r"[^\w\s']", " ", line)
+    proper = [w for w in line_clean.split() if len(w) > 3 and w[0].isupper() and w.lower() not in stop and w.lower() != anchor]
+    toks = [w for w in line_clean.split() if len(w) > 3 and w.lower() not in stop and w.lower() != anchor]
+    picked = list(dict.fromkeys((proper[:2] + toks[:3])))[:3]
+    if picked:
+        primary = " ".join(picked[:2]) if len(picked) >= 2 else picked[0]
+        secondary = f"{anchor} {picked[0]}" if anchor else picked[0]
     else:
-        primary = anchor or topic_low[:40]
-    secondary = anchor or (" ".join(toks[:2]) if toks else primary)
+        primary = " ".join(topic_toks[:2]) or topic_low[:40]
+        secondary = anchor or primary
     return f"{primary}|{secondary}", ai_prompt, motion
 
 

@@ -233,7 +233,9 @@ export function renderKineticScene(ctx, W, H, scene, localT, progress) {
   }
 
   const narrStr = scene.narration || "";
-  const numMatch = narrStr.match(/\$?\d+(?:[.,]\d+)?%?(?:\s*(?:m\/s|km\/s|dB|Hz|years?|million|billion))?/i);
+  const cleanedForStat = narrStr.replace(/^\s*(?:fact|number|reason|rule|step|myth|tip)\s*#?\d+\s*[:.)\-–—]\s*/i, "");
+  const numMatch = cleanedForStat.match(/\$?\d+(?:[.,]\d+)?(?:\s*(?:%|×|x\b|°[CF]|m\/s²?|km\/s|km\b|mph|min(?:utes?)?\b|dB|Hz|years?|million(?:\s+km)?|billion))/i)
+    || cleanedForStat.match(/\$?\d+(?:[.,]\d+)?%/i);
   const autoTag = isBlackHole ? "EVENT HORIZON" : (isWaveCancel ? "0 dB WAVE CANCEL" : (isHistory ? (scene.background === "heritage_monument" ? "HERITAGE SHIFT" : (numMatch ? numMatch[0].toUpperCase() : "ALTERNATE TIMELINE")) : (isTechAI ? "NEURAL PIPELINE" : (numMatch ? numMatch[0].toUpperCase() : ["KEY INSIGHT", "CORE FORCE", "CHAIN REACTION", "REAL PHYSICS"][scIdx % 4]))));
   const cardBadge = (scene.callout || autoTag).trim().slice(0, 24);
   if (cardBadge) {

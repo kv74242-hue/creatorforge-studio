@@ -140,7 +140,7 @@ export function buildUsaMonarchySet(eng, h) {
   piv.add(arm, blade); eng.setGroup.add(piv);
 
   const lockBadge = new THREE.Mesh(makeBevelBox(1.9, 0.56, 0.08, 0.02), makeLabelMat(THREE, makeCanvasTex, "KINGS KEEP POWER", "#0f172a", "#facc15", "#f59e0b", 320, 88, 34));
-  lockBadge.position.set(0, 2.92, -1.55); eng.setGroup.add(lockBadge);
+  lockBadge.position.set(0, 3.32, -1.55); eng.setGroup.add(lockBadge);
 
   // Bouncing giant golden crown dropping cleanly onto the hero's head!
   const crown = new THREE.Group();
@@ -332,16 +332,16 @@ export function buildUsaCultureSet(eng, h) {
   addStudioFloor(eng, THREE, 0x1e1b4b, "#312e81", makeCanvasTex);
 
   const label = new THREE.Mesh(makeBevelBox(2.55, 0.56, 0.08, 0.02), makeLabelMat(THREE, makeCanvasTex, "NO HOLLYWOOD", "#1e1b4b", "#f472b6", "#facc15", 340, 88, 36));
-  label.position.set(0, 2.95, -2.0); eng.setGroup.add(label);
+  label.position.set(0, 3.42, -2.0); eng.setGroup.add(label);
 
   // Giant bouncing cinema film reel & vinyl record
   const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.40, 0.14, 24), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.78, roughness: 0.25 }));
-  reel.rotation.x = Math.PI / 2; reel.position.set(-0.62, 2.5, -0.95); eng.setGroup.add(reel);
+  reel.rotation.x = Math.PI / 2; reel.position.set(-0.62, 2.25, -0.95); eng.setGroup.add(reel);
   const vinyl = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.04, 28), new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.22, metalness: 0.5 }));
-  vinyl.rotation.x = Math.PI / 2; vinyl.position.set(0.62, 2.8, -0.95); eng.setGroup.add(vinyl);
+  vinyl.rotation.x = Math.PI / 2; vinyl.position.set(0.62, 2.35, -0.95); eng.setGroup.add(vinyl);
   const vDot = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 16), new THREE.MeshStandardMaterial({ color: 0xf43f5e }));
   vDot.rotation.x = Math.PI / 2; vinyl.add(vDot);
-  eng.animObjs.push({ kind: "physBounceRoll", items: [{ obj: reel, bx: -0.62, by: 2.5, dx: -0.22, r: 0.40, startP: 0.14 }, { obj: vinyl, bx: 0.62, by: 2.8, dx: 0.22, r: 0.38, startP: 0.28 }] });
+  eng.animObjs.push({ kind: "physBounceRoll", items: [{ obj: reel, bx: -0.62, by: 2.25, dx: -0.22, r: 0.40, startP: 0.14 }, { obj: vinyl, bx: 0.62, by: 2.35, dx: 0.22, r: 0.38, startP: 0.28 }] });
 }
 
 // 10. S10: US Dollar Collapse — Giant Damped Brass Balance Scale Tips Violently!
