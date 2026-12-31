@@ -432,6 +432,8 @@ def _execute_render_animation_job(
                 out_h=out_h,
                 fps=fps,
                 add_captions=add_captions,
+                caption_preset=caption_preset,
+                caption_overrides=caption_overrides,
                 music_bed=music_bed,
                 server_port=server_port,
                 work_dir=work_dir,

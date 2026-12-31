@@ -114,6 +114,18 @@ function chunkWords(words, maxPerChunk = 3) {
   return chunks;
 }
 
+// Caption style presets mirrored from backend so user choice applies natively inside V4 Chromium compositor
+const CAP_PRESETS = {
+  volt_cinema: { accent: "#d7ff3e", ink: "#0a0a0b", upper: true, perChunk: 3, fontCls: "font-display" },
+  hormozi: { accent: "#ffe500", ink: "#0a0a0b", upper: true, perChunk: 3, fontCls: "font-display" },
+  editorial_serif: { accent: "#d7ff3e", ink: "#0c0c0e", upper: false, perChunk: 4, fontCls: "font-serif" },
+  rick: { accent: "#00d4ff", ink: "#050709", upper: true, perChunk: 3, fontCls: "font-display" },
+  zachd: { accent: "#55aaff", ink: "#050709", upper: false, perChunk: 3, fontCls: "font-display" },
+  neon: { accent: "#00f0ff", ink: "#0c0614", upper: true, perChunk: 2, fontCls: "font-display" },
+  minimal: { accent: "#ffffff", ink: "#0b0c0e", upper: false, perChunk: 4, fontCls: "font-mono" },
+  rick_center: { accent: "#ffffff", ink: "#0a0a0b", upper: false, perChunk: 2, fontCls: "font-display" },
+};
+
 class MotionV3Engine {
   constructor(stage) {
     this.stage = stage;
@@ -121,9 +133,12 @@ class MotionV3Engine {
     this.W = 1080;
     this.H = 1920;
     this.D = 1080;
+    this.isLand = false;
     this.chunks = [];
     this.particles = [];
     this.scenes = [];
+    this.capCfg = CAP_PRESETS.volt_cinema;
+    this.words = [];
   }
 
   init(sb, w, h) {
@@ -131,8 +146,17 @@ class MotionV3Engine {
     this.W = w || 1080;
     this.H = h || 1920;
     this.D = Math.min(this.W, this.H);
+    this.isLand = this.W > this.H * 1.15;
     this.scenes = Array.isArray(sb.scenes) ? sb.scenes : [];
-    this.chunks = chunkWords(sb.words || [], this.H > this.W ? 3 : 4);
+    const presetKey = String(sb.caption_preset || "volt_cinema");
+    const baseCfg = { ...(CAP_PRESETS[presetKey] || CAP_PRESETS.volt_cinema) };
+    const ovr = sb.caption_overrides || {};
+    if (ovr.highlight_hex && /^#[0-9a-f]{6}$/i.test(ovr.highlight_hex)) baseCfg.accent = ovr.highlight_hex;
+    if (typeof ovr.uppercase === "boolean") baseCfg.upper = ovr.uppercase;
+    if (Number(ovr.words_per_chunk) >= 1 && Number(ovr.words_per_chunk) <= 5) baseCfg.perChunk = Number(ovr.words_per_chunk);
+    this.capCfg = baseCfg;
+    this.words = Array.isArray(sb.words) ? sb.words : [];
+    this.chunks = chunkWords(this.words, this.isLand ? Math.max(4, baseCfg.perChunk) : baseCfg.perChunk);
     this.totalDur = Math.max(1.0, Number(sb.duration || 10));
     this.showCaptions = sb.show_captions !== false;
 
@@ -155,12 +179,14 @@ class MotionV3Engine {
       });
     }
 
-    // Assign crisp dynamic archetypes so consecutive scenes NEVER repeat the same layout
-    const pool = ["doc_collage", "dossier_highlight", "split_compare", "timeline_route", "big_stat_counter"];
+    // Assign crisp dynamic archetypes (10 total!) so consecutive scenes NEVER repeat
+    const pool = ["doc_collage", "dossier_highlight", "timeline_route", "split_compare", "quote_cinematic", "checklist_reveal", "chapter_flip", "big_stat_counter"];
     let lastTpl = "";
+    const usedTpls = new Set();
     this.scenes.forEach((sc, idx) => {
       if (sc.v3_template) {
         lastTpl = sc.v3_template;
+        usedTpls.add(lastTpl);
         return;
       }
       const txt = stripFactPrefix(sc.narration || sc.text || "");
@@ -171,24 +197,23 @@ class MotionV3Engine {
         tpl = "hook_slam";
       } else if (idx === this.scenes.length - 1 && this.scenes.length >= 4) {
         tpl = "finale_punch";
-      } else if (hasStat && lastTpl !== "big_stat_counter") {
-        tpl = "big_stat_counter";
-      } else if (imgs.length >= 2 && idx % 2 === 1 && lastTpl !== "split_compare") {
-        tpl = "split_compare";
-      } else if (imgs.length >= 2 && lastTpl !== "doc_collage") {
-        tpl = "doc_collage";
-      } else if (/\b(vs|versus|compare|instead|but|however|while|unlike|myth|truth|actually)\b/i.test(txt) && lastTpl !== "split_compare") {
-        tpl = "split_compare";
-      } else if (/\b(first|then|next|travel|path|route|year|century|km|miles|steps?|phase|timeline|history|map)\b/i.test(txt) && lastTpl !== "timeline_route") {
-        tpl = "timeline_route";
-      } else if (/\b(secret|hidden|truth|shocking|proof|fact|scientist|discovered|report|study|banned|myth)\b/i.test(txt) && lastTpl !== "dossier_highlight") {
-        tpl = "dossier_highlight";
       } else {
-        const cand = pool.filter((p) => p !== lastTpl && (p !== "big_stat_counter" || hasStat));
-        tpl = cand[idx % cand.length] || "doc_collage";
+        const pref = [];
+        if (hasStat) pref.push("big_stat_counter");
+        if (/\b(three|3|rules?|reasons?|steps?|tips?|ways?|things?|secrets?)\b/i.test(txt)) pref.push("checklist_reveal");
+        if (/\b(quote|said|told|truth is|realize|remember|lesson|turns out)\b/i.test(txt)) pref.push("quote_cinematic");
+        if (/\b(secret|hidden|proof|fact|scientist|discovered|report|study|banned|concrete|verified)\b/i.test(txt)) pref.push("dossier_highlight");
+        if (/\b(first|then|next|travel|path|route|year|century|km|miles|timeline|history|map|spread|roads?)\b/i.test(txt)) pref.push("timeline_route");
+        if (/\b(vs|versus|compare|instead|but|however|while|unlike|modern|ancient|today|then|now)\b/i.test(txt)) pref.push("split_compare");
+        if (idx === Math.floor(this.scenes.length / 2) && this.scenes.length >= 6) pref.push("chapter_flip");
+        if (imgs.length >= 2) pref.push("doc_collage");
+        const cand = [...pref, ...pool].filter((p) => p !== lastTpl && (p !== "big_stat_counter" || hasStat));
+        const unused = cand.filter((p) => !usedTpls.has(p));
+        tpl = unused[0] || cand[0] || "doc_collage";
       }
       sc.v3_template = tpl;
       lastTpl = tpl;
+      usedTpls.add(tpl);
     });
 
     this.stage.style.width = `${this.W}px`;
@@ -408,47 +433,48 @@ class MotionV3Engine {
       `;
     }
 
+    const isL = this.isLand;
     return `
       <!-- Top Kinetic Editorial Title -->
-      <div style="position:absolute;left:${D * 0.07}px;right:${D * 0.07}px;top:14%;z-index:35;
+      <div style="position:absolute;left:${isL ? "5%" : `${D * 0.07}px`};right:${isL ? "54%" : `${D * 0.07}px`};top:${isL ? "22%" : "14%"};z-index:35;
         transform:translateY(${((1 - s1) * -32).toFixed(1)}px);opacity:${clamp(localT / 0.22).toFixed(3)};">
         <div style="display:inline-flex;align-items:center;gap:10px;padding:${D * 0.008}px ${D * 0.02}px;background:${th.accent};color:${th.ink};margin-bottom:${D * 0.014}px;transform:skewX(-6deg);">
           <span class="font-mono" style="font-size:${D * 0.022}px;font-weight:900;letter-spacing:0.12em;">${escapeHtml(callout)}</span>
         </div>
-        <div class="font-display" style="font-size:${D * 0.088}px;line-height:0.96;color:#fff;text-shadow:0 8px 30px rgba(0,0,0,0.9);">${escapeHtml(headline)}</div>
+        <div class="font-display" style="font-size:${isL ? D * 0.082 : D * 0.088}px;line-height:0.96;color:#fff;text-shadow:0 8px 30px rgba(0,0,0,0.9);">${escapeHtml(headline)}</div>
       </div>
 
-      <!-- Layered Polaroid Card A (left, tilted 3D) -->
-      <div style="position:absolute;left:${D * 0.06}px;top:29%;width:${D * 0.62}px;padding:${D * 0.018}px ${D * 0.018}px ${D * 0.056}px;
+      <!-- Layered Polaroid Card A -->
+      <div style="position:absolute;left:${isL ? "46%" : `${D * 0.06}px`};top:${isL ? "18%" : "29%"};width:${isL ? `${D * 0.44}px` : `${D * 0.62}px`};padding:${D * 0.016}px ${D * 0.016}px ${D * 0.048}px;
         background:${th.paper};border-radius:4px;
         box-shadow:0 ${D * 0.036}px ${D * 0.07}px rgba(0,0,0,0.82);
-        transform:perspective(1100px) rotateY(${(9 - prog * 5).toFixed(1)}deg) rotate(${(-5.5 + prog * 2.2).toFixed(2)}deg) translateX(${((1 - s1) * -260).toFixed(1)}px) translateY(${drift.toFixed(1)}px);
+        transform:perspective(1100px) rotateY(${(9 - prog * 5).toFixed(1)}deg) rotate(${(-5.5 + prog * 2.2).toFixed(2)}deg) translateX(${((1 - s1) * -220).toFixed(1)}px) translateY(${drift.toFixed(1)}px);
         z-index:22;">
-        <!-- Masking tape strip -->
-        <div style="position:absolute;top:-18px;left:34%;width:32%;height:34px;background:rgba(248,236,164,0.78);box-shadow:0 2px 8px rgba(0,0,0,0.2);transform:rotate(-5deg);"></div>
-        <div style="width:100%;aspect-ratio:4/4.3;overflow:hidden;background:#111;">
+        <div style="position:absolute;top:-16px;left:34%;width:32%;height:30px;background:rgba(248,236,164,0.78);box-shadow:0 2px 8px rgba(0,0,0,0.2);transform:rotate(-5deg);"></div>
+        <div style="width:100%;aspect-ratio:4/3.8;overflow:hidden;background:#111;">
           ${imgA ? `<img src="${imgA}" style="width:100%;height:100%;object-fit:cover;transform:scale(${(1.04 + prog * 0.14).toFixed(3)});filter:contrast(1.12) saturate(1.14);" />` : ""}
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:${D * 0.014}px;">
-          <span class="font-mono" style="font-size:${D * 0.019}px;font-weight:800;color:${th.ink};">FIG. ${idx + 1}.A</span>
-          <span class="font-mono" style="font-size:${D * 0.018}px;font-weight:700;color:#555;">VERIFIED SOURCE</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:${D * 0.012}px;">
+          <span class="font-mono" style="font-size:${D * 0.018}px;font-weight:800;color:${th.ink};">FIG. ${idx + 1}.A</span>
+          <span class="font-mono" style="font-size:${D * 0.017}px;font-weight:700;color:#555;">VERIFIED SOURCE</span>
         </div>
       </div>
 
-      <!-- Layered Polaroid Card B (right overlapping!) -->
-      <div style="position:absolute;right:${D * 0.055}px;top:43%;width:${D * 0.48}px;padding:${D * 0.015}px ${D * 0.015}px ${D * 0.048}px;
+      <!-- Layered Polaroid Card B -->
+      <div style="position:absolute;right:${isL ? "4%" : `${D * 0.055}px`};top:${isL ? "27%" : "43%"};width:${isL ? `${D * 0.36}px` : `${D * 0.48}px`};padding:${D * 0.014}px ${D * 0.014}px ${D * 0.042}px;
         background:${th.paper};border-radius:4px;
         box-shadow:0 ${D * 0.04}px ${D * 0.08}px rgba(0,0,0,0.88);
-        transform:perspective(1100px) rotateY(${(-10 + prog * 4).toFixed(1)}deg) rotate(${(6.5 - prog * 2.5).toFixed(2)}deg) translateX(${((1 - s2) * 280).toFixed(1)}px) translateY(${(-drift * 0.8).toFixed(1)}px);
+        transform:perspective(1100px) rotateY(${(-10 + prog * 4).toFixed(1)}deg) rotate(${(6.5 - prog * 2.5).toFixed(2)}deg) translateX(${((1 - s2) * 240).toFixed(1)}px) translateY(${(-drift * 0.8).toFixed(1)}px);
         z-index:26;">
-        <div style="position:absolute;top:-16px;right:20%;width:34%;height:30px;background:rgba(215,255,62,0.72);transform:rotate(9deg);"></div>
-        <div style="width:100%;aspect-ratio:4/3.6;overflow:hidden;background:#111;">
+        <div style="position:absolute;top:-14px;right:20%;width:34%;height:26px;background:rgba(215,255,62,0.72);transform:rotate(9deg);"></div>
+        <div style="width:100%;aspect-ratio:4/3.5;overflow:hidden;background:#111;">
           ${imgB ? `<img src="${imgB}" style="width:100%;height:100%;object-fit:cover;transform:scale(${(1.16 - prog * 0.12).toFixed(3)});filter:contrast(1.15) saturate(1.18);" />` : ""}
         </div>
-        <div class="font-mono" style="margin-top:${D * 0.011}px;font-size:${D * 0.018}px;font-weight:900;color:${th.danger};text-align:center;">DETAIL ZOOM // +240%</div>
+        <div class="font-mono" style="margin-top:${D * 0.01}px;font-size:${D * 0.017}px;font-weight:900;color:${th.danger};text-align:center;">DETAIL ZOOM // +240%</div>
       </div>
 
-      <!-- Hand-drawn Animated SVG Red/Volt Marker Circle + Connecting Arrow -->
+      <!-- Hand-drawn Animated SVG Marker Circle + Connecting Arrow (portrait focal overlay) -->
+      ${isL ? "" : `
       <svg viewBox="0 0 1080 1920" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:34;">
         <ellipse cx="420" cy="790" rx="225" ry="165" fill="none" stroke="${th.accent}" stroke-width="9" stroke-linecap="round"
           stroke-dasharray="${circLen}" stroke-dashoffset="${(circLen * (1 - easeOutCubic(draw))).toFixed(1)}"
@@ -457,7 +483,7 @@ class MotionV3Engine {
           stroke-dasharray="${arrowLen}" stroke-dashoffset="${(arrowLen * (1 - easeOutCubic(clamp((localT - 0.65) / 0.45)))).toFixed(1)}" />
         <path d="M 758 815 L 780 852 L 808 820" fill="none" stroke="${th.danger}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"
           opacity="${clamp((localT - 0.95) / 0.15).toFixed(2)}" />
-      </svg>
+      </svg>`}
     `;
   }
 
@@ -469,55 +495,123 @@ class MotionV3Engine {
     const displayVal = formatCounter(stat, rollFrac);
     const label = extractHeadline(raw, 4);
     const enter = easeSpring(localT / 0.55);
+    const isThermal = /°[CF]|\b(degrees?|heat|hot|hotter|boil|melt|plasma|fire|temp)\b/i.test(raw);
+    const isSpeed = /km\/h|mi\/h|mph|m\/s|\b(speed|fast|faster|bullet|race|racing|velocity|hypersonic)\b/i.test(raw);
+    const isDistance = /\b(km|miles?|light[- ]?years?|distance|across|far|orbit)\b/i.test(raw) && !isSpeed;
+    const rawUnit = String(stat.unit || "").replace(/\bMILLION\s*/i, "").replace(/\bBILLION\s*/i, "").replace(/\bTHOUSAND\s*/i, "").trim();
+    const metricLabel = rawUnit || (isThermal ? "DEGREES" : (isDistance ? "DISTANCE" : (sc.callout || "KEY METRIC").toUpperCase()));
+    const numFont = displayVal.length > 9 ? D * 0.112 : displayVal.length > 6 ? D * 0.14 : D * 0.175;
 
-    const ringR = 175;
-    const ringC = 2 * Math.PI * ringR;
-    const pctRing = stat.unit === "%" ? clamp(stat.val / 100) : clamp(0.68 + 0.25 * Math.sin(idx + 1));
-    const ringOffset = ringC * (1 - pctRing * rollFrac);
-
-    // 5 animated vertical bars below
-    const barHeights = [0.28, 0.44, 0.61, 0.78, 1.0];
+    // Seed bars deterministically from narration length & stat value so every chart looks distinct
+    const seedVal = Math.max(1, Math.round(stat.val) + raw.length * 7);
+    const barHeights = [0.22 + ((seedVal % 11) / 100), 0.36 + ((seedVal % 17) / 100), 0.50 + ((seedVal % 15) / 100), 0.68 + ((seedVal % 13) / 100), 1.0];
     const barsHtml = barHeights
       .map((bh, bi) => {
         const bProg = easeSpring((localT - 0.16 - bi * 0.07) / 0.55);
-        const hPct = Math.round(bh * 100 * bProg);
+        const hPct = Math.round(clamp(bh, 0.14, 1.0) * 100 * bProg);
         const isLast = bi === barHeights.length - 1;
         return `<div style="flex:1;height:100%;display:flex;align-items:flex-end;">
           <div style="width:100%;height:${hPct}%;border-radius:10px 10px 3px 3px;
-            background:${isLast ? `linear-gradient(180deg, ${th.accent}, ${th.accent2})` : "rgba(255,255,255,0.2)"};
+            background:${isLast ? `linear-gradient(180deg, ${th.accent}, ${th.accent2})` : "rgba(255,255,255,0.22)"};
             box-shadow:${isLast ? `0 0 28px ${th.accent}77` : "none"};"></div>
         </div>`;
       })
       .join("");
 
-    const numFont = displayVal.length > 9 ? D * 0.118 : displayVal.length > 6 ? D * 0.148 : D * 0.185;
+    // Specialized top visual module based on actual metric type!
+    let topViz = "";
+    if (isSpeed) {
+      const sweepDeg = lerp(-125, 110, rollFrac);
+      topViz = `
+        <svg viewBox="0 0 420 260" style="width:${D * 0.78}px;height:${D * 0.48}px;overflow:visible;">
+          <defs><linearGradient id="spdG" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="${th.accent2}"/><stop offset="100%" stop-color="${th.accent}"/></linearGradient></defs>
+          <path d="M 48 220 A 162 162 0 1 1 372 220" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="26" stroke-linecap="round"/>
+          <path d="M 48 220 A 162 162 0 1 1 372 220" fill="none" stroke="url(#spdG)" stroke-width="26" stroke-linecap="round"
+            stroke-dasharray="620" stroke-dashoffset="${(620 * (1 - rollFrac * 0.92)).toFixed(1)}" style="filter:drop-shadow(0 0 16px ${th.accent}aa);"/>
+          <g transform="translate(210,210) rotate(${sweepDeg.toFixed(1)})">
+            <line x1="0" y1="0" x2="0" y2="-134" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+            <circle r="18" fill="${th.accent}" stroke="#090b0e" stroke-width="5"/>
+          </g>
+        </svg>
+        <div style="margin-top:-${D * 0.03}px;text-align:center;">
+          <div class="font-mono" style="font-size:${D * 0.025}px;font-weight:900;letter-spacing:0.16em;color:${th.accent2};">VELOCITY // ${escapeHtml(metricLabel)}</div>
+          <div class="font-display" style="font-size:${numFont}px;line-height:0.96;color:${th.accent};text-shadow:0 0 36px ${th.accent}66;">${escapeHtml(displayVal)}</div>
+        </div>
+      `;
+    } else if (isThermal) {
+      const fillPct = Math.round(clamp(0.18 + 0.78 * rollFrac) * 100);
+      topViz = `
+        <div style="display:flex;align-items:center;gap:${D * 0.055}px;">
+          <div style="position:relative;width:${D * 0.11}px;height:${D * 0.50}px;border-radius:999px;background:rgba(255,255,255,0.12);border:4px solid rgba(255,255,255,0.34);overflow:hidden;box-shadow:0 0 40px rgba(255,70,30,0.35);">
+            <div style="position:absolute;bottom:0;left:0;right:0;height:${fillPct}%;background:linear-gradient(180deg, #ff2a2a, #ff7a18 55%, #facc15);box-shadow:0 0 30px #ff5c33;"></div>
+          </div>
+          <div style="text-align:left;">
+            <div class="font-mono" style="font-size:${D * 0.025}px;font-weight:900;letter-spacing:0.16em;color:#ff8a4c;margin-bottom:8px;">THERMAL // ${escapeHtml(metricLabel)}</div>
+            <div class="font-display" style="font-size:${numFont}px;line-height:0.94;color:#ff5c33;text-shadow:0 0 38px rgba(255,92,51,0.55);">${escapeHtml(displayVal)}</div>
+            <div class="font-mono" style="margin-top:12px;font-size:${D * 0.021}px;color:rgba(255,255,255,0.72);">CRITICAL THRESHOLD</div>
+          </div>
+        </div>
+      `;
+    } else if (isDistance) {
+      const orbT = clamp(rollFrac);
+      const ox = lerp(52, 368, orbT);
+      const oy = 165 - Math.sin(orbT * Math.PI) * 95;
+      topViz = `
+        <div style="text-align:center;">
+          <div class="font-mono" style="font-size:${D * 0.025}px;font-weight:900;letter-spacing:0.16em;color:${th.accent2};margin-bottom:8px;">SPAN // ${escapeHtml(metricLabel)}</div>
+          <div class="font-display" style="font-size:${numFont}px;line-height:0.94;color:${th.accent};text-shadow:0 0 38px ${th.accent}66;">${escapeHtml(displayVal)}</div>
+          <svg viewBox="0 0 420 205" style="width:${D * 0.80}px;height:${D * 0.36}px;margin-top:6px;">
+            <path d="M 52 165 Q 210 -25 368 165" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="5" stroke-dasharray="10 10"/>
+            <path d="M 52 165 Q 210 -25 368 165" fill="none" stroke="${th.accent}" stroke-width="7" stroke-linecap="round"
+              stroke-dasharray="430" stroke-dashoffset="${(430 * (1 - orbT)).toFixed(1)}" style="filter:drop-shadow(0 0 12px ${th.accent});"/>
+            <circle cx="52" cy="165" r="14" fill="${th.accent2}"/>
+            <circle cx="368" cy="165" r="14" fill="${th.accent}"/>
+            <circle cx="${ox.toFixed(1)}" cy="${oy.toFixed(1)}" r="11" fill="#fff" style="filter:drop-shadow(0 0 14px ${th.accent});"/>
+          </svg>
+        </div>
+      `;
+    } else {
+      const ringR = 175;
+      const ringC = 2 * Math.PI * ringR;
+      const pctRing = stat.unit === "%" ? clamp(stat.val / 100) : clamp(0.68 + 0.25 * Math.sin(idx + 1));
+      const ringOffset = ringC * (1 - pctRing * rollFrac);
+      topViz = `
+        <div style="position:relative;width:${D * 0.72}px;height:${D * 0.72}px;display:flex;align-items:center;justify-content:center;flex-direction:column;">
+          <svg viewBox="0 0 420 420" style="position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);">
+            <circle cx="210" cy="210" r="${ringR}" fill="rgba(8,10,14,0.42)" stroke="rgba(255,255,255,0.12)" stroke-width="24" />
+            <circle cx="210" cy="210" r="${ringR}" fill="none" stroke="${th.accent}" stroke-width="24" stroke-linecap="round"
+              stroke-dasharray="${ringC.toFixed(1)}" stroke-dashoffset="${ringOffset.toFixed(1)}"
+              style="filter:drop-shadow(0 0 18px ${th.accent}aa);" />
+          </svg>
+          <div class="font-mono" style="font-size:${D * 0.025}px;font-weight:900;letter-spacing:0.16em;color:${th.accent2};margin-bottom:8px;z-index:2;">${escapeHtml(metricLabel)}</div>
+          <div class="font-display" style="font-size:${numFont}px;line-height:0.95;color:${th.accent};text-shadow:0 0 40px ${th.accent}66, 0 10px 26px rgba(0,0,0,0.8);z-index:2;text-align:center;">${escapeHtml(displayVal)}</div>
+        </div>
+      `;
+    }
+
+    const landLayout = this.isLand
+      ? `left:4%;width:48%;top:47%;transform:translateY(-50%) scale(${(0.86 + 0.14 * enter).toFixed(3)});`
+      : `left:50%;top:36%;transform:translate(-50%,-50%) scale(${(0.84 + 0.16 * enter).toFixed(3)});`;
+    const barLayout = this.isLand
+      ? `left:54%;right:5%;top:31%;height:34%;`
+      : `left:${D * 0.1}px;right:${D * 0.1}px;top:59%;height:${D * 0.27}px;`;
 
     return `
-      <!-- Giant Drifting Watermark -->
-      <div class="font-display" style="position:absolute;left:50%;top:36%;font-size:${D * 0.38}px;color:#fff;opacity:0.055;white-space:nowrap;
+      <div class="font-display" style="position:absolute;left:50%;top:36%;font-size:${D * 0.36}px;color:#fff;opacity:0.05;white-space:nowrap;
         transform:translate(-50%,-50%) translateX(${((0.5 - prog) * 140).toFixed(1)}px);pointer-events:none;">${escapeHtml(displayVal)}</div>
 
-      <!-- Ring Gauge + Rolling Number -->
-      <div style="position:absolute;left:50%;top:36%;width:${D * 0.78}px;height:${D * 0.78}px;transform:translate(-50%,-50%) scale(${(0.84 + 0.16 * enter).toFixed(3)});z-index:30;display:flex;align-items:center;justify-content:center;flex-direction:column;">
-        <svg viewBox="0 0 420 420" style="position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);">
-          <circle cx="210" cy="210" r="${ringR}" fill="rgba(8,10,14,0.42)" stroke="rgba(255,255,255,0.12)" stroke-width="24" />
-          <circle cx="210" cy="210" r="${ringR}" fill="none" stroke="${th.accent}" stroke-width="24" stroke-linecap="round"
-            stroke-dasharray="${ringC.toFixed(1)}" stroke-dashoffset="${ringOffset.toFixed(1)}"
-            style="filter:drop-shadow(0 0 18px ${th.accent}aa);" />
-        </svg>
-        <div class="font-mono" style="font-size:${D * 0.026}px;font-weight:900;letter-spacing:0.16em;color:${th.accent2};margin-bottom:8px;z-index:2;">${escapeHtml(stat.unit ? stat.unit : (/\bdegrees?\b/i.test(raw) ? "DEGREES" : (sc.callout || "KEY METRIC").toUpperCase()))}</div>
-        <div class="font-display" style="font-size:${numFont}px;line-height:0.95;color:${th.accent};text-shadow:0 0 40px ${th.accent}66, 0 10px 26px rgba(0,0,0,0.8);z-index:2;text-align:center;">${escapeHtml(displayVal)}</div>
+      <div style="position:absolute;${landLayout}z-index:30;display:flex;align-items:center;justify-content:center;flex-direction:column;">
+        ${topViz}
       </div>
 
-      <!-- Glassmorphic Animated Comparison Bars -->
-      <div style="position:absolute;left:${D * 0.1}px;right:${D * 0.1}px;top:58%;height:${D * 0.28}px;padding:${D * 0.026}px ${D * 0.03}px;
-        background:rgba(12,14,18,0.68);border:1.5px solid rgba(255,255,255,0.16);border-radius:${D * 0.03}px;backdrop-filter:blur(12px);
-        transform:translateY(${((1 - enter) * 45).toFixed(1)}px);display:flex;flex-direction:column;gap:${D * 0.018}px;z-index:30;">
+      <div style="position:absolute;${barLayout}padding:${D * 0.024}px ${D * 0.028}px;
+        background:rgba(12,14,18,0.68);border:1.5px solid rgba(255,255,255,0.16);border-radius:${D * 0.028}px;backdrop-filter:blur(12px);
+        transform:translateY(${((1 - enter) * 40).toFixed(1)}px);display:flex;flex-direction:column;gap:${D * 0.016}px;z-index:30;">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span class="font-mono" style="font-size:${D * 0.022}px;font-weight:800;color:${th.text};letter-spacing:0.08em;">${escapeHtml(label)}</span>
+          <span class="font-mono" style="font-size:${D * 0.021}px;font-weight:800;color:${th.text};letter-spacing:0.08em;">${escapeHtml(label)}</span>
           <span class="font-mono" style="font-size:${D * 0.02}px;font-weight:900;color:${th.accent};">&#9650; PEAK</span>
         </div>
-        <div style="flex:1;display:flex;gap:${D * 0.026}px;align-items:flex-end;">${barsHtml}</div>
+        <div style="flex:1;display:flex;gap:${D * 0.024}px;align-items:flex-end;">${barsHtml}</div>
       </div>
     `;
   }
@@ -551,33 +645,40 @@ class MotionV3Engine {
     const lblB = isHistShift ? "NOW // IMPACT" : "EXHIBIT B";
     const subA = isHistShift ? "WHERE IT BEGAN" : "THE SETUP";
 
+    const isL = this.isLand;
+    const panelAStyle = isL
+      ? `left:5%;width:43.5%;top:18%;height:60%;transform:translateY(${((1 - sTop) * -220).toFixed(1)}px);`
+      : `left:${D * 0.06}px;right:${D * 0.06}px;top:15%;height:29%;transform:translateX(${((1 - sTop) * -320).toFixed(1)}px);`;
+    const panelBStyle = isL
+      ? `right:5%;width:43.5%;top:18%;height:60%;transform:translateY(${((1 - sBot) * 220).toFixed(1)}px);`
+      : `left:${D * 0.06}px;right:${D * 0.06}px;top:46%;height:29%;transform:translateX(${((1 - sBot) * 320).toFixed(1)}px);`;
+    const vsTop = isL ? "48%" : "45%";
+
     return `
-      <!-- Top Panel -->
-      <div style="position:absolute;left:${D * 0.06}px;right:${D * 0.06}px;top:15%;height:29%;border-radius:${D * 0.026}px;overflow:hidden;
-        border:2.5px solid rgba(255,255,255,0.22);box-shadow:0 24px 60px rgba(0,0,0,0.75);
-        transform:translateX(${((1 - sTop) * -320).toFixed(1)}px);z-index:20;">
+      <!-- Panel A -->
+      <div style="position:absolute;${panelAStyle}border-radius:${D * 0.026}px;overflow:hidden;
+        border:2.5px solid rgba(255,255,255,0.22);box-shadow:0 24px 60px rgba(0,0,0,0.75);z-index:20;">
         ${imgA ? `<img src="${imgA}" style="width:100%;height:100%;object-fit:cover;transform:scale(${(1.04 + prog * 0.12).toFixed(3)});filter:contrast(1.14) saturate(0.85);" />` : ""}
-        <div style="position:absolute;inset:0;background:linear-gradient(90deg, rgba(8,10,14,0.84) 0%, transparent 65%);"></div>
-        <div style="position:absolute;left:${D * 0.035}px;bottom:${D * 0.03}px;">
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, transparent 35%, rgba(8,10,14,0.88) 100%);"></div>
+        <div style="position:absolute;left:${D * 0.032}px;right:${D * 0.032}px;bottom:${D * 0.028}px;">
           <div class="font-mono" style="display:inline-block;padding:6px 14px;background:${th.danger};color:#fff;font-size:${D * 0.022}px;font-weight:900;border-radius:6px;margin-bottom:8px;">${lblA}</div>
-          <div class="font-display" style="font-size:${D * 0.056}px;color:#fff;line-height:1;">${subA}</div>
+          <div class="font-display" style="font-size:${isL ? D * 0.048 : D * 0.056}px;color:#fff;line-height:1;">${subA}</div>
         </div>
       </div>
 
-      <!-- Bottom Panel -->
-      <div style="position:absolute;left:${D * 0.06}px;right:${D * 0.06}px;top:46%;height:29%;border-radius:${D * 0.026}px;overflow:hidden;
-        border:3px solid ${th.accent};box-shadow:0 24px 60px rgba(0,0,0,0.85), 0 0 36px ${th.accent}33;
-        transform:translateX(${((1 - sBot) * 320).toFixed(1)}px);z-index:22;">
+      <!-- Panel B -->
+      <div style="position:absolute;${panelBStyle}border-radius:${D * 0.026}px;overflow:hidden;
+        border:3px solid ${th.accent};box-shadow:0 24px 60px rgba(0,0,0,0.85), 0 0 36px ${th.accent}33;z-index:22;">
         ${imgB ? `<img src="${imgB}" style="width:100%;height:100%;object-fit:cover;transform:scale(${(1.15 - prog * 0.12).toFixed(3)});filter:contrast(1.18) saturate(1.22);" />` : ""}
-        <div style="position:absolute;inset:0;background:linear-gradient(90deg, rgba(8,10,14,0.82) 0%, transparent 68%);"></div>
-        <div style="position:absolute;left:${D * 0.035}px;bottom:${D * 0.03}px;">
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, transparent 35%, rgba(8,10,14,0.88) 100%);"></div>
+        <div style="position:absolute;left:${D * 0.032}px;right:${D * 0.032}px;bottom:${D * 0.028}px;">
           <div class="font-mono" style="display:inline-block;padding:6px 14px;background:${th.accent};color:${th.ink};font-size:${D * 0.022}px;font-weight:900;border-radius:6px;margin-bottom:8px;">&#10003; ${lblB}</div>
-          <div class="font-display" style="font-size:${D * 0.056}px;color:#fff;line-height:1;">${escapeHtml(headline)}</div>
+          <div class="font-display" style="font-size:${isL ? D * 0.048 : D * 0.056}px;color:#fff;line-height:1;">${escapeHtml(headline)}</div>
         </div>
       </div>
 
       <!-- Center Glowing VS Blade Badge -->
-      <div style="position:absolute;left:50%;top:45%;width:${D * 0.145}px;height:${D * 0.145}px;border-radius:50%;
+      <div style="position:absolute;left:50%;top:${vsTop};width:${D * 0.145}px;height:${D * 0.145}px;border-radius:50%;
         background:${th.accent};color:${th.ink};display:flex;align-items:center;justify-content:center;
         border:6px solid #090a0c;box-shadow:0 0 40px ${th.accent}cc;z-index:35;
         transform:translate(-50%,-50%) scale(${vsPop.toFixed(3)}) rotate(${(-12 + 12 * vsPop).toFixed(1)}deg);">
@@ -601,12 +702,13 @@ class MotionV3Engine {
     const highlight = words.slice(4, Math.min(10, words.length)).join(" ") || words.join(" ");
     const tail = words.slice(10).join(" ");
 
+    const isL = this.isLand;
     return `
-      <div style="position:absolute;left:50%;top:43%;width:${D * 0.86}px;
-        padding:${D * 0.052}px ${D * 0.048}px ${D * 0.06}px;
+      <div style="position:absolute;left:50%;top:${isL ? 46 : 43}%;width:${isL ? "68%" : `${D * 0.86}px`};
+        padding:${D * 0.046}px ${D * 0.044}px ${D * 0.052}px;
         background:${th.paper};color:${th.ink};border-radius:10px;
         box-shadow:0 ${D * 0.04}px ${D * 0.1}px rgba(0,0,0,0.85), 0 0 0 2px rgba(255,255,255,0.4);
-        transform:translate(-50%,-50%) perspective(1200px) rotateX(${(12 - prog * 6).toFixed(1)}deg) rotateY(${(-6 + prog * 4).toFixed(1)}deg) rotate(${(-2 + prog * 1.4).toFixed(2)}deg) translateY(${((1 - enter) * 180 + stampShake).toFixed(1)}px) scale(${(0.9 + 0.1 * enter).toFixed(3)});
+        transform:translate(-50%,-50%) perspective(1200px) rotateX(${(10 - prog * 5).toFixed(1)}deg) rotateY(${(-5 + prog * 3.5).toFixed(1)}deg) rotate(${(-2 + prog * 1.4).toFixed(2)}deg) translateY(${((1 - enter) * 180 + stampShake).toFixed(1)}px) scale(${(0.9 + 0.1 * enter).toFixed(3)});
         z-index:30;">
         <!-- Newspaper / Dossier header bar -->
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid ${th.ink};padding-bottom:${D * 0.014}px;margin-bottom:${D * 0.028}px;">
@@ -682,14 +784,15 @@ class MotionV3Engine {
       `;
     });
 
+    const isL = this.isLand;
     return `
-      <div style="position:absolute;left:${D * 0.07}px;right:${D * 0.07}px;top:15%;z-index:30;opacity:${easeOutExpo(localT / 0.3).toFixed(3)};">
+      <div style="position:absolute;left:${isL ? "6%" : `${D * 0.07}px`};right:${isL ? "6%" : `${D * 0.07}px`};top:${isL ? "13%" : "15%"};z-index:30;opacity:${easeOutExpo(localT / 0.3).toFixed(3)};">
         <div class="font-mono" style="font-size:${D * 0.023}px;font-weight:900;color:${th.accent};letter-spacing:0.14em;margin-bottom:8px;">// SEQUENCE &amp; TRAJECTORY</div>
-        <div class="font-display" style="font-size:${D * 0.088}px;line-height:0.96;color:#fff;text-shadow:0 8px 30px rgba(0,0,0,0.9);">${escapeHtml(headline)}</div>
+        <div class="font-display" style="font-size:${isL ? D * 0.074 : D * 0.088}px;line-height:0.96;color:#fff;text-shadow:0 8px 30px rgba(0,0,0,0.9);">${escapeHtml(headline)}</div>
       </div>
 
       <!-- Animated Route SVG Card -->
-      <div style="position:absolute;left:${D * 0.05}px;right:${D * 0.05}px;top:29%;height:${D * 0.72}px;
+      <div style="position:absolute;left:${isL ? "6%" : `${D * 0.05}px`};right:${isL ? "6%" : `${D * 0.05}px`};top:${isL ? "29%" : "29%"};height:${isL ? "50%" : `${D * 0.72}px`};
         background:rgba(10,14,18,0.62);border:1.5px solid rgba(255,255,255,0.16);border-radius:${D * 0.032}px;backdrop-filter:blur(10px);overflow:hidden;z-index:26;">
         <svg viewBox="0 0 1060 760" style="width:100%;height:100%;">
           <!-- subtle topo lines -->
@@ -707,22 +810,124 @@ class MotionV3Engine {
 
   renderFinalePunch(sc, localT, dur, prog, globalT, th) {
     const D = this.D;
-    const headline = extractHeadline(sc.narration || sc.text || "THE BIG TAKEAWAY", 5);
+    const rawF = stripFactPrefix(sc.narration || sc.text || "THE BIG TAKEAWAY");
+    const partsF = rawF.split(/,\s+/).filter((s) => s.trim().split(/\s+/).length >= 3);
+    const bestF = partsF.length >= 2 ? partsF[partsF.length - 1] : rawF;
+    const headline = extractHeadline(bestF, 6);
     const enter = easeSpring(localT / 0.55);
     const ringPulse = 1 + 0.08 * Math.sin(globalT * 4.5);
+    const fSize = headline.split(/\s+/).length >= 5 ? D * 0.082 : D * 0.098;
 
     return `
       <!-- Converging kinetic rays -->
       <div style="position:absolute;inset:-25%;opacity:0.24;background:repeating-conic-gradient(from ${(globalT * 14).toFixed(1)}deg at 50% 44%, ${th.accent}55 0deg 2.8deg, transparent 2.8deg 22deg);
         mask-image:radial-gradient(circle at 50% 44%, transparent 18%, black 62%);-webkit-mask-image:radial-gradient(circle at 50% 44%, transparent 18%, black 62%);pointer-events:none;"></div>
 
-      <div style="position:absolute;left:50%;top:43%;width:${D * 0.84}px;padding:${D * 0.06}px ${D * 0.05}px;
+      <div style="position:absolute;left:50%;top:${this.isLand ? 46 : 43}%;width:${this.isLand ? "66%" : `${D * 0.84}px`};padding:${D * 0.055}px ${D * 0.05}px;
         background:rgba(10,12,16,0.82);border:3px solid ${th.accent};border-radius:${D * 0.04}px;backdrop-filter:blur(14px);
         box-shadow:0 30px 90px rgba(0,0,0,0.88), 0 0 ${Math.round(52 * ringPulse)}px ${th.accent}44;
         transform:translate(-50%,-50%) scale(${(0.76 + 0.24 * enter).toFixed(3)});text-align:center;z-index:35;">
         <div class="font-mono" style="display:inline-block;padding:8px 20px;background:${th.accent};color:${th.ink};border-radius:999px;font-size:${D * 0.024}px;font-weight:900;letter-spacing:0.14em;margin-bottom:${D * 0.026}px;">THE TAKEAWAY</div>
-        <div class="font-display" style="font-size:${D * 0.1}px;line-height:0.98;color:#fff;text-transform:uppercase;text-shadow:0 8px 24px rgba(0,0,0,0.75);">${escapeHtml(headline)}</div>
+        <div class="font-display" style="font-size:${fSize}px;line-height:0.98;color:#fff;text-transform:uppercase;text-shadow:0 8px 24px rgba(0,0,0,0.75);">${escapeHtml(headline)}</div>
         <div style="margin:${D * 0.03}px auto 0;width:${(68 * easeOutExpo((localT - 0.3) / 0.5)).toFixed(1)}%;height:6px;background:${th.accent};border-radius:99px;box-shadow:0 0 18px ${th.accent};"></div>
+      </div>
+    `;
+  }
+
+  renderQuoteCinematic(sc, idx, localT, dur, prog, globalT, th) {
+    const D = this.D;
+    const raw = stripFactPrefix(sc.narration || sc.text || "");
+    const qWords = raw.split(/\s+/).filter(Boolean).slice(0, 16);
+    const enter = easeSpring(localT / 0.55);
+    const st = Number(sc.start || 0);
+    // Exact speech-synced reveal when timestamps exist, smooth progressive reveal otherwise
+    const relWords = this.words.filter((w) => w.start >= st - 0.15 && w.start <= st + dur + 0.1);
+    const revealHtml = qWords
+      .map((word, wi) => {
+        const wTime = relWords[wi] ? (relWords[wi].start - st) : (wi * (Math.min(dur * 0.72, 2.8) / Math.max(1, qWords.length)));
+        const lit = clamp((localT - wTime + 0.06) / 0.16);
+        const pop = lit > 0.05 && localT - wTime < 0.25 ? 1.0 + 0.05 * Math.sin(clamp((localT - wTime) / 0.25) * Math.PI) : 1.0;
+        const color = lit > 0.55 ? "#ffffff" : "rgba(255,255,255,0.28)";
+        return `<span style="display:inline-block;margin-right:${D * 0.016}px;color:${color};transform:scale(${pop.toFixed(3)});text-shadow:${lit > 0.7 ? `0 6px 26px rgba(0,0,0,0.9)` : "none"};">${escapeHtml(word)}</span>`;
+      })
+      .join("");
+    const lineW = Math.round(easeOutExpo((localT - 0.2) / 0.75) * 100);
+    const tag = String(sc.callout || "KEY INSIGHT").toUpperCase();
+
+    return `
+      <div class="font-serif" style="position:absolute;left:${D * 0.06}px;top:${this.isLand ? 12 : 24}%;font-size:${D * 0.42}px;color:${th.accent};opacity:0.18;line-height:0.7;pointer-events:none;">“</div>
+      <div style="position:absolute;left:${D * 0.09}px;right:${D * 0.09}px;top:${this.isLand ? 44 : 43}%;transform:translateY(-50%) scale(${(0.94 + 0.06 * enter).toFixed(3)});z-index:30;">
+        <div class="font-mono" style="font-size:${D * 0.025}px;font-weight:900;letter-spacing:0.18em;color:${th.accent};margin-bottom:${D * 0.026}px;">&#9646; ${escapeHtml(tag)}</div>
+        <div class="font-serif" style="font-size:${this.isLand ? D * 0.068 : D * 0.074}px;line-height:1.24;font-weight:700;">${revealHtml}</div>
+        <div style="margin-top:${D * 0.036}px;width:${lineW}%;max-width:${D * 0.44}px;height:6px;background:linear-gradient(90deg, ${th.accent}, ${th.accent2});border-radius:99px;box-shadow:0 0 22px ${th.accent}aa;"></div>
+      </div>
+    `;
+  }
+
+  renderChapterFlip(sc, idx, localT, dur, prog, globalT, th) {
+    const D = this.D;
+    const bandSlide = easeOutExpo(localT / 0.36);
+    const titlePop = easeSpring((localT - 0.14) / 0.48);
+    const rawC = stripFactPrefix(sc.narration || sc.text || "THE TWIST").replace(/^(?:here\s+is|this\s+is|now\s+comes|there\s+is)\s+/i, "");
+    const headline = extractHeadline(rawC, 5);
+    const chNum = String(idx + 1).padStart(2, "0");
+    const subTag = String(sc.callout || "PLOT TWIST").toUpperCase();
+
+    return `
+      <!-- Giant Translucent Chapter Numeral -->
+      <div class="font-display" style="position:absolute;left:50%;top:43%;font-size:${D * 0.62}px;color:${th.accent};opacity:0.09;transform:translate(-50%,-50%) scale(${(0.88 + 0.16 * easeOutCubic(prog)).toFixed(3)});pointer-events:none;">${chNum}</div>
+
+      <!-- Diagonal Kinetic Band -->
+      <div style="position:absolute;left:-15%;right:-15%;top:36%;height:${this.isLand ? 30 : 21}%;background:${th.accent};
+        transform:rotate(-5deg) translateX(${((1 - bandSlide) * -105).toFixed(1)}%);
+        box-shadow:0 28px 80px rgba(0,0,0,0.82), 0 0 50px ${th.accent}55;
+        display:flex;align-items:center;justify-content:center;flex-direction:column;padding:0 18%;z-index:28;">
+        <div class="font-mono" style="font-size:${D * 0.026}px;font-weight:900;letter-spacing:0.2em;color:${th.ink};opacity:0.78;margin-bottom:8px;">PART ${chNum} // ${escapeHtml(subTag)}</div>
+        <div class="font-display" style="font-size:${this.isLand ? D * 0.088 : D * 0.092}px;line-height:0.96;color:${th.ink};text-align:center;text-transform:uppercase;transform:scale(${(0.85 + 0.15 * titlePop).toFixed(3)});">${escapeHtml(headline)}</div>
+      </div>
+    `;
+  }
+
+  renderChecklistReveal(sc, idx, localT, dur, prog, globalT, th) {
+    const D = this.D;
+    const raw = stripFactPrefix(sc.narration || sc.text || "");
+    const hasColon = raw.includes(":");
+    const headSrc = hasColon ? raw.split(":")[0] : raw;
+    const bodySrc = hasColon ? raw.split(":").slice(1).join(":") : raw;
+    const headline = extractHeadline(headSrc, 4);
+    const clauses = bodySrc
+      .split(/[,;.]+|\b(?:and|then|plus)\b/i)
+      .map((s) => s.replace(/^\s*(?:the|a|an)\s+/i, "").trim())
+      .filter((s) => s.length >= 4 && s.toUpperCase() !== headline);
+    const items = [];
+    for (let i = 0; i < 3; i++) {
+      items.push((clauses[i] || ["KEY MECHANISM", "HIDDEN MULTIPLIER", "REAL-WORLD IMPACT"][i]).slice(0, 38).toUpperCase());
+    }
+    const cardW = this.isLand ? "72%" : `${D * 0.86}px`;
+    const rowsHtml = items
+      .map((it, ii) => {
+        const delay = 0.18 + ii * 0.42;
+        const p = easeSpring((localT - delay) / 0.48);
+        const show = clamp((localT - delay) / 0.16);
+        return `
+          <div style="display:flex;align-items:center;gap:${D * 0.026}px;padding:${D * 0.024}px ${D * 0.028}px;
+            background:rgba(14,17,22,0.78);border:2px solid ${show > 0.5 ? th.accent + "99" : "rgba(255,255,255,0.12)"};
+            border-radius:${D * 0.022}px;transform:translateX(${((1 - p) * -90).toFixed(1)}px);opacity:${show.toFixed(3)};
+            box-shadow:0 14px 36px rgba(0,0,0,0.55);">
+            <div style="flex-shrink:0;width:${D * 0.068}px;height:${D * 0.068}px;border-radius:50%;background:${th.accent};color:${th.ink};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:${D * 0.036}px;box-shadow:0 0 18px ${th.accent}77;">&#10003;</div>
+            <div class="font-display" style="font-size:${this.isLand ? D * 0.044 : D * 0.046}px;color:#fff;letter-spacing:0.01em;line-height:1.08;">${escapeHtml(it)}</div>
+          </div>
+        `;
+      })
+      .join("");
+
+    return `
+      <div style="position:absolute;left:${D * 0.07}px;right:${D * 0.07}px;top:${this.isLand ? 15 : 17}%;text-align:center;z-index:30;">
+        <div class="font-mono" style="font-size:${D * 0.024}px;font-weight:900;color:${th.accent};letter-spacing:0.16em;margin-bottom:8px;">// KEY BREAKDOWN</div>
+        <div class="font-display" style="font-size:${this.isLand ? D * 0.078 : D * 0.082}px;line-height:0.96;color:#fff;text-shadow:0 8px 28px rgba(0,0,0,0.88);">${escapeHtml(headline)}</div>
+      </div>
+      <div style="position:absolute;left:50%;top:${this.isLand ? 54 : 49}%;width:${cardW};transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:${D * 0.024}px;z-index:30;">
+        ${rowsHtml}
       </div>
     `;
   }
@@ -732,22 +937,25 @@ class MotionV3Engine {
     const active = this.chunks.find((c) => t >= c.start - 0.06 && t <= c.end + 0.18);
     if (!active) return "";
     const D = this.D;
+    const cfg = this.capCfg || CAP_PRESETS.volt_cinema;
+    const pillColor = cfg.accent || th.accent;
+    const pillInk = cfg.ink || th.ink;
     const chunkAge = Math.max(0, t - active.start);
     const enter = easeOutBack(chunkAge / 0.16);
-    const bottomPct = this.H > this.W ? 12 : 9;
+    const bottomPct = this.isLand ? 7 : 12;
 
     const wordsHtml = active.words
       .map((w) => {
         const isCurrent = t >= w.start - 0.03 && t <= w.end + 0.05;
         const wordAge = isCurrent ? easeOutBack(clamp((t - w.start) / 0.1)) : 0;
-        const txt = String(w.word || "").toUpperCase();
+        const txt = cfg.upper ? String(w.word || "").toUpperCase() : String(w.word || "");
         if (isCurrent) {
-          return `<span class="font-display" style="display:inline-block;margin:0 ${D * 0.01}px;padding:${D * 0.005}px ${D * 0.018}px;
-            background:${th.accent};color:${th.ink};border-radius:${D * 0.014}px;
+          return `<span class="${cfg.fontCls}" style="display:inline-block;margin:0 ${D * 0.01}px;padding:${D * 0.005}px ${D * 0.018}px;
+            background:${pillColor};color:${pillInk};border-radius:${D * 0.014}px;
             transform:scale(${(1.0 + 0.1 * wordAge).toFixed(3)}) rotate(${(-1.2).toFixed(1)}deg);
-            box-shadow:0 8px 24px ${th.accent}77;line-height:1.05;">${escapeHtml(txt)}</span>`;
+            box-shadow:0 8px 24px ${pillColor}77;line-height:1.05;">${escapeHtml(txt)}</span>`;
         }
-        return `<span class="font-display" style="display:inline-block;margin:0 ${D * 0.009}px;color:#ffffff;
+        return `<span class="${cfg.fontCls}" style="display:inline-block;margin:0 ${D * 0.009}px;color:#ffffff;
           text-shadow:-3px -3px 0 #07080a, 3px -3px 0 #07080a, -3px 3px 0 #07080a, 3px 3px 0 #07080a, 0 8px 20px rgba(0,0,0,0.92);
           line-height:1.05;">${escapeHtml(txt)}</span>`;
       })
@@ -755,7 +963,7 @@ class MotionV3Engine {
 
     return `
       <div style="position:absolute;left:${D * 0.05}px;right:${D * 0.05}px;bottom:${bottomPct}%;text-align:center;z-index:90;
-        transform:scale(${(0.92 + 0.08 * enter).toFixed(3)});font-size:${D * 0.072}px;line-height:1.18;">
+        transform:scale(${(0.92 + 0.08 * enter).toFixed(3)});font-size:${this.isLand ? D * 0.068 : D * 0.072}px;line-height:1.18;">
         ${wordsHtml}
       </div>
     `;
@@ -804,6 +1012,9 @@ class MotionV3Engine {
       case "split_compare": body = this.renderSplitCompare(sc, idx, localT, dur, prog, t, th); break;
       case "dossier_highlight": body = this.renderDossierHighlight(sc, idx, animLocalT, dur, animProg, t, th); break;
       case "timeline_route": body = this.renderTimelineRoute(sc, idx, animLocalT, dur, animProg, t, th); break;
+      case "quote_cinematic": body = this.renderQuoteCinematic(sc, idx, localT, dur, prog, t, th); break;
+      case "chapter_flip": body = this.renderChapterFlip(sc, idx, localT, dur, prog, t, th); break;
+      case "checklist_reveal": body = this.renderChecklistReveal(sc, idx, localT, dur, prog, t, th); break;
       case "finale_punch": body = this.renderFinalePunch(sc, localT, dur, prog, t, th); break;
       default: body = this.renderDocCollage(sc, idx, animLocalT, dur, animProg, t, th); break;
     }

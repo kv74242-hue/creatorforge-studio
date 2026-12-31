@@ -17,12 +17,43 @@ from .media_tools import generate_ass_captions, probe_media, sanitize_stem, save
 from .story_compiler import SFX_MAP
 
 _BAD_TITLE_WORDS = re.compile(
-    r"\b(logo|icon|flag|coat of arms|emblem|seal|stamp|signature|diagram|chart|graph|pdf|svg|locator|silhouette|button|banner|placeholder|collage|montage|newspaper|cover|spacemobile|wordmark|bubo|bubonic|lesion|blister|ulcer|gangrene|autopsy|wound|rash|corpse)\b",
+    r"\b(logo|icon|flag|coat of arms|emblem|seal|stamp|signature|diagram|chart|graph|pdf|svg|locator|silhouette|button|banner|placeholder|collage|montage|newspaper|cover|spacemobile|wordmark|bubo|bubonic|lesion|blister|ulcer|gangrene|autopsy|wound|rash|corpse|screenshot|poster|flyer|album|ticket|receipt|herbarium|specimen|coat_of_arms|flag_of)\b",
     re.I,
 )
-_HEADERS = {"User-Agent": "CreatorForgeStudio/2.1 (https://creatorforge-studio.vercel.app; ks665951@gmail.com)"}
+_HEADERS = {"User-Agent": "CreatorForgeStudio/2.3 (https://creatorforge-studio.vercel.app; ks665951@gmail.com)"}
 
 _MOTION_CYCLE = ("zoom_in", "pan_right", "zoom_out", "pan_left", "tilt_up", "drift")
+
+
+def is_photo_quality_ok(img_path: Path, *, min_w: int = 420, min_h: int = 300) -> bool:
+    """Fast OpenCV quality gate rejecting blank, pitch-black, extreme-banner, blurry, or white-doc scans."""
+    try:
+        if not img_path.exists() or img_path.stat().st_size < 7000:
+            return False
+        img = cv2.imread(str(img_path), cv2.IMREAD_COLOR)
+        if img is None:
+            return False
+        h, w = img.shape[:2]
+        if w < min_w or h < min_h:
+            return False
+        ar = w / max(1, h)
+        if ar > 3.2 or ar < 0.30:
+            return False
+        small = cv2.resize(img, (160, 160), interpolation=cv2.INTER_AREA)
+        gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+        mean_l = float(np.mean(gray))
+        std_l = float(np.std(gray))
+        if mean_l < 20.0 or std_l < 16.0:
+            return False
+        white_frac = float(np.mean(gray > 242))
+        if white_frac > 0.74:
+            return False
+        lap_var = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+        if lap_var < 26.0:
+            return False
+        return True
+    except Exception:
+        return False
 
 
 def _try_cloud_ai_image(ai_prompt: str, out_path: Path, width: int, height: int, seed: int) -> bool:
@@ -145,8 +176,10 @@ def _try_wikipedia_lead_photo(query: str, out_path: Path, used_urls: set[str]) -
                         dec = cv2.imdecode(arr, cv2.IMREAD_COLOR)
                         if dec is not None and dec.shape[1] >= 420 and dec.shape[0] >= 300:
                             out_path.write_bytes(img_r.content)
-                            used_urls.add(url)
-                            return True
+                            if is_photo_quality_ok(out_path):
+                                used_urls.add(url)
+                                return True
+                            out_path.unlink(missing_ok=True)
                 except Exception:
                     continue
     except Exception:
@@ -229,8 +262,10 @@ def _try_wikimedia_photo(query: str, out_path: Path, width: int, height: int, us
                         dec = cv2.imdecode(arr, cv2.IMREAD_COLOR)
                         if dec is not None and dec.shape[1] >= 460 and dec.shape[0] >= 340:
                             out_path.write_bytes(img_r.content)
-                            used_urls.add(url)
-                            return True
+                            if is_photo_quality_ok(out_path, min_w=460, min_h=340):
+                                used_urls.add(url)
+                                return True
+                            out_path.unlink(missing_ok=True)
                 except Exception:
                     continue
     except Exception:

@@ -12,6 +12,7 @@ ACCOUNTS_DIR = DATA_DIR / "accounts"
 TEMP_DIR = DATA_DIR / "temp"
 ASSETS_DIR = BASE_DIR / "assets"
 SFX_DIR = ASSETS_DIR / "sfx"
+MUSIC_DIR = ASSETS_DIR / "music"
 STATIC_DIR = BASE_DIR / "static"
 
 for d in (
@@ -22,6 +23,7 @@ for d in (
     ACCOUNTS_DIR,
     TEMP_DIR,
     SFX_DIR,
+    MUSIC_DIR,
     STATIC_DIR,
 ):
     d.mkdir(parents=True, exist_ok=True)

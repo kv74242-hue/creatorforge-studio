@@ -908,7 +908,7 @@ class CreatorForgeTests(unittest.TestCase):
 
         client = TestClient(app)
         hd = client.get("/api/health").json()
-        self.assertEqual(hd["version"], "2.2.0")
+        self.assertTrue(hd["version"].startswith("2."))
         model_ids = {m["id"] for m in hd["cinema_models"]}
         self.assertTrue({"fal_wan_30", "fal_hailuo_h3", "fal_kling_25_turbo", "fal_kling_v3_pro", "fal_veo_31"}.issubset(model_ids))
         self.assertIn("anamorphic_35mm", hd["cinema_lenses"])
@@ -1003,6 +1003,77 @@ class CreatorForgeTests(unittest.TestCase):
         self.assertIn("cf_stamp.wav", names)
         self.assertIn("cf_tick.wav", names)
         self.assertLessEqual(len(ev), 28)
+
+    def test_v4_photo_quality_gate_music_beds_and_new_templates(self) -> None:
+        import cv2
+        import numpy as np
+        from backend.config import MUSIC_DIR, SFX_DIR
+        from backend.motion_v3_renderer import _build_event_sfx_list
+        from backend.realistic_renderer import is_photo_quality_ok
+
+        # 1. Health reports v2.3.0 & motion_v4
+        client = TestClient(app)
+        hd = client.get("/api/health").json()
+        self.assertEqual(hd["version"], "2.3.0")
+        self.assertEqual(hd["engine"], "motion_v4")
+        self.assertIn("cyber", hd["music_beds"])
+
+        # 2. Studio music beds & new Foley SFX exist and are non-trivial
+        for bed in ("cf_bed_tense.ogg", "cf_bed_warm.ogg", "cf_bed_cyber.ogg"):
+            p = MUSIC_DIR / bed
+            self.assertTrue(p.exists() and p.stat().st_size > 30_000, msg=f"Bad music bed: {bed}")
+        for sfx in ("cf_paper_flip.wav", "cf_typewriter.wav", "cf_glitch.wav", "cf_pop_ui.wav"):
+            self.assertTrue((SFX_DIR / sfx).exists(), msg=f"Missing V4 SFX: {sfx}")
+
+        # 3. CV2 photo quality gate catches blank, black, tiny & keeps rich textured photos
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            p_black = td_p / "black.jpg"
+            cv2.imwrite(str(p_black), np.zeros((600, 600, 3), dtype=np.uint8))
+            self.assertFalse(is_photo_quality_ok(p_black))
+
+            p_white = td_p / "white.jpg"
+            cv2.imwrite(str(p_white), np.full((600, 600, 3), 255, dtype=np.uint8))
+            self.assertFalse(is_photo_quality_ok(p_white))
+
+            p_tiny = td_p / "tiny.jpg"
+            cv2.imwrite(str(p_tiny), np.random.randint(0, 255, (120, 120, 3), dtype=np.uint8))
+            self.assertFalse(is_photo_quality_ok(p_tiny))
+
+            p_good = td_p / "good.jpg"
+            rng = np.random.default_rng(7)
+            good_img = np.zeros((640, 640, 3), dtype=np.uint8)
+            for y in range(0, 640, 16):
+                good_img[y:y+16, :, :] = rng.integers(30, 220, (1, 640, 3), dtype=np.uint8)
+            cv2.imwrite(str(p_good), good_img, [cv2.IMWRITE_JPEG_QUALITY, 92])
+            self.assertTrue(is_photo_quality_ok(p_good))
+
+        # 4. New V4 templates emit their dedicated Foley SFX cues
+        scenes = [
+            {"id": 1, "start": 0.0, "end": 4.0, "v3_template": "quote_cinematic"},
+            {"id": 2, "start": 4.0, "end": 8.0, "v3_template": "chapter_flip"},
+            {"id": 3, "start": 8.0, "end": 12.0, "v3_template": "checklist_reveal"},
+        ]
+        ev_names = {p.name for p, _, _ in _build_event_sfx_list(scenes, 12.0)}
+        self.assertIn("cf_typewriter.wav", ev_names)
+        self.assertIn("cf_glitch.wav", ev_names)
+        self.assertIn("cf_pop_ui.wav", ev_names)
+
+        # 5. Perceptual dHash deduplication catches identical/resized photos
+        from backend.motion_v3_renderer import _image_dhash, _is_near_duplicate
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            arr = np.tile(np.arange(0, 256, dtype=np.uint8)[None, :], (256, 1))
+            arr = np.stack([arr, arr, arr], axis=2)
+            a_p = td_p / "a.jpg"
+            b_p = td_p / "b.jpg"
+            c_p = td_p / "c.jpg"
+            cv2.imwrite(str(a_p), arr, [cv2.IMWRITE_JPEG_QUALITY, 95])
+            cv2.imwrite(str(b_p), cv2.resize(arr, (180, 180)), [cv2.IMWRITE_JPEG_QUALITY, 70])
+            cv2.imwrite(str(c_p), np.fliplr(arr), [cv2.IMWRITE_JPEG_QUALITY, 90])
+            ha, hb, hc = _image_dhash(a_p), _image_dhash(b_p), _image_dhash(c_p)
+            self.assertTrue(_is_near_duplicate(ha, hb))
+            self.assertFalse(_is_near_duplicate(ha, hc))
 
 
 if __name__ == "__main__":
