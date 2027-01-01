@@ -1011,11 +1011,11 @@ class CreatorForgeTests(unittest.TestCase):
         from backend.motion_v3_renderer import _build_event_sfx_list
         from backend.realistic_renderer import is_photo_quality_ok
 
-        # 1. Health reports v2.3.0 & motion_v4
+        # 1. Health reports v2.4.0 & motion_v5
         client = TestClient(app)
         hd = client.get("/api/health").json()
-        self.assertEqual(hd["version"], "2.3.0")
-        self.assertEqual(hd["engine"], "motion_v4")
+        self.assertEqual(hd["version"], "2.4.0")
+        self.assertEqual(hd["engine"], "motion_v5")
         self.assertIn("cyber", hd["music_beds"])
 
         # 2. Studio music beds & new Foley SFX exist and are non-trivial

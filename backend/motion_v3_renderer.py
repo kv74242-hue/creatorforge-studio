@@ -549,11 +549,11 @@ def render_motion_v3_pipeline(
     res["url"] = f"/media/animations/{final_mp4.name}"
     res["storyboard"] = storyboard
     res["sources"] = sources
-    res["engine"] = "motion_v4"
+    res["engine"] = "motion_v5"
     res["quality"] = {
         "score": audit["score"],
         "trials": 1,
-        "engine": "motion_v4",
+        "engine": "motion_v5",
         "video_broll_scenes": len(scene_videos),
         "total_scenes": len(scenes),
         "templates": [s.get("v3_template") for s in scenes],

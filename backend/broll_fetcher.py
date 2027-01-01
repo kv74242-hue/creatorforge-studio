@@ -1,7 +1,9 @@
 """Keyless real HD video B-roll fetcher + multi-photo collage collector for CreatorForge V3."""
 from __future__ import annotations
 
+import hashlib
 import re
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -10,7 +12,10 @@ from urllib.parse import quote
 
 import httpx
 
-from .config import find_ffmpeg
+from .config import TEMP_DIR, find_ffmpeg
+
+_BROLL_CACHE_DIR = TEMP_DIR / "broll_cache"
+_BROLL_CACHE_MAX_BYTES = 80_000_000
 
 _HEADERS = {
     "User-Agent": "CreatorForgeStudio/3.0 (https://creatorforge-studio.vercel.app; ks665951@gmail.com)"
@@ -27,6 +32,20 @@ _BAD_ARCHIVE_RE = re.compile(
 )
 
 
+def _prune_broll_cache() -> None:
+    try:
+        if not _BROLL_CACHE_DIR.exists():
+            return
+        files = sorted(_BROLL_CACHE_DIR.glob("*.mp4"), key=lambda p: p.stat().st_mtime)
+        total = sum(f.stat().st_size for f in files)
+        while files and total > _BROLL_CACHE_MAX_BYTES:
+            old = files.pop(0)
+            total -= old.stat().st_size
+            old.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 def _download_stream(
     url: str,
     out_path: Path,
@@ -34,7 +53,16 @@ def _download_stream(
     timeout: float = 12.0,
     max_seconds: float = 18.0,
 ) -> bool:
-    """Safely stream-download a remote video clip with hard size AND wall-clock deadline caps."""
+    """Safely stream-download a remote video clip with LRU disk cache, size & deadline caps."""
+    cache_key = hashlib.sha1(url.encode("utf-8", "ignore")).hexdigest()[:16]
+    cached = _BROLL_CACHE_DIR / f"{cache_key}.mp4"
+    try:
+        if cached.exists() and cached.stat().st_size > 100_000:
+            shutil.copy2(cached, out_path)
+            return True
+    except OSError:
+        pass
+
     deadline = time.monotonic() + max_seconds
     try:
         with httpx.Client(timeout=timeout, follow_redirects=True, headers=_HEADERS, trust_env=False) as cli:
@@ -60,7 +88,15 @@ def _download_stream(
                             out_path.unlink(missing_ok=True)
                             return False
                         fh.write(chunk)
-        return out_path.exists() and out_path.stat().st_size > 100_000
+        ok = out_path.exists() and out_path.stat().st_size > 100_000
+        if ok:
+            try:
+                _BROLL_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(out_path, cached)
+                _prune_broll_cache()
+            except OSError:
+                pass
+        return ok
     except Exception:
         out_path.unlink(missing_ok=True)
         return False

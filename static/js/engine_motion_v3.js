@@ -289,12 +289,70 @@ class MotionV3Engine {
     `;
   }
 
+  renderAmbientFX(sc, globalT, th) {
+    if (sc.has_video_bg) return "";
+    const D = this.D;
+    const allTxt = `${this.sb?.title || ""} ${sc.narration || ""} ${sc.section_tag || ""}`.toLowerCase();
+    if (/\b(space|star|sun|solar|light|photon|galaxy|planet|orbit|black hole|cosmos|universe|nasa|moon|mars)\b/.test(allTxt)) {
+      // Twinkling starfield + 2 diagonal meteor streaks
+      const m1 = (globalT * 0.42) % 1;
+      const m2 = ((globalT * 0.31) + 0.52) % 1;
+      const stars = Array.from({ length: 18 }, (_, i) => {
+        const sx = ((i * 37.3 + 11) % 96) + 2;
+        const sy = ((i * 53.7 + 7) % 92) + 4;
+        const tw = 0.25 + 0.75 * Math.abs(Math.sin(globalT * (1.8 + (i % 5) * 0.6) + i));
+        const sz = (i % 4 === 0 ? 4 : 2.5) * (D / 720);
+        return `<div style="position:absolute;left:${sx.toFixed(1)}%;top:${sy.toFixed(1)}%;width:${sz.toFixed(1)}px;height:${sz.toFixed(1)}px;border-radius:50%;background:#fff;opacity:${(tw * 0.55).toFixed(2)};box-shadow:0 0 ${sz * 2}px ${th.accent2};"></div>`;
+      }).join("");
+      return `${stars}
+        <div style="position:absolute;left:${(m1 * 120 - 15).toFixed(1)}%;top:${(m1 * 70 - 5).toFixed(1)}%;width:${D * 0.22}px;height:2px;background:linear-gradient(90deg, transparent, ${th.accent}, #fff);transform:rotate(28deg);opacity:${(Math.sin(m1 * Math.PI) * 0.65).toFixed(2)};pointer-events:none;"></div>
+        <div style="position:absolute;left:${(115 - m2 * 125).toFixed(1)}%;top:${(m2 * 65 + 8).toFixed(1)}%;width:${D * 0.16}px;height:2px;background:linear-gradient(90deg, #fff, ${th.accent2}, transparent);transform:rotate(-24deg);opacity:${(Math.sin(m2 * Math.PI) * 0.48).toFixed(2)};pointer-events:none;"></div>`;
+    }
+    if (/\b(volcano|magma|lava|heat|fire|burn|thermal|plasma|explode|eruption|degrees|hot)\b/.test(allTxt)) {
+      const embers = Array.from({ length: 16 }, (_, i) => {
+        const ex = ((i * 29.1 + Math.sin(globalT * 1.4 + i) * 5) % 94) + 3;
+        const ey = (105 - ((globalT * (14 + (i % 6) * 5) + i * 19) % 115));
+        const sz = (3 + (i % 4) * 2) * (D / 720);
+        return `<div style="position:absolute;left:${ex.toFixed(1)}%;top:${ey.toFixed(1)}%;width:${sz.toFixed(1)}px;height:${sz.toFixed(1)}px;border-radius:50%;background:${i % 2 === 0 ? "#ff6a2b" : "#ffd43b"};opacity:${(0.35 + 0.45 * Math.sin(globalT * 4 + i)).toFixed(2)};box-shadow:0 0 ${sz * 3}px #ff5c33;"></div>`;
+      }).join("");
+      return `${embers}
+        <div style="position:absolute;left:0;right:0;bottom:0;height:36%;background:radial-gradient(ellipse at 50% 100%, rgba(255,92,40,${(0.18 + 0.08 * Math.sin(globalT * 2.4)).toFixed(3)}) 0%, transparent 72%);pointer-events:none;"></div>`;
+    }
+    if (/\b(ai|software|code|cyber|tech|digital|server|algorithm|creator|studio|data|future|laptop)\b/.test(allTxt)) {
+      const scanY = (globalT * 19) % 100;
+      return `
+        <div style="position:absolute;left:0;right:0;top:${scanY.toFixed(1)}%;height:2px;background:linear-gradient(90deg, transparent, ${th.accent}88, ${th.accent2}88, transparent);box-shadow:0 0 18px ${th.accent}55;pointer-events:none;"></div>
+        <svg viewBox="0 0 1000 1000" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.12;pointer-events:none;">
+          <line x1="120" y1="0" x2="120" y2="1000" stroke="${th.accent}" stroke-width="1.5" stroke-dasharray="12 24" stroke-dashoffset="${(-globalT * 36).toFixed(1)}"/>
+          <line x1="880" y1="0" x2="880" y2="1000" stroke="${th.accent2}" stroke-width="1.5" stroke-dasharray="12 24" stroke-dashoffset="${(globalT * 28).toFixed(1)}"/>
+        </svg>`;
+    }
+    // History / Empire / Travel / Documentary — warm rotating compass ring + drifting golden light leak
+    const leakX = 18 + Math.sin(globalT * 0.42) * 28;
+    return `
+      <svg viewBox="0 0 400 400" style="position:absolute;left:50%;top:48%;width:${D * 1.15}px;height:${D * 1.15}px;transform:translate(-50%,-50%) rotate(${(globalT * 4.5).toFixed(1)}deg);opacity:0.065;pointer-events:none;">
+        <circle cx="200" cy="200" r="185" fill="none" stroke="${th.accent}" stroke-width="1.5" stroke-dasharray="6 14"/>
+        <circle cx="200" cy="200" r="135" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="2 10"/>
+        <line x1="200" y1="10" x2="200" y2="390" stroke="${th.accent}" stroke-width="0.9"/>
+        <line x1="10" y1="200" x2="390" y2="200" stroke="${th.accent}" stroke-width="0.9"/>
+      </svg>
+      <div style="position:absolute;left:${leakX.toFixed(1)}%;top:-10%;width:55%;height:120%;background:radial-gradient(ellipse at 50% 45%, rgba(255,212,110,0.085) 0%, transparent 62%);pointer-events:none;"></div>`;
+  }
+
   renderChrome(sc, idx, localT, globalT, th) {
     const D = this.D;
     const progressPct = clamp(globalT / this.totalDur) * 100;
     const tagText = String(sc.section_tag || (idx === 0 ? "LIVE BRIEF" : idx === this.scenes.length - 1 ? "FINAL TAKE" : `CHAPTER 0${idx + 1}`)).toUpperCase();
     const enter = easeOutExpo(localT / 0.35);
     const blink = Math.sin(globalT * 5.2) > -0.15 ? 1 : 0.3;
+
+    // Live audio-reactive mini equalizer responding to active spoken word!
+    const speaking = this.words.some((w) => globalT >= w.start - 0.04 && globalT <= w.end + 0.06);
+    const eqBars = Array.from({ length: 7 }, (_, bi) => {
+      const amp = speaking ? 0.32 + 0.68 * Math.abs(Math.sin(globalT * (9 + bi * 2.1) + bi * 1.3)) : 0.18;
+      const hPx = Math.max(4, Math.round(D * 0.022 * amp));
+      return `<span style="width:${Math.max(2.5, D * 0.004)}px;height:${hPx}px;background:${th.accent};border-radius:99px;opacity:${speaking ? 0.92 : 0.42};"></span>`;
+    }).join("");
 
     // Corner viewfinder ticks + live top progress rail + editorial chapter stamp
     const tick = Math.round(D * 0.032);
@@ -313,14 +371,17 @@ class MotionV3Engine {
       <div style="${bStyle}left:${pad}px;bottom:${pad}px;border-width:0 0 3px 3px;z-index:60;"></div>
       <div style="${bStyle}right:${pad}px;bottom:${pad}px;border-width:0 3px 3px 0;z-index:60;"></div>
 
-      <!-- Top Chapter Eyebrow -->
+      <!-- Top Chapter Eyebrow + Live Audio Equalizer -->
       <div style="position:absolute;left:${pad + 16}px;right:${pad + 16}px;top:${pad + 34}px;display:flex;justify-content:space-between;align-items:center;z-index:65;transform:translateY(${(1 - enter) * -18}px);opacity:${enter.toFixed(3)};">
         <div style="display:flex;align-items:center;gap:${D * 0.012}px;padding:${D * 0.009}px ${D * 0.02}px;background:rgba(10,12,15,0.72);border:1.5px solid ${th.accent}66;border-radius:999px;backdrop-filter:blur(8px);">
           <span style="width:${D * 0.012}px;height:${D * 0.012}px;border-radius:50%;background:${th.accent};opacity:${blink};box-shadow:0 0 10px ${th.accent};"></span>
           <span class="font-mono" style="font-size:${D * 0.022}px;font-weight:700;letter-spacing:0.12em;color:${th.accent};">${escapeHtml(tagText)}</span>
         </div>
-        <div class="font-mono" style="font-size:${D * 0.021}px;font-weight:700;letter-spacing:0.08em;color:rgba(255,255,255,0.72);padding:${D * 0.008}px ${D * 0.016}px;background:rgba(10,12,15,0.58);border-radius:8px;">
-          ${String(idx + 1).padStart(2, "0")} / ${String(this.scenes.length).padStart(2, "0")}
+        <div style="display:flex;align-items:center;gap:${D * 0.018}px;">
+          <div style="display:flex;align-items:center;gap:${Math.max(2, D * 0.004)}px;height:${D * 0.024}px;padding:0 ${D * 0.012}px;background:rgba(10,12,15,0.58);border-radius:999px;">${eqBars}</div>
+          <div class="font-mono" style="font-size:${D * 0.021}px;font-weight:700;letter-spacing:0.08em;color:rgba(255,255,255,0.72);padding:${D * 0.008}px ${D * 0.016}px;background:rgba(10,12,15,0.58);border-radius:8px;">
+            ${String(idx + 1).padStart(2, "0")} / ${String(this.scenes.length).padStart(2, "0")}
+          </div>
         </div>
       </div>
     `;
@@ -373,13 +434,12 @@ class MotionV3Engine {
         <circle cx="200" cy="200" r="154" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="4 16" />
       </svg>
 
-      <!-- Hook Focal Card (only if no full-screen video) -->
+      <!-- Full-bleed dramatic hero image burst behind hook typography -->
       ${(!sc.has_video_bg && img) ? `
-        <div style="position:absolute;left:50%;top:43%;width:${D * 0.76}px;height:${D * 0.50}px;
-          transform:translate(-50%,-50%) scale(${(punch * (0.94 + 0.06 * easeOutExpo(prog))).toFixed(3)}) rotate(${(-2.5 + prog * 3.5).toFixed(2)}deg) translateX(${shake.toFixed(1)}px);
-          border-radius:${D * 0.028}px;overflow:hidden;border:3px solid rgba(255,255,255,0.28);
-          box-shadow:0 ${D * 0.03}px ${D * 0.08}px rgba(0,0,0,0.82), 0 0 50px ${th.accent}2e;opacity:0.78;">
-          <img src="${img}" style="width:100%;height:100%;object-fit:cover;filter:contrast(1.18) saturate(1.18) brightness(0.84);" />
+        <div style="position:absolute;inset:-4%;overflow:hidden;
+          transform:scale(${(punch * (1.02 + 0.14 * easeOutCubic(prog))).toFixed(3)}) translateX(${shake.toFixed(1)}px);opacity:0.92;z-index:8;">
+          <img src="${img}" style="width:100%;height:100%;object-fit:cover;filter:contrast(1.2) saturate(1.22) brightness(0.62);" />
+          <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 42%, transparent 18%, rgba(5,7,10,0.82) 78%),linear-gradient(180deg, rgba(5,7,10,0.72) 0%, rgba(5,7,10,0.22) 42%, rgba(5,7,10,0.92) 100%);"></div>
         </div>
       ` : ""}
 
@@ -493,7 +553,7 @@ class MotionV3Engine {
     const stat = parseStat(raw) || { raw: "100%", prefix: "", val: 100, decimals: 0, unit: "%", hasComma: false };
     const rollFrac = easeOutExpo(clamp((localT - 0.05) / 0.92));
     const displayVal = formatCounter(stat, rollFrac);
-    const label = extractHeadline(raw, 4);
+    const label = String(sc.section_tag || sc.callout || extractHeadline(raw, 3)).toUpperCase();
     const enter = easeSpring(localT / 0.55);
     const isThermal = /°[CF]|\b(degrees?|heat|hot|hotter|boil|melt|plasma|fire|temp)\b/i.test(raw);
     const isSpeed = /km\/h|mi\/h|mph|m\/s|\b(speed|fast|faster|bullet|race|racing|velocity|hypersonic)\b/i.test(raw);
@@ -991,18 +1051,27 @@ class MotionV3Engine {
     const camDriftX = Math.sin(t * 0.85) * 6;
     const camDriftY = Math.cos(t * 0.72) * 5;
 
-    // Energetic whip-in / zoom-settle transition on every scene cut!
-    const transDur = 0.24;
+    // 3 rotating signature transitions across scene cuts (whip slide, zoom-through, shutter flash)
+    const transDur = 0.25;
     let transStyle = "";
     let flashOp = midFlash;
     if (idx > 0 && localT < transDur) {
       const k = 1 - easeOutExpo(localT / transDur);
-      const dir = idx % 2 === 0 ? 1 : -1;
-      transStyle = `transform:translate(${(dir * k * 155 + camDriftX).toFixed(1)}px, ${camDriftY.toFixed(1)}px) scale(${(midPunch + k * 0.09).toFixed(3)}) skewX(${(dir * k * 4.0).toFixed(2)}deg);`;
-      flashOp = Math.max(flashOp, k * 0.45);
+      const tMode = idx % 3;
+      if (tMode === 1) {
+        const dir = idx % 2 === 0 ? 1 : -1;
+        transStyle = `transform:translate(${(dir * k * 170 + camDriftX).toFixed(1)}px, ${camDriftY.toFixed(1)}px) scale(${(midPunch + k * 0.08).toFixed(3)}) skewX(${(dir * k * 4.5).toFixed(2)}deg);`;
+        flashOp = Math.max(flashOp, k * 0.42);
+      } else if (tMode === 2) {
+        transStyle = `transform:translate(${camDriftX.toFixed(1)}px, ${camDriftY.toFixed(1)}px) scale(${(midPunch + k * 0.26).toFixed(3)});filter:brightness(${(1 + k * 0.55).toFixed(2)});`;
+        flashOp = Math.max(flashOp, k * 0.34);
+      } else {
+        transStyle = `transform:translate(${camDriftX.toFixed(1)}px, ${(k * -95 + camDriftY).toFixed(1)}px) scale(${(midPunch + k * 0.1).toFixed(3)});`;
+        flashOp = Math.max(flashOp, k * 0.50);
+      }
     } else {
       transStyle = `transform:translate(${camDriftX.toFixed(1)}px, ${camDriftY.toFixed(1)}px) scale(${midPunch.toFixed(3)});`;
-      if (idx === 0 && localT < 0.22) flashOp = Math.max(flashOp, (1 - localT / 0.22) * 0.38);
+      if (idx === 0 && localT < 0.24) flashOp = Math.max(flashOp, (1 - localT / 0.24) * 0.42);
     }
 
     let body = "";
@@ -1020,6 +1089,7 @@ class MotionV3Engine {
     }
 
     const backdrop = this.renderBackdrop(sc, idx, localT, dur, prog, t, th);
+    const ambient = this.renderAmbientFX(sc, t, th);
     const particles = this.renderParticles(localT, t, th, Boolean(sc.has_video_bg));
     const chrome = this.renderChrome(sc, idx, localT, t, th);
     const captions = this.renderCaptions(t, th);
@@ -1040,6 +1110,7 @@ class MotionV3Engine {
       <div style="position:relative;width:100%;height:100%;overflow:hidden;opacity:${fadeOut.toFixed(3)};">
         <div style="position:absolute;inset:-2%;${transStyle}">
           ${backdrop}
+          ${ambient}
           ${particles}
           ${body}
         </div>
