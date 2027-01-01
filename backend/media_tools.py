@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 import yt_dlp
 
-from .config import CAPTIONED_DIR, CLIPS_DIR, TEMP_DIR, UPLOADS_DIR, find_ffmpeg, find_ffprobe
+from .config import CAPTIONED_DIR, CLIPS_DIR, STATIC_DIR, TEMP_DIR, UPLOADS_DIR, find_ffmpeg, find_ffprobe
 from .jobs import jobs
 
 _WHISPER_LOCK = threading.Lock()
@@ -569,11 +569,25 @@ def find_best_clips(transcript: dict[str, Any], target_min: float = 20.0, target
             i0, i1 = int(s_start), min(len(rms), int(math.ceil(s_end)))
             avg_e = (sum(rms[i0:i1]) / max(1, i1 - i0)) / max(1e-5, max_rms) if rms else 0.5
             ideal_dur_bonus = 1.0 - abs(dur - 35.0) / 35.0
-            raw_score = 45 + min(20, hooks * 5 + punct * 2.5) + min(15, max(0.0, (wpm - 100) / 6.0)) + avg_e * 12 + ideal_dur_bonus * 8
-            score = int(min(99, max(50, round(raw_score))))
+
+            # Clean-boundary scoring: prefer clips that open on a strong complete thought & end on punctuation!
+            first_word = re.sub(r"[^a-zA-Z]", "", (text.split() or [""])[0]).lower()
+            weak_openers = {"and", "but", "so", "because", "then", "also", "well", "yeah", "um", "uh", "or", "like"}
+            boundary_bonus = -12 if first_word in weak_openers else (6 if first_word in {"why", "how", "what", "when", "wait", "stop", "never", "imagine", "secret", "nobody", "everyone"} else 2)
+            last_text = str(segs[j]["text"] or "").strip()
+            clean_end = last_text.endswith((".", "?", "!"))
+            if clean_end:
+                boundary_bonus += 5
+            else:
+                boundary_bonus -= 4
+
+            raw_score = 45 + min(20, hooks * 5 + punct * 2.5) + min(15, max(0.0, (wpm - 100) / 6.0)) + avg_e * 12 + ideal_dur_bonus * 8 + boundary_bonus
+            score = int(min(99, max(45, round(raw_score))))
             reasons = []
             if hooks >= 2:
                 reasons.append("Strong hook phrasing")
+            if first_word not in weak_openers and clean_end:
+                reasons.append("Clean hook & ending")
             if "?" in text:
                 reasons.append("Curiosity question")
             if avg_e > 0.55:
@@ -652,7 +666,13 @@ def generate_srt_file(words: list[dict[str, Any]], out_srt: Path) -> Path:
     cues = []
     for idx, ch in enumerate(chunks, 1):
         txt = " ".join(w["word"] for w in ch)
-        cues.append(f"{idx}\n{_ts(ch[0]['start'])} --> {_ts(ch[-1]['end'])}\n{txt}\n")
+        st_t = ch[0]["start"]
+        en_t = max(st_t + 0.08, ch[-1]["end"])
+        if idx < len(chunks):
+            next_st = chunks[idx][0]["start"]
+            if en_t >= next_st:
+                en_t = max(st_t + 0.05, next_st - 0.01)
+        cues.append(f"{idx}\n{_ts(st_t)} --> {_ts(en_t)}\n{txt}\n")
     out_srt.write_text("\n".join(cues), encoding="utf-8")
     return out_srt
 
@@ -687,9 +707,16 @@ def generate_ass_captions(
             if v is not None:
                 cfg[k] = v
 
-    # Scale font & margin proportionally when rendering 16:9 or 1:1
+    # Map display presets to bundled cross-platform OFL fonts in static/fonts/ (100% parity Windows <-> Linux!)
     font_name = str((overrides or {}).get("font") or cfg["font"])
-    if sys.platform.startswith("linux"):
+    fonts_dir = STATIC_DIR / "fonts"
+    if (fonts_dir / "Anton-Regular.ttf").exists() and font_name in ("Impact", "Arial Black", "Anton"):
+        font_name = "Anton"
+    elif (fonts_dir / "PlayfairDisplay.ttf").exists() and font_name in ("Georgia", "Playfair Display"):
+        font_name = "Playfair Display"
+    elif (fonts_dir / "JetBrainsMono.ttf").exists() and font_name in ("Consolas", "Courier New", "JetBrains Mono"):
+        font_name = "JetBrains Mono"
+    elif sys.platform.startswith("linux"):
         if font_name in ("Arial Black", "Segoe UI"):
             font_name = "Liberation Sans"
         elif font_name == "Impact":
@@ -767,17 +794,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 txt = _esc_ass(cw["word"].upper() if upper else cw["word"])
                 if j == wi:
                     use_hi = (len(chunk) > 1) or (ci % 2 == 0) or anim_style in ("glow", "karaoke")
+                    is_emph = bool(re.search(r"[\d$%!]", cw["word"]))
                     col_tag = f"\\c{hi}&" if use_hi else ""
                     if anim_style == "pop":
-                        tag = f"{col_tag}\\fscx106\\fscy106\\t(0,70,\\fscx120\\fscy120)"
+                        sc_peak = 126 if is_emph else 120
+                        tag = f"{col_tag}\\fscx106\\fscy106\\t(0,70,\\fscx{sc_peak}\\fscy{sc_peak})"
                     elif anim_style == "glow":
-                        tag = f"{col_tag}\\bord{max(6, int(cfg['outline'])+3)}\\blur2.2\\fscx108\\fscy108"
+                        glow_bord = max(3, outline_px + 2)
+                        tag = f"{col_tag}\\bord{glow_bord}\\blur2.2\\fscx108\\fscy108"
                     elif anim_style == "karaoke":
-                        tag = f"{col_tag}\\fscx108\\fscy108"
+                        tag = f"{col_tag}\\fscx{114 if is_emph else 108}\\fscy{114 if is_emph else 108}"
                     elif anim_style == "fade":
                         tag = f"{col_tag}\\fad(85,40)"
                     else:
-                        tag = f"{col_tag}\\fscx106\\fscy106\\t(0,65,\\fscx118\\fscy118)" if pop else col_tag
+                        sc_peak = 124 if is_emph else 118
+                        tag = f"{col_tag}\\fscx106\\fscy106\\t(0,65,\\fscx{sc_peak}\\fscy{sc_peak})" if pop else col_tag
                     parts.append(("{" + tag + "}" + txt + r"{\r}") if tag else txt)
                 elif anim_style == "karaoke" and j < wi:
                     parts.append("{" + f"\\c{hi}&" + "}" + txt + r"{\r}")
@@ -960,10 +991,13 @@ def render_clip_job(
             overrides=merged_overrides,
         )
         ass_esc = str(ass_path).replace("\\", "/").replace(":", "\\:")
+        fonts_dir = STATIC_DIR / "fonts"
+        fonts_opt = f":fontsdir='{str(fonts_dir).replace(chr(92), '/').replace(':', chr(92) + ':')}'" if fonts_dir.exists() else ""
         if fc_str:
-            fc_str += f";[{base_lbl}]ass='{ass_esc}',setsar=1[vout]"
+            fc_str += f";[{base_lbl}]unsharp=3:3:0.28,ass='{ass_esc}'{fonts_opt},setsar=1[vout]"
         else:
-            vf_parts.append(f"ass='{ass_esc}'")
+            vf_parts.append("unsharp=3:3:0.28")
+            vf_parts.append(f"ass='{ass_esc}'{fonts_opt}")
     elif fc_str:
         fc_str += f";[{base_lbl}]setsar=1[vout]"
 
@@ -1002,6 +1036,7 @@ def render_clip_job(
                 "equalizer=f=3200:t=q:w=1.2:g=2.0",
                 "acompressor=threshold=-20dB:ratio=2.4:attack=12:release=140",
                 "loudnorm=I=-16:TP=-1.5:LRA=8",
+                "alimiter=limit=0.95",
             ]
         else:
             af_parts.append("anull")

@@ -1171,6 +1171,59 @@ class CreatorForgeTests(unittest.TestCase):
             self.assertIn("score", audit)
             self.assertGreaterEqual(audit["score"], 40)
 
+    def test_v62_captions_anton_emphasis_srt_nonoverlap_and_clipper_boundaries(self) -> None:
+        from backend.media_tools import find_best_clips, generate_ass_captions, generate_srt_file
+
+        # 1. ASS captions map Impact/Arial Black -> bundled Anton, scale glow border, & emphasize numbers/$
+        words = [
+            {"word": "Why", "start": 0.0, "end": 0.3},
+            {"word": "Bitcoin", "start": 0.3, "end": 0.7},
+            {"word": "hit", "start": 0.7, "end": 0.9},
+            {"word": "$100,000!", "start": 0.85, "end": 1.4},
+            {"word": "fast", "start": 1.4, "end": 1.8},
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            ass_p = Path(td) / "cap.ass"
+            generate_ass_captions(words, 2.0, ass_p, preset_id="hormozi", play_res_x=540, play_res_y=960)
+            txt = ass_p.read_text(encoding="utf-8")
+            self.assertIn("Anton", txt)
+            self.assertIn(r"\fscx126\fscy126", txt)  # emphasis scale boost on $100,000!
+
+            ass_g = Path(td) / "glow.ass"
+            generate_ass_captions(words, 2.0, ass_g, preset_id="hormozi", play_res_x=540, play_res_y=960, overrides={"anim_style": "glow"})
+            g_txt = ass_g.read_text(encoding="utf-8")
+            self.assertIn(r"\bord5\blur2.2", g_txt)  # scaled outline_px (3) + 2, NOT raw bloated 9!
+
+            # 2. SRT exporter guarantees zero overlapping timestamps
+            srt_p = Path(td) / "sub.srt"
+            generate_srt_file(words, srt_p)
+            srt = srt_p.read_text(encoding="utf-8")
+            self.assertIn("-->", srt)
+            import re
+            cues = re.findall(r"(\d\d:\d\d:\d\d,\d\d\d) --> (\d\d:\d\d:\d\d,\d\d\d)", srt)
+            def _to_s(ts: str) -> float:
+                h, m, rest = ts.split(":")
+                s, ms = rest.split(",")
+                return int(h) * 3600 + int(m) * 60 + int(s) + int(ms) / 1000.0
+            for idx in range(len(cues) - 1):
+                self.assertLessEqual(_to_s(cues[idx][1]), _to_s(cues[idx + 1][0]))
+
+        # 3. Clipper highlight finder rewards clean hooks & endings over mid-sentence continuations
+        tr = {
+            "duration": 70.0,
+            "audio_rms": [0.5] * 70,
+            "segments": [
+                {"start": 0.0, "end": 22.0, "text": "and so then we kind of kept doing that same thing over there"},
+                {"start": 25.0, "end": 48.0, "text": "Why do 99% of startups fail in year one? Here is the brutal truth."},
+                {"start": 50.0, "end": 70.0, "text": "but anyway yeah that wraps up the part"},
+            ],
+        }
+        clips = find_best_clips(tr, target_min=18.0, target_max=30.0, top_k=3)
+        self.assertTrue(clips)
+        best = max(clips, key=lambda c: c["score"])
+        self.assertAlmostEqual(best["start"], 24.85, delta=0.5)
+        self.assertIn("Clean hook", best["reason"])
+
 
 if __name__ == "__main__":
     unittest.main()

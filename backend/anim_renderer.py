@@ -127,8 +127,11 @@ def _capture_and_mux_pass(
     v_steps.append("eq=contrast=1.08:saturation=1.12:gamma=0.97,unsharp=3:3:0.50,vignette=PI/5.6,noise=alls=2:allf=t")
     v_steps.append("setsar=1")
     if ass_path and ass_path.exists():
+        from .config import STATIC_DIR
         ass_esc = str(ass_path).replace("\\", "/").replace(":", "\\:")
-        v_steps.append(f"ass='{ass_esc}'")
+        f_dir = STATIC_DIR / "fonts"
+        fonts_opt = f":fontsdir='{str(f_dir).replace(chr(92), '/').replace(':', chr(92) + ':')}'" if f_dir.exists() else ""
+        v_steps.append(f"ass='{ass_esc}'{fonts_opt}")
     fc: list[str] = [f"[0:v]{','.join(v_steps)}[vout]"]
 
     has_beds = bool(sfx_labels) or (music_bed in ("warm", "tense"))
