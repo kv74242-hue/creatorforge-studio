@@ -7,8 +7,14 @@
  *   - Transparent alpha overlay mode (scene.has_video_bg === true) composited over real moving HD MP4 B-roll
  */
 
+const GRAIN_TILE_URL = "url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22160%22><filter id=%22n%22><feTurbulence type=%22fractalNoise%22 baseFrequency=%220.85%22 numOctaves=%221%22/></filter><rect width=%22160%22 height=%22160%22 filter=%22url(%23n)%22 opacity=%220.9%22/></svg>')";
+
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
+const cubicBezierPt = (p0, p1, p2, p3, t) => {
+  const u = 1 - t;
+  return u*u*u*p0 + 3*u*u*t*p1 + 3*u*t*t*p2 + t*t*t*p3;
+};
 const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp(t)));
 const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t), 3);
 const easeOutBack = (t) => {
@@ -179,8 +185,12 @@ class MotionV3Engine {
       });
     }
 
-    // Assign crisp dynamic archetypes (10 total!) so consecutive scenes NEVER repeat
-    const pool = ["doc_collage", "dossier_highlight", "timeline_route", "split_compare", "quote_cinematic", "checklist_reveal", "chapter_flip", "big_stat_counter"];
+    // Assign crisp dynamic archetypes (12 total!) so consecutive scenes NEVER repeat
+    const pool = [
+      "doc_collage", "news_headline_card", "node_network", "dossier_highlight",
+      "timeline_route", "split_compare", "quote_cinematic", "checklist_reveal",
+      "chapter_flip", "big_stat_counter",
+    ];
     let lastTpl = "";
     const usedTpls = new Set();
     this.scenes.forEach((sc, idx) => {
@@ -200,6 +210,8 @@ class MotionV3Engine {
       } else {
         const pref = [];
         if (hasStat) pref.push("big_stat_counter");
+        if (/\b(breaking|news|headline|announced|published|paper|journal|white paper|press|crash|surge|record|launched|released)\b/i.test(txt)) pref.push("news_headline_card");
+        if (/\b(network|connect\w*|system|chain|blockchain|internet|brain|neuron\w*|ecosystem|algorithm|protocol|nodes?|links?|decentralized|powered by)\b/i.test(txt)) pref.push("node_network");
         if (/\b(three|3|rules?|reasons?|steps?|tips?|ways?|things?|secrets?)\b/i.test(txt)) pref.push("checklist_reveal");
         if (/\b(quote|said|told|truth is|realize|remember|lesson|turns out)\b/i.test(txt)) pref.push("quote_cinematic");
         if (/\b(secret|hidden|proof|fact|scientist|discovered|report|study|banned|concrete|verified)\b/i.test(txt)) pref.push("dossier_highlight");
@@ -264,15 +276,17 @@ class MotionV3Engine {
     const panX = (idx % 2 === 0 ? -1 : 1) * (prog - 0.5) * 4.5;
     const panY = Math.sin(globalT * 0.6) * 1.1;
 
+    const isHeroTpl = sc.v3_template === "hook_slam";
+    const bgLayerHtml = (!bgImg || isHeroTpl)
+      ? ""
+      : `<div style="position:absolute;inset:-6%;overflow:hidden;">
+          <img src="${bgImg}" style="width:100%;height:100%;object-fit:cover;
+            filter:${window.__CF_FAST_MODE ? "saturate(1.14) brightness(0.27)" : `blur(${sc.v3_template === "finale_punch" ? 3 : 16}px) saturate(1.2) contrast(1.14) brightness(0.30)`};
+            transform:scale(${zoom.toFixed(4)}) translate(${panX.toFixed(2)}%, ${panY.toFixed(2)}%);" />
+        </div>`;
     return `
       <div style="position:absolute;inset:0;background:linear-gradient(155deg, ${th.bg1} 0%, ${th.bg0} 62%, #050608 100%);"></div>
-      ${bgImg ? `
-        <div style="position:absolute;inset:-6%;overflow:hidden;">
-          <img src="${bgImg}" style="width:100%;height:100%;object-fit:cover;
-            filter:${window.__CF_FAST_MODE ? "saturate(1.12) brightness(0.26)" : `blur(${sc.v3_template === "hook_slam" || sc.v3_template === "finale_punch" ? 2 : 16}px) saturate(1.18) contrast(1.12) brightness(${sc.v3_template === "hook_slam" ? 0.54 : 0.28})`};
-            transform:scale(${zoom.toFixed(4)}) translate(${panX.toFixed(2)}%, ${panY.toFixed(2)}%);" />
-        </div>
-      ` : ""}
+      ${bgLayerHtml}
       <div style="position:absolute;inset:0;background:
         radial-gradient(ellipse at ${50 + Math.sin(globalT * 0.5) * 14}% ${36 + Math.cos(globalT * 0.4) * 8}%, ${th.accent}24 0%, transparent 56%),
         linear-gradient(180deg, rgba(6,7,10,0.72) 0%, rgba(6,7,10,0.22) 38%, rgba(6,7,10,0.78) 100%);
@@ -346,12 +360,20 @@ class MotionV3Engine {
     const enter = easeOutExpo(localT / 0.35);
     const blink = Math.sin(globalT * 5.2) > -0.15 ? 1 : 0.3;
 
-    // Live audio-reactive mini equalizer responding to active spoken word!
-    const speaking = this.words.some((w) => globalT >= w.start - 0.04 && globalT <= w.end + 0.06);
+    // Live audio-reactive mini equalizer with crisp syllable-onset attack & decay!
+    const activeW = this.words.find((w) => globalT >= w.start - 0.04 && globalT <= w.end + 0.08);
+    const onsetEnv = activeW ? clamp(1.0 - (globalT - activeW.start) / Math.max(0.18, (activeW.end - activeW.start) * 1.15), 0.35, 1.0) : 0;
     const eqBars = Array.from({ length: 7 }, (_, bi) => {
-      const amp = speaking ? 0.32 + 0.68 * Math.abs(Math.sin(globalT * (9 + bi * 2.1) + bi * 1.3)) : 0.18;
-      const hPx = Math.max(4, Math.round(D * 0.022 * amp));
-      return `<span style="width:${Math.max(2.5, D * 0.004)}px;height:${hPx}px;background:${th.accent};border-radius:99px;opacity:${speaking ? 0.92 : 0.42};"></span>`;
+      const wave = Math.abs(Math.sin(globalT * (10 + bi * 2.3) + bi * 1.1));
+      const amp = activeW ? clamp(0.24 + 0.76 * wave * onsetEnv) : 0.16;
+      const hPx = Math.max(4, Math.round(D * 0.023 * amp));
+      return `<span style="width:${Math.max(2.5, D * 0.004)}px;height:${hPx}px;background:${bi % 3 === 0 ? th.accent2 : th.accent};border-radius:99px;opacity:${activeW ? 0.94 : 0.38};"></span>`;
+    }).join("");
+
+    // Segmented Stories/Shorts-style chapter rail ticks along top progress bar
+    const segTicks = this.scenes.slice(0, -1).map((s) => {
+      const pct = clamp(Number(s.end || 0) / this.totalDur) * 100;
+      return `<span style="position:absolute;left:${pct.toFixed(2)}%;top:0;bottom:0;width:3px;background:#06070a;opacity:0.85;z-index:2;"></span>`;
     }).join("");
 
     // Corner viewfinder ticks + live top progress rail + editorial chapter stamp
@@ -360,9 +382,10 @@ class MotionV3Engine {
     const bStyle = `position:absolute;width:${tick}px;height:${tick}px;border-color:${th.accent}88;border-style:solid;pointer-events:none;`;
 
     return `
-      <!-- Top progress rail -->
-      <div style="position:absolute;left:0;top:0;width:100%;height:${Math.max(4, Math.round(D * 0.006))}px;background:rgba(255,255,255,0.12);z-index:80;">
-        <div style="width:${progressPct.toFixed(2)}%;height:100%;background:${th.accent};box-shadow:0 0 14px ${th.accent};"></div>
+      <!-- Top segmented chapter progress rail -->
+      <div style="position:absolute;left:0;top:0;width:100%;height:${Math.max(5, Math.round(D * 0.0065))}px;background:rgba(255,255,255,0.14);z-index:80;overflow:hidden;">
+        <div style="width:${progressPct.toFixed(2)}%;height:100%;background:linear-gradient(90deg, ${th.accent}, ${th.accent2});box-shadow:0 0 14px ${th.accent};"></div>
+        ${segTicks}
       </div>
 
       <!-- Subtle corner viewfinder ticks -->
@@ -400,21 +423,27 @@ class MotionV3Engine {
     const hiSweep = easeOutExpo((localT - 0.18) / 0.42) * 100;
     const reticleRot = globalT * 38;
 
+    // Subtle RGB chromatic split flash in opening 0.28s for cinema impact!
+    const rgbOff = localT < 0.28 ? Math.round((1 - localT / 0.28) * 10) : 0;
+    const rgbShadow = rgbOff > 0
+      ? `-${rgbOff}px 0 0 rgba(255,40,90,0.68), ${rgbOff}px 0 0 rgba(40,235,255,0.68), 0 ${D * 0.01}px ${D * 0.032}px rgba(0,0,0,0.92), -4px -4px 0 #050507, 4px -4px 0 #050507, -4px 4px 0 #050507, 4px 4px 0 #050507`
+      : `0 ${D * 0.01}px ${D * 0.032}px rgba(0,0,0,0.92), -4px -4px 0 #050507, 4px -4px 0 #050507, -4px 4px 0 #050507, 4px 4px 0 #050507`;
+
     // Stacked kinetic slam words — full solid volt pill behind highlighted word for 100% crisp legibility!
     let stackHtml = "";
-    const fontSize = headline.length > 3 ? D * 0.11 : D * 0.132;
+    const fontSize = headline.length > 3 ? D * 0.112 : D * 0.136;
     const hotIdx = headline.length - 1;
     headline.forEach((word, i) => {
-      const wt = easeSpring((localT - i * 0.08) / 0.48);
+      const wt = easeSpring((localT - i * 0.075) / 0.45);
       const isHot = i === hotIdx;
-      const pillScale = easeOutBack((localT - 0.12 - i * 0.06) / 0.32);
+      const pillScale = easeOutBack((localT - 0.11 - i * 0.06) / 0.30);
       stackHtml += `
         <div style="display:inline-block;margin:${D * 0.008}px ${D * 0.014}px;position:relative;
-          transform:translateY(${((1 - wt) * 70).toFixed(1)}px) scale(${(0.65 + 0.35 * wt).toFixed(3)}) rotate(${((i % 2 === 0 ? -1 : 1) * (1 - wt) * 7).toFixed(1)}deg);
-          opacity:${clamp((localT - i * 0.08) / 0.12).toFixed(3)};">
+          transform:translateY(${((1 - wt) * 74).toFixed(1)}px) scale(${(0.65 + 0.35 * wt).toFixed(3)}) rotate(${((i % 2 === 0 ? -1 : 1) * (1 - wt) * 7).toFixed(1)}deg);
+          opacity:${clamp((localT - i * 0.075) / 0.11).toFixed(3)};">
           ${isHot
-            ? `<span class="font-display" style="display:inline-block;padding:${D * 0.006}px ${D * 0.028}px;background:${th.accent};color:${th.ink};border-radius:${D * 0.018}px;font-size:${fontSize}px;line-height:0.98;text-transform:uppercase;transform:skewX(-6deg) scale(${(0.86 + 0.14 * pillScale).toFixed(3)});box-shadow:0 14px 36px ${th.accent}66, 0 8px 20px rgba(0,0,0,0.72);">${escapeHtml(word)}</span>`
-            : `<span class="font-display" style="font-size:${fontSize}px;line-height:0.98;text-transform:uppercase;color:#ffffff;text-shadow:0 ${D * 0.01}px ${D * 0.032}px rgba(0,0,0,0.92), -4px -4px 0 #050507, 4px -4px 0 #050507, -4px 4px 0 #050507, 4px 4px 0 #050507;">${escapeHtml(word)}</span>`
+            ? `<span class="font-display" style="display:inline-block;padding:${D * 0.008}px ${D * 0.03}px;background:${th.accent};color:${th.ink};border-radius:${D * 0.018}px;font-size:${fontSize}px;line-height:0.98;text-transform:uppercase;transform:skewX(-6deg) scale(${(0.86 + 0.14 * pillScale).toFixed(3)});box-shadow:0 14px 36px ${th.accent}66, 0 8px 20px rgba(0,0,0,0.72);">${escapeHtml(word)}</span>`
+            : `<span class="font-display" style="font-size:${fontSize}px;line-height:0.98;text-transform:uppercase;color:#ffffff;text-shadow:${rgbShadow};">${escapeHtml(word)}</span>`
           }
         </div>
       `;
@@ -533,17 +562,16 @@ class MotionV3Engine {
         <div class="font-mono" style="margin-top:${D * 0.01}px;font-size:${D * 0.017}px;font-weight:900;color:${th.danger};text-align:center;">DETAIL ZOOM // +240%</div>
       </div>
 
-      <!-- Hand-drawn Animated SVG Marker Circle + Connecting Arrow (portrait focal overlay) -->
-      ${isL ? "" : `
-      <svg viewBox="0 0 1080 1920" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:34;">
-        <ellipse cx="420" cy="790" rx="225" ry="165" fill="none" stroke="${th.accent}" stroke-width="9" stroke-linecap="round"
+      <!-- Hand-drawn Animated SVG Marker Circle + Connecting Arrow (works in BOTH 9:16 & 16:9!) -->
+      <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:34;">
+        <ellipse cx="${isL ? 660 : 370}" cy="${isL ? 430 : 415}" rx="${isL ? 145 : 210}" ry="${isL ? 195 : 100}" fill="none" stroke="${th.accent}" stroke-width="7" stroke-linecap="round"
           stroke-dasharray="${circLen}" stroke-dashoffset="${(circLen * (1 - easeOutCubic(draw))).toFixed(1)}"
-          transform="rotate(-8 420 790)" style="filter:drop-shadow(0 0 12px ${th.accent}aa);" />
-        <path d="M 590 730 C 700 680, 790 730, 780 845" fill="none" stroke="${th.danger}" stroke-width="8" stroke-linecap="round"
-          stroke-dasharray="${arrowLen}" stroke-dashoffset="${(arrowLen * (1 - easeOutCubic(clamp((localT - 0.65) / 0.45)))).toFixed(1)}" />
-        <path d="M 758 815 L 780 852 L 808 820" fill="none" stroke="${th.danger}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"
-          opacity="${clamp((localT - 0.95) / 0.15).toFixed(2)}" />
-      </svg>`}
+          transform="rotate(-7 ${isL ? 660 : 370} ${isL ? 430 : 415})" style="filter:drop-shadow(0 0 10px ${th.accent}aa);" />
+        <path d="${isL ? "M 760 350 C 815 320, 845 365, 840 430" : "M 530 375 C 660 350, 745 385, 735 452"}" fill="none" stroke="${th.danger}" stroke-width="6.5" stroke-linecap="round"
+          stroke-dasharray="${arrowLen}" stroke-dashoffset="${(arrowLen * (1 - easeOutCubic(clamp((localT - 0.62) / 0.45)))).toFixed(1)}" />
+        <path d="${isL ? "M 822 410 L 840 438 L 860 412" : "M 712 435 L 735 458 L 760 438"}" fill="none" stroke="${th.danger}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"
+          opacity="${clamp((localT - 0.92) / 0.15).toFixed(2)}" />
+      </svg>
     `;
   }
 
@@ -555,32 +583,62 @@ class MotionV3Engine {
     const displayVal = formatCounter(stat, rollFrac);
     const label = String(sc.section_tag || sc.callout || extractHeadline(raw, 3)).toUpperCase();
     const enter = easeSpring(localT / 0.55);
-    const isThermal = /°[CF]|\b(degrees?|heat|hot|hotter|boil|melt|plasma|fire|temp)\b/i.test(raw);
-    const isSpeed = /km\/h|mi\/h|mph|m\/s|\b(speed|fast|faster|bullet|race|racing|velocity|hypersonic)\b/i.test(raw);
-    const isDistance = /\b(km|miles?|light[- ]?years?|distance|across|far|orbit)\b/i.test(raw) && !isSpeed;
+    const isCurrency = stat.prefix === "$" || /\b(bitcoin|btc|crypto|market|price|revenue|dollar|dollars|worth|trillion|billion|million|cost|fee|valuation|profit)\b/i.test(raw);
+    const isThermal = !isCurrency && /°[CF]|\b(degrees?|heat|hot|hotter|boil|melt|plasma|fire|temp)\b/i.test(raw);
+    const isSpeed = !isCurrency && /km\/h|mi\/h|mph|m\/s|\b(speed|fast|faster|bullet|race|racing|velocity|hypersonic)\b/i.test(raw);
+    const isDistance = !isCurrency && /\b(km|miles?|light[- ]?years?|distance|across|far|orbit)\b/i.test(raw) && !isSpeed;
     const rawUnit = String(stat.unit || "").replace(/\bMILLION\s*/i, "").replace(/\bBILLION\s*/i, "").replace(/\bTHOUSAND\s*/i, "").trim();
-    const metricLabel = rawUnit || (isThermal ? "DEGREES" : (isDistance ? "DISTANCE" : (sc.callout || "KEY METRIC").toUpperCase()));
+    const metricLabel = rawUnit || (isCurrency ? "GROWTH" : (isThermal ? "DEGREES" : (isDistance ? "DISTANCE" : (sc.callout || "KEY METRIC").toUpperCase())));
     const numFont = displayVal.length > 9 ? D * 0.112 : displayVal.length > 6 ? D * 0.14 : D * 0.175;
 
-    // Seed bars deterministically from narration length & stat value so every chart looks distinct
+    // Seed bars deterministically from narration length & stat value with Bloomberg-style step labels
     const seedVal = Math.max(1, Math.round(stat.val) + raw.length * 7);
     const barHeights = [0.22 + ((seedVal % 11) / 100), 0.36 + ((seedVal % 17) / 100), 0.50 + ((seedVal % 15) / 100), 0.68 + ((seedVal % 13) / 100), 1.0];
+    const barTickLbls = ["01", "02", "03", "04", "PEAK"];
     const barsHtml = barHeights
       .map((bh, bi) => {
         const bProg = easeSpring((localT - 0.16 - bi * 0.07) / 0.55);
         const hPct = Math.round(clamp(bh, 0.14, 1.0) * 100 * bProg);
         const isLast = bi === barHeights.length - 1;
-        return `<div style="flex:1;height:100%;display:flex;align-items:flex-end;">
+        return `<div style="flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;">
           <div style="width:100%;height:${hPct}%;border-radius:10px 10px 3px 3px;
             background:${isLast ? `linear-gradient(180deg, ${th.accent}, ${th.accent2})` : "rgba(255,255,255,0.22)"};
             box-shadow:${isLast ? `0 0 28px ${th.accent}77` : "none"};"></div>
+          <span class="font-mono" style="font-size:${D * 0.0155}px;font-weight:800;color:${isLast ? th.accent : "rgba(255,255,255,0.48)"};letter-spacing:0.06em;">${barTickLbls[bi]}</span>
         </div>`;
       })
       .join("");
 
     // Specialized top visual module based on actual metric type!
     let topViz = "";
-    if (isSpeed) {
+    if (isCurrency) {
+      const sparkPts = [
+        [24, 198], [92, 174], [156, 184], [220, 128], [286, 142], [352, 74], [398, 42],
+      ];
+      const linePath = sparkPts.map((pt, i) => `${i === 0 ? "M" : "L"} ${pt[0]} ${pt[1]}`).join(" ");
+      const areaPath = `${linePath} L 398 220 L 24 220 Z`;
+      const drawLen = 520;
+      const tipIdx = Math.min(sparkPts.length - 1, Math.floor(rollFrac * sparkPts.length));
+      const tipPt = sparkPts[tipIdx];
+      topViz = `
+        <div style="text-align:center;">
+          <div class="font-mono" style="font-size:${D * 0.025}px;font-weight:900;letter-spacing:0.16em;color:${th.accent2};margin-bottom:6px;">TREND // ${escapeHtml(metricLabel)}</div>
+          <div class="font-display" style="font-size:${numFont}px;line-height:0.94;color:${th.accent};text-shadow:0 0 38px ${th.accent}66;">${escapeHtml(displayVal)}</div>
+          <svg viewBox="0 0 420 225" style="width:${D * 0.80}px;height:${D * 0.36}px;margin-top:6px;">
+            <defs>
+              <linearGradient id="curG" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="${th.accent}" stop-opacity="0.45"/>
+                <stop offset="100%" stop-color="${th.accent}" stop-opacity="0.02"/>
+              </linearGradient>
+            </defs>
+            <path d="${areaPath}" fill="url(#curG)" opacity="${(rollFrac * 0.9).toFixed(2)}"/>
+            <path d="${linePath}" fill="none" stroke="${th.accent}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"
+              stroke-dasharray="${drawLen}" stroke-dashoffset="${(drawLen * (1 - rollFrac)).toFixed(1)}" style="filter:drop-shadow(0 0 12px ${th.accent});"/>
+            <circle cx="${tipPt[0]}" cy="${tipPt[1]}" r="12" fill="#fff" stroke="${th.accent}" stroke-width="5" opacity="${rollFrac > 0.12 ? 1 : 0}"/>
+          </svg>
+        </div>
+      `;
+    } else if (isSpeed) {
       const sweepDeg = lerp(-125, 110, rollFrac);
       topViz = `
         <svg viewBox="0 0 420 260" style="width:${D * 0.78}px;height:${D * 0.48}px;overflow:visible;">
@@ -701,9 +759,11 @@ class MotionV3Engine {
 
     const rawTxt = stripFactPrefix(sc.narration || sc.text || "");
     const isHistShift = /\b(edo|ancient|1\d{3}|century|before|then|old|past|history|traditional)\b/i.test(rawTxt);
-    const lblA = isHistShift ? "THEN // ORIGIN" : "EXHIBIT A";
-    const lblB = isHistShift ? "NOW // IMPACT" : "EXHIBIT B";
-    const subA = isHistShift ? "WHERE IT BEGAN" : "THE SETUP";
+    const splitMatch = rawTxt.split(/\b(?:versus|vs\.?|instead of|unlike|whereas|while|however|but)\b/i);
+    const lblA = isHistShift ? "THEN // ORIGIN" : (splitMatch.length >= 2 ? "BEFORE // A" : "EXHIBIT A");
+    const lblB = isHistShift ? "NOW // IMPACT" : (splitMatch.length >= 2 ? "AFTER // B" : "EXHIBIT B");
+    const subA = splitMatch.length >= 2 ? extractHeadline(splitMatch[0], 3) : (isHistShift ? "WHERE IT BEGAN" : "THE SETUP");
+    const subB = splitMatch.length >= 2 ? extractHeadline(splitMatch[1], 4) : headline;
 
     const isL = this.isLand;
     const panelAStyle = isL
@@ -733,7 +793,7 @@ class MotionV3Engine {
         <div style="position:absolute;inset:0;background:linear-gradient(180deg, transparent 35%, rgba(8,10,14,0.88) 100%);"></div>
         <div style="position:absolute;left:${D * 0.032}px;right:${D * 0.032}px;bottom:${D * 0.028}px;">
           <div class="font-mono" style="display:inline-block;padding:6px 14px;background:${th.accent};color:${th.ink};font-size:${D * 0.022}px;font-weight:900;border-radius:6px;margin-bottom:8px;">&#10003; ${lblB}</div>
-          <div class="font-display" style="font-size:${isL ? D * 0.048 : D * 0.056}px;color:#fff;line-height:1;">${escapeHtml(headline)}</div>
+          <div class="font-display" style="font-size:${isL ? D * 0.048 : D * 0.056}px;color:#fff;line-height:1;">${escapeHtml(subB)}</div>
         </div>
       </div>
 
@@ -783,11 +843,18 @@ class MotionV3Engine {
           ${tail ? escapeHtml(tail) : ""}”
         </div>
 
-        <!-- Redacted bars decoration -->
-        <div style="margin-top:${D * 0.036}px;display:flex;flex-direction:column;gap:10px;opacity:0.78;">
-          <div style="width:92%;height:11px;background:#1c1d20;border-radius:3px;"></div>
-          <div style="width:68%;height:11px;background:#1c1d20;border-radius:3px;"></div>
-          <div style="width:45%;height:11px;background:#7a7870;border-radius:3px;"></div>
+        <!-- Bottom row: evidence photo strip left + redacted bars center (stamp sits safely bottom-right!) -->
+        <div style="margin-top:${D * 0.032}px;display:flex;align-items:flex-end;gap:${D * 0.025}px;">
+          ${(sc.media_images && sc.media_images[0]) ? `
+            <div style="width:${D * 0.21}px;padding:6px 6px 14px;background:#fff;box-shadow:0 10px 24px rgba(0,0,0,0.45);transform:rotate(-4deg);flex-shrink:0;">
+              <img src="${sc.media_images[0]}" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block;filter:sepia(0.28) contrast(1.12);" />
+            </div>
+          ` : ""}
+          <div style="flex:1;display:flex;flex-direction:column;gap:10px;opacity:0.78;padding-bottom:${D * 0.01}px;">
+            <div style="width:88%;height:11px;background:#1c1d20;border-radius:3px;"></div>
+            <div style="width:62%;height:11px;background:#1c1d20;border-radius:3px;"></div>
+            <div style="width:42%;height:11px;background:#7a7870;border-radius:3px;"></div>
+          </div>
         </div>
 
         <!-- Slamming Rubber Stamp -->
@@ -811,16 +878,22 @@ class MotionV3Engine {
       "first", "then", "next", "came", "come", "from", "into", "that", "this", "these", "those",
       "were", "have", "been", "with", "over", "under", "about", "every", "still", "just", "even",
       "also", "only", "more", "most", "made", "make", "shaped", "across", "after", "before", "when",
-      "while", "where", "their", "there", "they", "them", "your", "they", "because", "could", "would",
+      "while", "where", "their", "there", "they", "them", "your", "because", "could", "would", "through",
     ]);
+    const years = raw.match(/\b(?:1[0-9]{3}|20[0-9]{2}|[1-9][0-9]{0,2}\s?(?:BC|BCE|AD))\b/gi) || [];
     const words = raw
       .replace(/[^a-zA-Z0-9\s-]/g, " ")
       .split(/\s+/)
-      .filter((w) => w.length >= 4 && !tlStop.has(w.toLowerCase()));
+      .filter((w) => w.length >= 4 && !/^\d{4}$/.test(w) && !tlStop.has(w.toLowerCase()));
     const pickLabel = (idxW, fb) => ((words[idxW] || fb).toUpperCase().slice(0, 12));
     const labels = words.length >= 3
       ? [pickLabel(0, "ORIGIN"), pickLabel(Math.floor(words.length / 2), "SHIFT"), pickLabel(words.length - 1, "IMPACT")]
       : [pickLabel(0, "ORIGIN"), pickLabel(1, "SHIFT"), "IMPACT"];
+    const badgeTexts = [
+      years[0] ? years[0].toUpperCase() : "01",
+      years[1] ? years[1].toUpperCase() : "02",
+      years[2] ? years[2].toUpperCase() : "03",
+    ];
     const pathLen = 1180;
     const draw = easeOutCubic(clamp((localT - 0.1) / Math.min(1.6, dur * 0.55)));
     const pts = [
@@ -828,18 +901,31 @@ class MotionV3Engine {
       { x: 540, y: 310, t: 0.45 },
       { x: 860, y: 560, t: 0.78 },
     ];
+    // Traveling glowing orb synced along the exact cubic Bezier segments
+    let orbX = 200, orbY = 520;
+    if (draw < 0.5) {
+      const u = draw * 2;
+      orbX = cubicBezierPt(200, 310, 440, 540, u);
+      orbY = cubicBezierPt(520, 260, 240, 310, u);
+    } else {
+      const u = (draw - 0.5) * 2;
+      orbX = cubicBezierPt(540, 660, 740, 860, u);
+      orbY = cubicBezierPt(310, 390, 590, 560, u);
+    }
 
     let pinsHtml = "";
     pts.forEach((pt, pi) => {
       const pop = easeOutBack((localT - pt.t * 1.1) / 0.35);
       const pulse = 1 + 0.28 * Math.sin(globalT * 5 + pi * 2);
+      const bTxt = badgeTexts[pi];
+      const bFs = bTxt.length > 2 ? 17 : 24;
       pinsHtml += `
         <g transform="translate(${pt.x}, ${pt.y}) scale(${pop.toFixed(3)})">
-          <circle r="${(42 * pulse).toFixed(1)}" fill="${th.accent}22" />
-          <circle r="28" fill="#0b0e12" stroke="${th.accent}" stroke-width="6" />
-          <text y="9" text-anchor="middle" fill="${th.accent}" font-family="Consolas, monospace" font-weight="900" font-size="24">0${pi + 1}</text>
-          <rect x="-105" y="42" width="210" height="46" rx="10" fill="rgba(10,12,16,0.88)" stroke="${th.accent}88" stroke-width="2" />
-          <text y="73" text-anchor="middle" fill="#fff" font-family="Impact, Arial Black, sans-serif" font-size="26" letter-spacing="1">${escapeHtml(labels[pi])}</text>
+          <circle r="${(46 * pulse).toFixed(1)}" fill="${th.accent}24" />
+          <circle r="38" fill="#0b0e12" stroke="${th.accent}" stroke-width="6.5" />
+          <text y="${bTxt.length > 2 ? 7 : 10}" text-anchor="middle" fill="${th.accent}" font-family="CFMono, Consolas, monospace" font-weight="900" font-size="${bTxt.length > 2 ? 20 : 28}">${escapeHtml(bTxt)}</text>
+          <rect x="-118" y="48" width="236" height="54" rx="12" fill="rgba(10,12,16,0.92)" stroke="${th.accent}99" stroke-width="2.5" />
+          <text y="84" text-anchor="middle" fill="#fff" font-family="CFDisplay, Impact, Arial Black, sans-serif" font-size="31" letter-spacing="1">${escapeHtml(labels[pi])}</text>
         </g>
       `;
     });
@@ -862,6 +948,7 @@ class MotionV3Engine {
             stroke-dasharray="${pathLen}" stroke-dashoffset="${(pathLen * (1 - draw)).toFixed(1)}" />
           <path d="M 200 520 C 310 260, 440 240, 540 310 C 660 390, 740 590, 860 560" fill="none" stroke="${th.accent}" stroke-width="8" stroke-linecap="round" stroke-dasharray="22 14"
             stroke-dashoffset="${(globalT * -80).toFixed(1)}" opacity="${draw > 0.05 ? 1 : 0}" />
+          ${draw > 0.04 ? `<circle cx="${orbX.toFixed(1)}" cy="${orbY.toFixed(1)}" r="15" fill="#fff" stroke="${th.accent}" stroke-width="6" style="filter:drop-shadow(0 0 14px ${th.accent});" />` : ""}
           ${pinsHtml}
         </svg>
       </div>
@@ -992,6 +1079,117 @@ class MotionV3Engine {
     `;
   }
 
+  renderNewsHeadlineCard(sc, idx, localT, dur, prog, globalT, th) {
+    const D = this.D;
+    const raw = stripFactPrefix(sc.narration || sc.text || "BREAKING UPDATE");
+    const headline = extractHeadline(raw, 8);
+    const img = (sc.media_images || [])[0] || "";
+    const enter = easeSpring(localT / 0.56);
+    const hiPct = easeOutCubic(clamp((localT - 0.34) / 0.8)) * 100;
+    const tickerX = -((globalT * 140) % 420);
+    const stampProg = clamp((localT - 0.84) / 0.2);
+    const stampScale = stampProg > 0 ? lerp(2.4, 1.0, easeOutCubic(stampProg)) : 0;
+    const isL = this.isLand;
+    const cardW = isL ? "64%" : `${D * 0.88}px`;
+    const dateMatch = raw.match(/\b(?:1[0-9]{3}|20[0-9]{2})\b/);
+    const editionLbl = dateMatch ? `ARCHIVE // ${dateMatch[0]}` : "SPECIAL REPORT // LIVE";
+
+    return `
+      <div style="position:absolute;left:50%;top:${isL ? 50 : 44}%;width:${cardW};background:${th.paper};color:${th.ink};border-radius:10px;overflow:hidden;
+        box-shadow:0 ${D * 0.04}px ${D * 0.09}px rgba(0,0,0,0.85);
+        transform:translate(-50%,-50%) perspective(1200px) rotateY(${(-4 + prog * 3).toFixed(1)}deg) rotate(${(-1.3 + prog * 0.9).toFixed(2)}deg) translateY(${((1 - enter) * 140).toFixed(1)}px) scale(${(0.9 + 0.1 * enter).toFixed(3)});
+        z-index:30;">
+        <!-- Masthead -->
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:${D * 0.018}px ${D * 0.032}px;border-bottom:4px solid ${th.ink};background:#e8e1d2;">
+          <span class="font-mono" style="font-size:${D * 0.02}px;font-weight:900;letter-spacing:0.14em;color:${th.danger};">&#9679; BREAKING</span>
+          <span class="font-mono" style="font-size:${D * 0.018}px;font-weight:800;color:${th.ink};">${escapeHtml(editionLbl)}</span>
+        </div>
+        <div style="padding:${D * 0.032}px ${D * 0.034}px ${D * 0.026}px;">
+          <div class="font-serif" style="font-size:${isL ? D * 0.058 : D * 0.062}px;line-height:1.12;font-weight:900;color:${th.ink};margin-bottom:${D * 0.024}px;">
+            <span style="background:linear-gradient(90deg, ${th.accent}e6 ${hiPct.toFixed(1)}%, transparent ${hiPct.toFixed(1)}%);padding:0 6px;box-decoration-break:clone;-webkit-box-decoration-break:clone;">${escapeHtml(headline)}</span>
+          </div>
+          ${img ? `
+            <div style="position:relative;width:100%;height:${isL ? D * 0.25 : D * 0.34}px;overflow:hidden;border:2px solid ${th.ink};border-radius:4px;">
+              <img src="${img}" style="width:100%;height:100%;object-fit:cover;transform:scale(${(1.03 + prog * 0.12).toFixed(3)});filter:contrast(1.18) saturate(0.85);" />
+              ${stampProg > 0 ? `<div class="font-display" style="position:absolute;right:16px;bottom:14px;padding:6px 16px;background:${th.danger};color:#fff;font-size:${D * 0.036}px;letter-spacing:0.08em;transform:rotate(-8deg) scale(${stampScale.toFixed(3)});border:3px solid #fff;">FRONT PAGE</div>` : ""}
+            </div>
+          ` : ""}
+          <div class="font-mono" style="margin-top:${D * 0.018}px;font-size:${D * 0.018}px;color:#4a4842;line-height:1.35;">${escapeHtml(raw.slice(0, 118))}${raw.length > 118 ? "..." : ""}</div>
+        </div>
+        <!-- Live bottom ticker strip -->
+        <div style="background:${th.ink};color:${th.accent};padding:${D * 0.011}px 0;overflow:hidden;white-space:nowrap;">
+          <div class="font-mono" style="display:inline-block;font-size:${D * 0.019}px;font-weight:900;letter-spacing:0.12em;transform:translateX(${tickerX.toFixed(1)}px);">
+            &nbsp;&bull; ${escapeHtml(sc.section_tag || "VERIFIED REPORT")} &nbsp;&bull; CREATORFORGE DISPATCH &nbsp;&bull; ${escapeHtml(headline)} &nbsp;&bull; ${escapeHtml(sc.section_tag || "VERIFIED REPORT")} &nbsp;&bull; CREATORFORGE DISPATCH &nbsp;
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  renderNodeNetwork(sc, idx, localT, dur, prog, globalT, th) {
+    const D = this.D;
+    const raw = stripFactPrefix(sc.narration || sc.text || "CONNECTED SYSTEM");
+    const headline = extractHeadline(raw, 4);
+    const nStop = new Set([
+      "this", "that", "these", "those", "with", "from", "into", "about", "every", "which", "where",
+      "while", "when", "have", "been", "were", "they", "their", "them", "then", "than", "also", "only",
+      "more", "most", "over", "under", "like", "just", "even", "make", "makes", "made", "through", "across",
+      "connects", "connect", "powered", "works", "work", "built", "using", "across",
+    ]);
+    const tokens = raw.replace(/[^a-zA-Z0-9\s-]/g, " ").split(/\s+/).filter((w) => w.length >= 4 && !nStop.has(w.toLowerCase()));
+    const hubLbl = (tokens[0] || "CORE").toUpperCase().slice(0, 11);
+    const satLabels = [
+      (tokens[1] || "INPUT").toUpperCase().slice(0, 11),
+      (tokens[2] || "ENGINE").toUpperCase().slice(0, 11),
+      (tokens[3] || "NETWORK").toUpperCase().slice(0, 11),
+      (tokens[4] || "OUTPUT").toUpperCase().slice(0, 11),
+    ];
+    const sats = [
+      { x: 200, y: 170, t: 0.16, c: th.accent2 },
+      { x: 800, y: 170, t: 0.34, c: th.accent },
+      { x: 210, y: 560, t: 0.52, c: th.accent },
+      { x: 790, y: 560, t: 0.70, c: th.accent2 },
+    ];
+    const hubPop = easeOutBack(localT / 0.42);
+    const pulseR = 96 + 14 * Math.sin(globalT * 4.2);
+
+    const linesSvg = sats.map((s, si) => {
+      const lDraw = easeOutCubic(clamp((localT - s.t) / 0.45));
+      return `<line x1="500" y1="365" x2="${lerp(500, s.x, lDraw).toFixed(1)}" y2="${lerp(365, s.y, lDraw).toFixed(1)}" stroke="${s.c}" stroke-width="6" stroke-dasharray="14 10" stroke-dashoffset="${(-globalT * 52).toFixed(1)}" opacity="${lDraw > 0.05 ? 0.9 : 0}" />`;
+    }).join("");
+
+    const nodesSvg = sats.map((s, si) => {
+      const np = easeOutBack((localT - s.t - 0.12) / 0.38);
+      return `
+        <g transform="translate(${s.x}, ${s.y}) scale(${np.toFixed(3)})">
+          <circle r="76" fill="#0d1117" stroke="${s.c}" stroke-width="6" />
+          <text y="8" text-anchor="middle" fill="#fff" font-family="CFMono, Consolas, monospace" font-weight="900" font-size="23">${escapeHtml(satLabels[si])}</text>
+          <text y="-36" text-anchor="middle" fill="${s.c}" font-family="CFMono, Consolas, monospace" font-weight="800" font-size="18">0${si + 1}</text>
+        </g>`;
+    }).join("");
+
+    const isL = this.isLand;
+    return `
+      <div style="position:absolute;left:${D * 0.07}px;right:${D * 0.07}px;top:${isL ? 12 : 14}%;text-align:center;z-index:30;opacity:${easeOutExpo(localT / 0.3).toFixed(3)};">
+        <div class="font-mono" style="font-size:${D * 0.023}px;font-weight:900;color:${th.accent};letter-spacing:0.16em;margin-bottom:8px;">// SYSTEM ARCHITECTURE</div>
+        <div class="font-display" style="font-size:${isL ? D * 0.072 : D * 0.084}px;line-height:0.96;color:#fff;text-shadow:0 8px 28px rgba(0,0,0,0.9);">${escapeHtml(headline)}</div>
+      </div>
+      <div style="position:absolute;left:${isL ? "8%" : `${D * 0.05}px`};right:${isL ? "8%" : `${D * 0.05}px`};top:${isL ? "28%" : "29%"};height:${isL ? "54%" : `${D * 0.72}px`};
+        background:rgba(10,14,19,0.66);border:1.5px solid rgba(255,255,255,0.16);border-radius:${D * 0.032}px;backdrop-filter:blur(10px);z-index:26;">
+        <svg viewBox="0 0 1000 730" style="width:100%;height:100%;">
+          <circle cx="500" cy="365" r="240" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="2" stroke-dasharray="8 12" />
+          ${linesSvg}
+          ${nodesSvg}
+          <g transform="translate(500, 365) scale(${hubPop.toFixed(3)})">
+            <circle r="${pulseR.toFixed(1)}" fill="${th.accent}18" />
+            <circle r="78" fill="${th.accent}" stroke="#090c10" stroke-width="8" />
+            <text y="8" text-anchor="middle" fill="${th.ink}" font-family="CFDisplay, Impact, Arial Black, sans-serif" font-size="30" letter-spacing="1">${escapeHtml(hubLbl)}</text>
+          </g>
+        </svg>
+      </div>
+    `;
+  }
+
   renderCaptions(t, th) {
     if (!this.showCaptions || !this.chunks.length) return "";
     const active = this.chunks.find((c) => t >= c.start - 0.06 && t <= c.end + 0.18);
@@ -1008,20 +1206,24 @@ class MotionV3Engine {
       .map((w) => {
         const isCurrent = t >= w.start - 0.03 && t <= w.end + 0.05;
         const wordAge = isCurrent ? easeOutBack(clamp((t - w.start) / 0.1)) : 0;
-        const txt = cfg.upper ? String(w.word || "").toUpperCase() : String(w.word || "");
+        const rawW = String(w.word || "");
+        const isEmph = /\d|%|\$|!/.test(rawW);
+        const txt = cfg.upper ? rawW.toUpperCase() : rawW;
         if (isCurrent) {
+          const curBg = isEmph ? th.accent2 : pillColor;
           return `<span class="${cfg.fontCls}" style="display:inline-block;margin:0 ${D * 0.01}px;padding:${D * 0.005}px ${D * 0.018}px;
-            background:${pillColor};color:${pillInk};border-radius:${D * 0.014}px;
-            transform:scale(${(1.0 + 0.1 * wordAge).toFixed(3)}) rotate(${(-1.2).toFixed(1)}deg);
-            box-shadow:0 8px 24px ${pillColor}77;line-height:1.05;">${escapeHtml(txt)}</span>`;
+            background:${curBg};color:${pillInk};border-radius:${D * 0.014}px;
+            transform:scale(${(1.0 + (isEmph ? 0.16 : 0.1) * wordAge).toFixed(3)}) rotate(${(-1.2).toFixed(1)}deg);
+            box-shadow:0 8px 24px ${curBg}77;line-height:1.05;">${escapeHtml(txt)}</span>`;
         }
-        return `<span class="${cfg.fontCls}" style="display:inline-block;margin:0 ${D * 0.009}px;color:#ffffff;
+        return `<span class="${cfg.fontCls}" style="display:inline-block;margin:0 ${D * 0.009}px;color:${isEmph ? th.accent : "#ffffff"};
           text-shadow:-3px -3px 0 #07080a, 3px -3px 0 #07080a, -3px 3px 0 #07080a, 3px 3px 0 #07080a, 0 8px 20px rgba(0,0,0,0.92);
           line-height:1.05;">${escapeHtml(txt)}</span>`;
       })
       .join("");
 
     return `
+      <div style="position:absolute;left:0;right:0;bottom:0;height:${this.isLand ? 24 : 26}%;background:linear-gradient(180deg, transparent 0%, rgba(4,5,8,0.58) 72%, rgba(4,5,8,0.78) 100%);pointer-events:none;z-index:84;"></div>
       <div style="position:absolute;left:${D * 0.05}px;right:${D * 0.05}px;bottom:${bottomPct}%;text-align:center;z-index:90;
         transform:scale(${(0.92 + 0.08 * enter).toFixed(3)});font-size:${this.isLand ? D * 0.068 : D * 0.072}px;line-height:1.18;">
         ${wordsHtml}
@@ -1044,9 +1246,10 @@ class MotionV3Engine {
     const animLocalT = isTactile ? Math.floor(localT * 12) / 12 : localT;
     const animProg = clamp(animLocalT / dur);
 
-    // Mid-scene retention beat interrupt: subtle punch-zoom & breathing drift so no shot ever sits still > 2.2s
+    // Mid-scene retention beat interrupt + smooth end-of-scene anticipation zoom leading into cuts!
     const midBeat = dur > 2.6 ? Math.max(0, Math.min(1, (localT - dur * 0.48) / 0.28)) : 0;
-    const midPunch = midBeat > 0 ? 1.0 + 0.048 * easeOutCubic(midBeat) : 1.0;
+    const endLead = idx < this.scenes.length - 1 && (dur - localT) < 0.2 ? Math.pow(1 - Math.max(0, dur - localT) / 0.2, 2) * 0.055 : 0;
+    const midPunch = (midBeat > 0 ? 1.0 + 0.048 * easeOutCubic(midBeat) : 1.0) + endLead;
     const midFlash = dur > 2.6 && localT > dur * 0.48 && localT < dur * 0.62 ? (1 - (localT - dur * 0.48) / 0.14) * 0.16 : 0;
     const camDriftX = Math.sin(t * 0.85) * 6;
     const camDriftY = Math.cos(t * 0.72) * 5;
@@ -1080,6 +1283,8 @@ class MotionV3Engine {
       case "big_stat_counter": body = this.renderBigStatCounter(sc, idx, localT, dur, prog, t, th); break;
       case "split_compare": body = this.renderSplitCompare(sc, idx, localT, dur, prog, t, th); break;
       case "dossier_highlight": body = this.renderDossierHighlight(sc, idx, animLocalT, dur, animProg, t, th); break;
+      case "news_headline_card": body = this.renderNewsHeadlineCard(sc, idx, animLocalT, dur, animProg, t, th); break;
+      case "node_network": body = this.renderNodeNetwork(sc, idx, localT, dur, prog, t, th); break;
       case "timeline_route": body = this.renderTimelineRoute(sc, idx, animLocalT, dur, animProg, t, th); break;
       case "quote_cinematic": body = this.renderQuoteCinematic(sc, idx, localT, dur, prog, t, th); break;
       case "chapter_flip": body = this.renderChapterFlip(sc, idx, localT, dur, prog, t, th); break;
@@ -1099,8 +1304,8 @@ class MotionV3Engine {
     const gy = Math.floor((t * 53) % 97);
     const grainLayer = sc.has_video_bg
       ? ""
-      : `<div style="position:absolute;inset:0;opacity:0.06;mix-blend-mode:overlay;pointer-events:none;z-index:55;
-          background-image:url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22160%22><filter id=%22n%22><feTurbulence type=%22fractalNoise%22 baseFrequency=%220.85%22 numOctaves=%221%22/></filter><rect width=%22160%22 height=%22160%22 filter=%22url(%23n)%22 opacity=%220.9%22/></svg>');
+      : `<div style="position:absolute;inset:0;opacity:0.055;mix-blend-mode:overlay;pointer-events:none;z-index:55;
+          background-image:${GRAIN_TILE_URL};
           background-size:160px 160px;background-position:${gx}px ${gy}px;"></div>`;
 
     // Subtle outro fade in last 0.35s
@@ -1177,6 +1382,10 @@ async function boot() {
           })
     )
   );
+  // Wait for bundled local broadcast fonts (Anton, Playfair Display, JetBrains Mono) before frame 0!
+  if (document.fonts && document.fonts.ready) {
+    await Promise.race([document.fonts.ready, new Promise((res) => setTimeout(res, 2500))]);
+  }
   window.MOTION_V3_READY = true;
 }
 boot();

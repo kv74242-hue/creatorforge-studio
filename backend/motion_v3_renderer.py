@@ -143,13 +143,17 @@ def _collect_collage_photos(
 
 
 def _build_event_sfx_list(scenes: list[dict[str, Any]], total_dur: float) -> list[tuple[Path, float, float]]:
-    """Build millisecond-accurate (sfx_path, delay_sec, volume) hits tied to V3 animations."""
-    events: list[tuple[Path, float, float]] = []
+    """Build millisecond-accurate (sfx_path, delay_sec, volume) hits tied to V6 animations.
 
-    def add(name: str, t_sec: float, vol: float) -> None:
+    Prioritizes structural cues (hook bass drop, finale hit, scene-cut whooshes, stamps, dings)
+    over subtle ticks so the 28-event FFmpeg cap never drops important beats on longer videos.
+    """
+    prioritized: list[tuple[int, float, Path, float]] = []
+
+    def add(name: str, t_sec: float, vol: float, prio: int = 2) -> None:
         p = SFX_DIR / name
         if p.exists() and 0.0 <= t_sec < total_dur:
-            events.append((p, round(t_sec, 3), vol))
+            prioritized.append((prio, round(t_sec, 3), p, vol))
 
     for idx, sc in enumerate(scenes):
         st = float(sc.get("start") or 0.0)
@@ -158,52 +162,64 @@ def _build_event_sfx_list(scenes: list[dict[str, Any]], total_dur: float) -> lis
         tpl = str(sc.get("v3_template") or "")
 
         if idx == 0:
-            add("cf_bass_drop.wav", 0.04, 0.58)
-            add("cf_marker.wav", 0.24, 0.34)
+            add("cf_bass_drop.wav", 0.04, 0.58, prio=0)
+            add("cf_marker.wav", 0.24, 0.34, prio=1)
         else:
-            add("cf_whoosh.wav", max(0.0, st - 0.08), 0.42)
+            add("cf_whoosh.wav", max(0.0, st - 0.08), 0.42, prio=0)
 
         if tpl == "doc_collage":
-            add("cf_paper_flip.wav", st + 0.08, 0.34)
-            add("cf_shutter.wav", st + 0.16, 0.36)
-            add("cf_shutter.wav", st + 0.46, 0.32)
-            add("cf_marker.wav", st + 0.62, 0.28)
+            add("cf_paper_flip.wav", st + 0.08, 0.34, prio=2)
+            add("cf_shutter.wav", st + 0.16, 0.36, prio=1)
+            add("cf_shutter.wav", st + 0.46, 0.32, prio=2)
+            add("cf_marker.wav", st + 0.62, 0.28, prio=3)
         elif tpl == "dossier_highlight":
-            add("cf_paper_flip.wav", st + 0.06, 0.32)
-            add("cf_marker.wav", st + 0.38, 0.36)
-            add("cf_stamp.wav", st + 0.98, 0.52)
+            add("cf_paper_flip.wav", st + 0.06, 0.32, prio=2)
+            add("cf_marker.wav", st + 0.38, 0.36, prio=2)
+            add("cf_stamp.wav", st + 0.98, 0.52, prio=1)
+        elif tpl == "news_headline_card":
+            add("cf_paper_flip.wav", st + 0.05, 0.34, prio=2)
+            add("cf_typewriter.wav", st + 0.22, 0.28, prio=1)
+            add("cf_stamp.wav", st + 0.88, 0.48, prio=1)
+        elif tpl == "node_network":
+            add("cf_pop_ui.wav", st + 0.16, 0.30, prio=1)
+            add("cf_pop_ui.wav", st + 0.52, 0.28, prio=2)
+            add("cf_pop_ui.wav", st + 0.88, 0.28, prio=2)
+            add("cf_ding.wav", st + 1.18, 0.30, prio=2)
         elif tpl == "big_stat_counter":
             for k in range(4):
-                add("cf_tick.wav", st + 0.16 + k * 0.16, 0.22)
-            add("cf_ding.wav", st + 0.92, 0.32)
+                add("cf_tick.wav", st + 0.16 + k * 0.16, 0.22, prio=3)
+            add("cf_ding.wav", st + 0.92, 0.32, prio=1)
         elif tpl == "split_compare":
-            add("cf_shutter.wav", st + 0.18, 0.35)
-            add("cf_stamp.wav", st + 0.38, 0.38)
+            add("cf_shutter.wav", st + 0.18, 0.35, prio=1)
+            add("cf_stamp.wav", st + 0.38, 0.38, prio=1)
         elif tpl == "timeline_route":
-            add("cf_tick.wav", st + 0.18, 0.24)
-            add("cf_tick.wav", st + 0.56, 0.24)
-            add("cf_ding.wav", st + 0.92, 0.28)
+            add("cf_tick.wav", st + 0.18, 0.24, prio=3)
+            add("cf_tick.wav", st + 0.56, 0.24, prio=3)
+            add("cf_ding.wav", st + 0.92, 0.28, prio=1)
         elif tpl == "quote_cinematic":
-            add("cf_typewriter.wav", st + 0.12, 0.24)
-            add("cf_typewriter.wav", st + 0.46, 0.20)
-            add("cf_riser.wav", st + 0.05, 0.20)
+            add("cf_typewriter.wav", st + 0.12, 0.24, prio=1)
+            add("cf_typewriter.wav", st + 0.46, 0.20, prio=2)
+            add("cf_riser.wav", st + 0.05, 0.20, prio=2)
         elif tpl == "chapter_flip":
-            add("cf_glitch.wav", st + 0.02, 0.30)
-            add("cf_bass_drop.wav", st + 0.06, 0.44)
+            add("cf_glitch.wav", st + 0.02, 0.30, prio=1)
+            add("cf_bass_drop.wav", st + 0.06, 0.44, prio=0)
         elif tpl == "checklist_reveal":
-            add("cf_pop_ui.wav", st + 0.20, 0.30)
-            add("cf_pop_ui.wav", st + 0.62, 0.30)
-            add("cf_pop_ui.wav", st + 1.04, 0.30)
+            add("cf_pop_ui.wav", st + 0.20, 0.30, prio=1)
+            add("cf_pop_ui.wav", st + 0.62, 0.30, prio=2)
+            add("cf_pop_ui.wav", st + 1.04, 0.30, prio=2)
         elif tpl == "finale_punch":
-            add("cf_bass_drop.wav", st + 0.04, 0.48)
-            add("cf_ding.wav", st + 0.35, 0.34)
+            add("cf_bass_drop.wav", st + 0.04, 0.48, prio=0)
+            add("cf_ding.wav", st + 0.35, 0.34, prio=1)
 
         # Subtle mid-scene retention interrupt ping on longer beats
         if dur > 2.8:
-            add("cf_tick.wav", st + dur * 0.48, 0.16)
+            add("cf_tick.wav", st + dur * 0.48, 0.16, prio=4)
 
-    # Cap total SFX inputs so FFmpeg filter_complex stays fast and clean
-    return events[:28]
+    # Keep highest-priority 28 hits, then re-sort chronologically for clean FFmpeg graph
+    prioritized.sort(key=lambda item: (item[0], item[1]))
+    kept = prioritized[:28]
+    kept.sort(key=lambda item: item[1])
+    return [(p, t_sec, vol) for _, t_sec, p, vol in kept]
 
 
 def _build_base_video_track(
@@ -362,8 +378,12 @@ def render_motion_v3_pipeline(
     sb_path = work_dir / "v3_storyboard.json"
     sb_path.write_text(json.dumps(v3_sb), encoding="utf-8")
 
-    # Pre-assign template names deterministically across 10 viral templates (zero back-to-back repeats!)
-    pool = ["doc_collage", "dossier_highlight", "timeline_route", "split_compare", "quote_cinematic", "checklist_reveal", "chapter_flip", "big_stat_counter"]
+    # Pre-assign template names deterministically across 12 viral templates (zero back-to-back repeats!)
+    pool = [
+        "doc_collage", "news_headline_card", "node_network", "dossier_highlight",
+        "timeline_route", "split_compare", "quote_cinematic", "checklist_reveal",
+        "chapter_flip", "big_stat_counter",
+    ]
     last_tpl = ""
     used_tpls: set[str] = set()
     for i, sc in enumerate(scenes):
@@ -381,6 +401,10 @@ def render_motion_v3_pipeline(
             preferred: list[str] = []
             if has_stat:
                 preferred.append("big_stat_counter")
+            if re.search(r"\b(breaking|news|headline|announced|published|paper|journal|white paper|press|crash|surge|record|launched|released)\b", txt, re.I):
+                preferred.append("news_headline_card")
+            if re.search(r"\b(network|connect\w*|system|chain|blockchain|internet|brain|neuron\w*|ecosystem|algorithm|protocol|nodes?|links?|works? together|decentralized|powered by)\b", txt, re.I):
+                preferred.append("node_network")
             if re.search(r"\b(three|3|rules?|reasons?|steps?|tips?|ways?|things?|secrets?)\b", txt, re.I):
                 preferred.append("checklist_reveal")
             if re.search(r"\b(quote|said|told|truth is|realize|remember|lesson|turns out)\b", txt, re.I):
@@ -636,11 +660,11 @@ def render_motion_v3_pipeline(
     res["url"] = f"/media/animations/{final_mp4.name}"
     res["storyboard"] = storyboard
     res["sources"] = sources
-    res["engine"] = "motion_v5"
+    res["engine"] = "motion_v6"
     res["quality"] = {
         "score": audit["score"],
         "trials": 1,
-        "engine": "motion_v5",
+        "engine": "motion_v6",
         "video_broll_scenes": len(scene_videos),
         "total_scenes": len(scenes),
         "templates": [s.get("v3_template") for s in scenes],

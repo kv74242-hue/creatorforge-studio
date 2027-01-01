@@ -57,7 +57,7 @@ from .social_upload import (
 from .story_compiler import SFX_MAP, compile_storyboard, generate_social_metadata
 from .tts_tools import FREE_VOICES
 
-app = FastAPI(title="CreatorForge Studio", version="2.2.0")
+app = FastAPI(title="CreatorForge Studio", version="2.5.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -270,8 +270,8 @@ def api_health() -> dict[str, Any]:
         "queued_jobs": counts["queued"],
         "max_workers": jobs.max_workers,
         "auth_enabled": bool(os.environ.get("CREATORFORGE_ACCESS_KEY", "").strip()),
-        "version": "2.4.0",
-        "engine": "motion_v5",
+        "version": "2.5.0",
+        "engine": "motion_v6",
         "music_beds": ["none", "tense", "warm", "cyber"],
         "mode": "hybrid_local_byok",
         "byok_providers": ["fal", "runway", "replicate", "openai", "gemini", "groq", "pollinations"],

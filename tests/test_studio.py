@@ -1011,11 +1011,11 @@ class CreatorForgeTests(unittest.TestCase):
         from backend.motion_v3_renderer import _build_event_sfx_list
         from backend.realistic_renderer import is_photo_quality_ok
 
-        # 1. Health reports v2.4.0 & motion_v5
+        # 1. Health reports v2.5.0 & motion_v6
         client = TestClient(app)
         hd = client.get("/api/health").json()
-        self.assertEqual(hd["version"], "2.4.0")
-        self.assertEqual(hd["engine"], "motion_v5")
+        self.assertEqual(hd["version"], "2.5.0")
+        self.assertEqual(hd["engine"], "motion_v6")
         self.assertIn("cyber", hd["music_beds"])
 
         # 2. Studio music beds & new Foley SFX exist and are non-trivial
@@ -1102,6 +1102,72 @@ class CreatorForgeTests(unittest.TestCase):
 
         # 5. Low-memory Whisper release is safe & callable
         release_whisper_model()
+
+    def test_v6_fonts_templates_sfx_priority_and_optimizer_aspect(self) -> None:
+        from backend.config import STATIC_DIR, find_ffmpeg
+        from backend.motion_v3_renderer import _build_event_sfx_list
+        from backend.optimizer import audit_rendered_video
+
+        # 1. Bundled cross-platform OFL broadcast fonts exist & are valid TTFs
+        fonts_dir = STATIC_DIR / "fonts"
+        for fn in ("Anton-Regular.ttf", "PlayfairDisplay.ttf", "JetBrainsMono.ttf"):
+            p = fonts_dir / fn
+            self.assertTrue(p.exists() and p.stat().st_size > 100_000, msg=f"Missing/corrupt font: {fn}")
+        html = (STATIC_DIR / "motion_render.html").read_text(encoding="utf-8")
+        self.assertIn("CFDisplay", html)
+        self.assertIn("CFSerif", html)
+        self.assertIn("CFMono", html)
+
+        # 2. V6 engine exposes both new templates (news_headline_card & node_network) + currency_growth
+        js = (STATIC_DIR / "js" / "engine_motion_v3.js").read_text(encoding="utf-8")
+        self.assertIn("renderNewsHeadlineCard", js)
+        self.assertIn("renderNodeNetwork", js)
+        self.assertIn("isCurrency", js)
+        self.assertIn("document.fonts.ready", js)
+
+        # 3. Priority SFX capping preserves hook bass drop, finale hit & new template Foley cues on 10-scene video
+        scenes = [
+            {"id": 1, "start": 0.0, "end": 4.0, "v3_template": "hook_slam"},
+            {"id": 2, "start": 4.0, "end": 8.0, "v3_template": "doc_collage"},
+            {"id": 3, "start": 8.0, "end": 12.0, "v3_template": "news_headline_card"},
+            {"id": 4, "start": 12.0, "end": 16.0, "v3_template": "node_network"},
+            {"id": 5, "start": 16.0, "end": 20.0, "v3_template": "big_stat_counter"},
+            {"id": 6, "start": 20.0, "end": 24.0, "v3_template": "chapter_flip"},
+            {"id": 7, "start": 24.0, "end": 28.0, "v3_template": "split_compare"},
+            {"id": 8, "start": 28.0, "end": 32.0, "v3_template": "quote_cinematic"},
+            {"id": 9, "start": 32.0, "end": 36.0, "v3_template": "checklist_reveal"},
+            {"id": 10, "start": 36.0, "end": 40.0, "v3_template": "finale_punch"},
+        ]
+        evs = _build_event_sfx_list(scenes, 40.0)
+        self.assertLessEqual(len(evs), 28)
+        ev_names = {p.name for p, _, _ in evs}
+        self.assertIn("cf_bass_drop.wav", ev_names)
+        self.assertIn("cf_whoosh.wav", ev_names)
+        self.assertIn("cf_typewriter.wav", ev_names)
+        self.assertIn("cf_pop_ui.wav", ev_names)
+        # Ensure finale bass drop at t~36.04s survived the 28-event cap!
+        self.assertTrue(any(p.name == "cf_bass_drop.wav" and t > 35.0 for p, t, _ in evs))
+        # Ensure chronological ordering is maintained after priority pruning
+        times = [t for _, t, _ in evs]
+        self.assertEqual(times, sorted(times))
+
+        # 4. Landscape 16:9 audit_rendered_video works cleanly without vertical squash mismatch
+        import subprocess
+        with tempfile.TemporaryDirectory() as td:
+            mp4 = Path(td) / "land_test.mp4"
+            subprocess.run(
+                [
+                    find_ffmpeg(), "-y", "-v", "error",
+                    "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=12:duration=2",
+                    "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(mp4),
+                ],
+                check=True,
+                timeout=30,
+            )
+            audit = audit_rendered_video(mp4, storyboard={"aspect": "16:9", "fps": 12, "scenes": [{"start": 0, "end": 2}]})
+            self.assertIn("score", audit)
+            self.assertGreaterEqual(audit["score"], 40)
 
 
 if __name__ == "__main__":

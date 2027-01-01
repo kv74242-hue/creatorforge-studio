@@ -182,10 +182,27 @@ def audit_rendered_video(mp4_path: Path, storyboard: dict[str, Any] | None = Non
     """
     Frame-level + audio-level quality critic inspired by audit.py.
     Measures motion energy per scene, brightness bounds, caption-band balance, and LUFS.
+    Preserves landscape/portrait aspect ratio so 16:9 audits aren't squashed.
     Returns score (0-100), issues, and actionable refinement hints.
     """
+    is_land = False
+    try:
+        sb_aspect = str((storyboard or {}).get("aspect") or (storyboard or {}).get("aspect_ratio") or "")
+        if "16:9" in sb_aspect:
+            is_land = True
+        else:
+            cap_p = cv2.VideoCapture(str(mp4_path))
+            if cap_p.isOpened():
+                vw = float(cap_p.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+                vh = float(cap_p.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+                is_land = vw > vh * 1.15
+                cap_p.release()
+    except Exception:
+        pass
+    aw, ah = (320, 180) if is_land else (180, 320)
+
     raw = subprocess.run(
-        [find_ffmpeg(), "-v", "error", "-i", str(mp4_path), "-vf", "scale=180:320,format=gray", "-f", "rawvideo", "-"],
+        [find_ffmpeg(), "-v", "error", "-i", str(mp4_path), "-vf", f"scale={aw}:{ah},format=gray", "-f", "rawvideo", "-"],
         capture_output=True,
     ).stdout
 
@@ -197,7 +214,9 @@ def audit_rendered_video(mp4_path: Path, storyboard: dict[str, Any] | None = Non
     caption_clutter = False
 
     if raw:
-        frames = np.frombuffer(raw, np.uint8).reshape(-1, 320, 180).astype(float)
+        frame_sz = aw * ah
+        n_f = len(raw) // frame_sz
+        frames = np.frombuffer(raw[: n_f * frame_sz], np.uint8).reshape(n_f, ah, aw).astype(float)
         if len(frames) > 2:
             diffs = np.abs(np.diff(frames, axis=0)).mean(axis=(1, 2))
             mean_luma = float(frames.mean())
@@ -229,7 +248,8 @@ def audit_rendered_video(mp4_path: Path, storyboard: dict[str, Any] | None = Non
 
             # Check mid-frame edge clutter around caption band (y=78%..89%)
             mid_f = frames[len(frames) // 2].astype(np.uint8)
-            band = mid_f[int(320 * 0.78):int(320 * 0.89), 20:160]
+            pad_x = max(8, int(aw * 0.11))
+            band = mid_f[int(ah * 0.78):int(ah * 0.89), pad_x:aw - pad_x]
             if band.size > 0 and float(band.std()) > 68:
                 caption_clutter = True
 

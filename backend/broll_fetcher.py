@@ -23,7 +23,8 @@ _HEADERS = {
 
 _SPACE_SCIENCE_RE = re.compile(
     r"\b(sun|solar|flare|earth|planet|mars|jupiter|saturn|venus|mercury|moon|orbit|space|galaxy|"
-    r"nebula|black hole|rocket|nasa|satellite|iss|astronaut|cosmos|universe|star|asteroid|comet|eclipse|gravity)\b",
+    r"nebula|black hole|rocket|nasa|satellite|iss|astronaut|cosmos|universe|star|asteroid|comet|eclipse|gravity|"
+    r"light|photon|telescope|supernova|astronomy|aurora|volcano|eruption|hurricane|lightning|ocean|glacier|wildfire)\b",
     re.I,
 )
 _BAD_ARCHIVE_RE = re.compile(
@@ -107,8 +108,12 @@ def _trim_and_normalize_clip(raw_mp4: Path, out_mp4: Path, duration: float, widt
     ff = find_ffmpeg()
     try:
         # Probe clip duration first to pick an engaging mid-clip offset (skips black/title intros!)
+        ff_p = Path(ff)
+        probe_bin = str(ff_p.with_name(ff_p.name.replace("ffmpeg", "ffprobe"))) if "ffmpeg" in ff_p.name.lower() else "ffprobe"
+        if not Path(probe_bin).exists() and shutil.which("ffprobe"):
+            probe_bin = shutil.which("ffprobe") or "ffprobe"
         pr = subprocess.run(
-            [ff.replace("ffmpeg", "ffprobe") if "ffmpeg" in ff else "ffprobe",
+            [probe_bin,
              "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(raw_mp4)],
             capture_output=True, text=True, timeout=10,
         )
@@ -373,7 +378,14 @@ def fetch_scene_video_broll(
             ("galaxy", "galaxy hubble"),
             ("nebula", "nebula webb"),
             ("light", "sunlight earth space"),
+            ("photon", "light speed space nasa"),
             ("gravity", "zero gravity iss"),
+            ("aurora", "aurora borealis earth iss"),
+            ("volcano", "volcano eruption iss earth"),
+            ("hurricane", "hurricane eye iss earth"),
+            ("lightning", "lightning storm earth iss"),
+            ("ocean", "earth ocean orbit nasa"),
+            ("glacier", "glacier antarctica nasa"),
         ]:
             if kw[0] in (narr + " " + raw_q).lower():
                 nasa_terms.append(kw[1])
