@@ -157,14 +157,28 @@ def get_whisper_model() -> WhisperModel:
     global _WHISPER_MODEL
     with _WHISPER_LOCK:
         if _WHISPER_MODEL is None:
-            model_name = os.environ.get("CREATORFORGE_WHISPER_MODEL", "base.en").strip() or "base.en"
+            default_model = "base.en" if sys.platform == "win32" else "tiny.en"
+            model_name = os.environ.get("CREATORFORGE_WHISPER_MODEL", default_model).strip() or default_model
             _WHISPER_MODEL = WhisperModel(
                 model_name,
                 device="cpu",
                 compute_type="int8",
-                cpu_threads=max(4, os.cpu_count() or 8),
+                cpu_threads=max(1, min(4 if sys.platform == "win32" else 2, os.cpu_count() or 2)),
             )
         return _WHISPER_MODEL
+
+
+def release_whisper_model() -> None:
+    """Free cached Whisper model weights before launching memory-heavy Chromium/FFmpeg renders."""
+    global _WHISPER_MODEL
+    with _WHISPER_LOCK:
+        if _WHISPER_MODEL is not None:
+            _WHISPER_MODEL = None
+    try:
+        import gc
+        gc.collect()
+    except Exception:
+        pass
 
 
 def probe_media(path: Path) -> dict[str, Any]:

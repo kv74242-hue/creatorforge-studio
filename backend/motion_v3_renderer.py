@@ -280,19 +280,25 @@ def render_motion_v3_pipeline(
     eff_pixabay = pixabay_key or os.environ.get("PIXABAY_API_KEY", "")
 
     # Step 1: Parallel B-roll & multi-photo curated collage sourcing (3-4x faster!)
+    # Skip heavy NASA MP4 download/transcode spikes on <=1GB cloud containers unless Pexels/Pixabay key is configured
+    allow_remote_video = bool(eff_pexels or eff_pixabay) or (sys.platform == "win32") or (os.environ.get("CREATORFORGE_ENABLE_NASA_BROLL", "").strip() == "1")
     jobs.update(job_id, progress=26, message=f"Sourcing B-roll & visuals in parallel ({len(scenes)} scenes)...")
 
     def _source_one(i: int, sc: dict[str, Any]) -> tuple[int, Path | None, bool, str, list[str]]:
         dur = max(0.5, float(sc.get("end") or total_dur) - float(sc.get("start") or 0.0))
         vid_out = work_dir / f"v3_broll_{i + 1:02d}.mp4"
         local_used: set[str] = set()
-        vid_src = fetch_scene_video_broll(
-            sc, vid_out,
-            width=out_w, height=out_h, duration=dur,
-            used_urls=local_used,
-            pexels_key=eff_pexels,
-            pixabay_key=eff_pixabay,
-            allow_archive=allow_archive_broll,
+        vid_src = (
+            fetch_scene_video_broll(
+                sc, vid_out,
+                width=out_w, height=out_h, duration=dur,
+                used_urls=local_used,
+                pexels_key=eff_pexels,
+                pixabay_key=eff_pixabay,
+                allow_archive=allow_archive_broll,
+            )
+            if allow_remote_video
+            else None
         )
         with url_lock:
             used_urls.update(local_used)
@@ -308,7 +314,9 @@ def render_motion_v3_pipeline(
         return i, None, False, f"collage:{len(imgs)}_photos", imgs
 
     done_cnt = 0
-    with ThreadPoolExecutor(max_workers=min(4, max(1, len(scenes)))) as ex:
+    # Use 2 workers on Linux containers so FastAPI's event loop stays responsive on 1-2 vCPU hosts
+    max_w = min(4 if sys.platform == "win32" else 2, max(1, len(scenes)))
+    with ThreadPoolExecutor(max_workers=max_w) as ex:
         futs = [ex.submit(_source_one, i, sc) for i, sc in enumerate(scenes)]
         for fut in as_completed(futs):
             idx_r, vid_p, has_vid, src_tag, imgs = fut.result()
@@ -491,7 +499,7 @@ def render_motion_v3_pipeline(
         *inputs,
         "-filter_complex", ";".join(fc),
         "-map", "[vout]", "-map", "[aout]",
-        "-c:v", "libx264", "-preset", "fast", "-crf", "17", "-threads", "0", "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", "fast" if sys.platform == "win32" else "veryfast", "-crf", "17" if sys.platform == "win32" else "20", "-threads", "0" if sys.platform == "win32" else "2", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k", "-movflags", "+faststart",
         str(final_mp4),
     ]
@@ -503,7 +511,7 @@ def render_motion_v3_pipeline(
             gl_args = (
                 ["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--no-sandbox"]
                 if sys.platform == "win32"
-                else ["--disable-dev-shm-usage", "--no-sandbox"]
+                else ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu", "--renderer-process-limit=1", "--js-flags=--max-old-space-size=256"]
             )
             browser = p.chromium.launch(executable_path=browser_exe, headless=True, args=gl_args)
             page = browser.new_page(viewport={"width": out_w, "height": out_h}, device_scale_factor=1)

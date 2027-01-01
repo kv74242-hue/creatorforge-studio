@@ -331,6 +331,15 @@ def _offline_fallback_lines(prompt: str, style: str, target_seconds: int) -> lis
             "Even grabbing coffee at a bright office forces blackout shades indoors.",
             "So sometimes ordinary human biology beats sci-fi upgrades every single day.",
         ]
+    elif re.search(r"\b(top \d+|facts?|surprising|listicle)\b", low) and re.search(r"\b(brain|mind|memory|neuro\w*|body|human)\b", low):
+        lines = [
+            "Five surprising facts about the human brain most people never learn.",
+            "Fact 1: Your brain uses 20% of your body's total energy despite weighing under 3 pounds.",
+            "Fact 2: About 86 billion neurons fire signals past 260 mph across microscopic synapses.",
+            "Fact 3: Your mind cannot truly multitask — it rapidly switches focus every 0.3 seconds.",
+            "Fact 4: Short-term memory holds roughly 4 items at once before older thoughts overwrite them.",
+            "Fact 5: Deep sleep physically flushes toxic metabolic waste clean from neural pathways nightly.",
+        ]
     elif re.search(r"\b(body|eye|brain|sleep|human|heart|biology|vision|dream|food|drink|sugar|yawn)\b", low):
         if is_q:
             lines = [
@@ -496,15 +505,33 @@ def _offline_fallback_lines(prompt: str, style: str, target_seconds: int) -> lis
             "Without a thousand-year medieval split, an industrial revolution could arrive centuries ahead of schedule.",
             "One surviving empire rewrites modern borders, languages, architecture, and global technology forever.",
         ]
-    elif re.search(r"\b(japan|japanese|tokyo|samurai|kyoto|shogun)\b", low):
+    elif re.search(r"\b(japan|japanese|tokyo|samurai|kyoto|shogun)\b", low) and re.search(r"\b(never|didn'?t|did not|without|no|existed|exist|vanish\w*|disappear\w*)\b", low):
         lines = [
-            f"What if Japan never existed on the Pacific map?",
+            "What if Japan never existed on the Pacific map?",
             "First, the volcanic archipelago off East Asia vanishes, reshaping Pacific currents and maritime trade.",
             "Centuries of samurai craft, Kyoto temples, and woodblock art never influence global design.",
             "Modern manufacturing loses pioneers behind bullet trains, precision robotics, and everyday electronics.",
             "Global pop culture disappears overnight without anime, manga, and classic Japanese video games.",
             "Major shipping lanes from Korea, China, and North America rewire across an open Pacific Ocean.",
             "One island nation missing changes technology, storytelling, food, and Asian history forever.",
+        ]
+    elif re.search(r"\b(japan|japanese|tokyo|samurai|kyoto|shogun)\b", low):
+        lines = [
+            f"{topic}?" if is_q else f"Here is how Japan rebuilt into an unstoppable global powerhouse.",
+            "In 1603 Japan sealed its borders for over 200 years, perfecting unmatched artisan craft.",
+            "After 1945 engineers turned scarce resources into hyper-efficient factories and quality systems.",
+            "By 1964 Japan launched Shinkansen bullet trains racing past 320 km/h with near-zero delays.",
+            "Today precision robotics, semiconductors, and beloved global culture anchor Tokyo's economy.",
+            "Centuries of discipline turned one small island nation into a blueprint for modern innovation.",
+        ]
+    elif re.search(r"\b(bitcoin|crypto\w*|blockchain|ledger|ethereum|satoshi|decentralized)\b", low):
+        lines = [
+            f"{topic}?" if is_q else "Bitcoin quietly reinvented money without asking any bank for permission.",
+            "In 2008 a mysterious whitepaper proposed peer-to-peer digital cash under the name Satoshi Nakamoto.",
+            "Instead of one central bank, thousands of servers verify every block inside a public ledger.",
+            "Its hard supply cap stops at 21 million coins, making inflation mathematically impossible.",
+            "From buying pizza in 2010 to trillion-dollar global markets, adoption rewired modern finance.",
+            "One cryptographic rule now lets strangers transfer value across borders in minutes.",
         ]
     elif re.search(r"\b(egypt|egyptian|pharaoh|pyramid|giza|nile|cleopatra)\b", low):
         lines = [
@@ -751,7 +778,56 @@ def _build_scene_image_query(line: str, idx: int, topic_low: str) -> tuple[str, 
     if "missing nation reshapes" in low:
         return "Earth at night NASA|Blue Marble Earth space", ai_prompt, motion
 
-    # Universal topic visual queries
+    # Universal topic visual queries (pinpoint high-res curated photography!)
+    if re.search(r"\b(black hole|event horizon|singularity|relativity|spacetime)\b", topic_low):
+        bh_pool = [
+            "Event Horizon Telescope M87|Black hole",
+            "Sagittarius A*|Milky Way galactic center",
+            "Hubble Ultra Deep Field|Deep space galaxies",
+            "Gravitational lens Hubble|Einstein ring galaxy",
+            "Accretion disk black hole|Interstellar space nebula",
+            "ESO Very Large Telescope|Chandra X-ray Observatory",
+        ]
+        return bh_pool[idx % len(bh_pool)], ai_prompt, motion
+    if re.search(r"\b(volcano\w*|lava|magma|eruption)\b", topic_low):
+        v_pool = [
+            "Volcano eruption lava night|Kilauea lava flow",
+            "Tectonic plates map|Mount St Helens volcano",
+            "Mount Etna eruption smoke|Iceland volcano Fagradalsfjall",
+            "Seismograph earthquake wave|Volcanic crater magma",
+            "Mount Vesuvius Pompeii|Yellowstone Grand Prismatic",
+            "Earth crust geology|Active volcano plume",
+        ]
+        return v_pool[idx % len(v_pool)], ai_prompt, motion
+    if re.search(r"\b(bitcoin|crypto\w*|blockchain|satoshi)\b", topic_low):
+        b_pool = [
+            "Bitcoin physical coin|Cryptocurrency hardware",
+            "Satoshi Nakamoto whitepaper|Data center server rack",
+            "Server room racks glowing|Network cables fiber optic",
+            "New York Stock Exchange|Wall Street trading floor",
+            "Global digital finance|Microchip processor silicon",
+            "Earth night lights NASA|Tokyo financial district night",
+        ]
+        return b_pool[idx % len(b_pool)], ai_prompt, motion
+    if re.search(r"\b(brain|neuron|synapse|memory|neuro\w*)\b", topic_low):
+        br_pool = [
+            "Human brain MRI scan|Brain anatomy model",
+            "Neuron synapse fluorescence|Cerebral cortex MRI",
+            "EEG brain waves medical|Neuroscience laboratory",
+            "Human eye retina optic|Brain scan radiology",
+            "Sleep study polysomnography|Milky Way neural network",
+        ]
+        return br_pool[idx % len(br_pool)], ai_prompt, motion
+    if re.search(r"\b(internet|server\w*|algorithm|software|artificial intelligence)\b", topic_low):
+        it_pool = [
+            "Submarine communications cable|Data center corridor",
+            "Server rack fiber optic|Supercomputer facility",
+            "Silicon Valley headquarters|Microprocessor wafer",
+            "Network operations center|Global internet map",
+            "Fiber optic glowing strands|Quantum computer IBM",
+            "Earth night lights space|Tokyo Shibuya night",
+        ]
+        return it_pool[idx % len(it_pool)], ai_prompt, motion
     if re.search(r"\b(coral|reef|shipwreck|glowing reef)\b", low):
         return "Coral reef underwater|Shipwreck underwater ocean", ai_prompt, motion
     if re.search(r"\b(breathe underwater|dissolved oxygen|scuba)\b", low):
@@ -799,19 +875,31 @@ def _build_scene_image_query(line: str, idx: int, topic_low: str) -> tuple[str, 
         "stayed", "stay", "have", "been", "were", "they", "them", "this", "these", "those",
         "around", "called", "linked", "became", "come", "came", "went", "made", "make",
         "thousand", "hundred", "million", "billion", "crossed", "left", "kept", "keep",
+        "start", "zooming", "early", "decisions", "noticed", "bigger", "picture", "answer",
+        "surprising", "most", "explain", "actually", "deep", "underneath", "slowly",
+        "builds", "nobody", "ready", "scientists", "watched", "over", "decades", "small",
+        "compounding", "differences", "different", "landmark", "royal", "capitals",
+        "here", "shows", "show", "makes", "very", "just", "only", "also", "even", "much",
     }
     topic_toks = [w for w in re.sub(r"[^\w\s]", " ", topic_low).split() if len(w) > 3 and w not in stop]
+    anchor_phrase = " ".join(topic_toks[:2]) if len(topic_toks) >= 2 else (topic_toks[0] if topic_toks else "")
     anchor = topic_toks[0] if topic_toks else ""
     line_clean = re.sub(r"[^\w\s']", " ", line)
     proper = [w for w in line_clean.split() if len(w) > 3 and w[0].isupper() and w.lower() not in stop and w.lower() != anchor]
     toks = [w for w in line_clean.split() if len(w) > 3 and w.lower() not in stop and w.lower() != anchor]
     picked = list(dict.fromkeys((proper[:2] + toks[:3])))[:3]
-    if picked:
+    if anchor_phrase and picked:
+        primary = f"{anchor_phrase} {picked[0]}" if picked[0].lower() not in anchor_phrase.lower() else anchor_phrase
+        secondary = " ".join(picked[:2]) if len(picked) >= 2 else anchor_phrase
+    elif anchor_phrase:
+        primary = anchor_phrase
+        secondary = anchor or anchor_phrase
+    elif picked:
         primary = " ".join(picked[:2]) if len(picked) >= 2 else picked[0]
-        secondary = f"{anchor} {picked[0]}" if anchor else picked[0]
+        secondary = picked[0]
     else:
-        primary = " ".join(topic_toks[:2]) or topic_low[:40]
-        secondary = anchor or primary
+        primary = topic_low[:40]
+        secondary = primary
     return f"{primary}|{secondary}", ai_prompt, motion
 
 
@@ -1476,6 +1564,18 @@ def compile_storyboard(
         if grade not in VALID_GRADES:
             grade = ""
 
+        default_tags = ["LIVE BRIEF", "THE SETUP", "DEEP DIVE", "KEY PROOF", "THE TWIST", "REAL IMPACT", "SCALE CHECK", "FINAL TAKE"]
+        sec_tag = str(item.get("section_tag") or "").strip().upper()[:18]
+        if not sec_tag:
+            if idx == 0:
+                sec_tag = "THE HOOK"
+            elif idx == len(raw_items) - 1:
+                sec_tag = "FINAL TAKE"
+            elif re.search(r"\b\d+(?:[.,]\d+)?\s*(?:%|×|°[CF]|km|mph|million|billion)\b", line, re.I):
+                sec_tag = "KEY METRIC"
+            else:
+                sec_tag = default_tags[(idx % (len(default_tags) - 2)) + 1]
+
         scene_obj = {
             "id": idx + 1,
             "start": round(cursor, 2),
@@ -1486,6 +1586,7 @@ def compile_storyboard(
             "characters": chars,
             "props": props,
             "callout": callout,
+            "section_tag": sec_tag,
             "camera": camera,
             "slow_mo": slow_mo,
             "sfx": sfx_key,

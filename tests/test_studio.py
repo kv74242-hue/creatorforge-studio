@@ -1075,6 +1075,34 @@ class CreatorForgeTests(unittest.TestCase):
             self.assertTrue(_is_near_duplicate(ha, hb))
             self.assertFalse(_is_near_duplicate(ha, hc))
 
+    def test_v51_story_compiler_topics_section_tags_and_whisper_release(self) -> None:
+        from backend.media_tools import release_whisper_model
+
+        # 1. Japan tech superpower does NOT route to "What if Japan never existed"
+        sb_jp = compile_storyboard(prompt="How did Japan become a tech superpower?", style="auto", target_seconds=28, script_engine="builtin")
+        self.assertNotIn("never existed", sb_jp["scenes"][0]["narration"].lower())
+        self.assertTrue(all(s.get("section_tag") for s in sb_jp["scenes"]))
+
+        # 2. History of Bitcoin routes to Bitcoin (NOT royal empires!)
+        sb_btc = compile_storyboard(prompt="History of Bitcoin in 30 seconds", style="auto", target_seconds=28, script_engine="builtin")
+        btc_txt = " ".join(s["narration"].lower() for s in sb_btc["scenes"])
+        self.assertIn("satoshi", btc_txt)
+        self.assertNotIn("royal capitals", btc_txt)
+        self.assertIn("bitcoin", sb_btc["scenes"][0]["image_query"].lower())
+
+        # 3. Kinetic human brain facts uses real science facts (NOT bakery template!)
+        sb_br = compile_storyboard(prompt="Top 5 surprising facts about the human brain", style="kinetic", target_seconds=28, script_engine="builtin")
+        br_txt = " ".join(s["narration"].lower() for s in sb_br["scenes"])
+        self.assertIn("neuron", br_txt)
+        self.assertNotIn("bakery", br_txt)
+
+        # 4. Volcano query anchors to real volcano terms
+        sb_vol = compile_storyboard(prompt="How volcanoes actually erupt", style="auto", target_seconds=28, script_engine="builtin")
+        self.assertIn("volcano", sb_vol["scenes"][0]["image_query"].lower())
+
+        # 5. Low-memory Whisper release is safe & callable
+        release_whisper_model()
+
 
 if __name__ == "__main__":
     unittest.main()

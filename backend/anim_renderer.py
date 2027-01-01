@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 
 from .config import ANIMATIONS_DIR, SFX_DIR, TEMP_DIR, find_browser_executable, find_ffmpeg
 from .jobs import jobs
-from .media_tools import generate_ass_captions, probe_media, sanitize_stem, save_media_sidecar, transcribe_media
+from .media_tools import generate_ass_captions, probe_media, release_whisper_model, sanitize_stem, save_media_sidecar, transcribe_media
 from .optimizer import audit_rendered_video, mutate_storyboard_for_quality
 from .story_compiler import SFX_MAP
 from .tts_tools import synthesize_line
@@ -396,6 +396,10 @@ def _execute_render_animation_job(
     if add_captions:
         jobs.update(job_id, progress=24, message="Aligning word-level captions...")
         words = raw_words
+
+    # Free Whisper weights from RAM before launching Chromium/FFmpeg (prevents 1GB container OOM on cloud!)
+    if sys.platform != "win32" or os.environ.get("CREATORFORGE_LOW_MEM", "").strip() == "1":
+        release_whisper_model()
 
     if byok and byok.get("render_mode") == "byok":
         from .byok_engine import render_byok_cinema_pipeline
