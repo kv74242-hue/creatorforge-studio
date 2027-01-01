@@ -1124,6 +1124,8 @@ class CreatorForgeTests(unittest.TestCase):
         self.assertIn("renderNodeNetwork", js)
         self.assertIn("isCurrency", js)
         self.assertIn("document.fonts.ready", js)
+        self.assertIn("isBareYear", js)
+        self.assertIn("fadeBlackOp", js)
 
         # 3. Priority SFX capping preserves hook bass drop, finale hit & new template Foley cues on 10-scene video
         scenes = [

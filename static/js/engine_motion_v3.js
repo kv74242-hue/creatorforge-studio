@@ -78,22 +78,41 @@ function extractHeadline(text, maxWords = 5) {
 
 function parseStat(text) {
   const clean = stripFactPrefix(text);
-  const m = clean.match(/(\$?)(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(%|×|x\b|°[CF]|km\/h|mi\/h|m\/s²?|km\/s|km\b|mph|min(?:utes?)?\b|sec(?:onds?)?\b|dB|Hz|years?|million(?:\s+km)?|billion|thousand|times)?/i);
-  if (!m) return null;
-  const numStr = m[2].replace(/,/g, "");
-  const val = parseFloat(numStr);
-  if (!Number.isFinite(val)) return null;
-  const hasDecimals = m[2].includes(".");
-  const decimals = hasDecimals ? Math.min(2, m[2].split(".")[1].length) : 0;
-  const prefix = m[1] || "";
-  const unit = (m[3] || "").toUpperCase().replace(/\bTIMES\b/, "×").replace(/\bX\b/, "×").replace(/\bMINUTES?\b/, "MIN").replace(/\bSECONDS?\b/, "SEC");
-  return { raw: m[0].trim().toUpperCase(), prefix, val, decimals, unit, hasComma: m[2].includes(",") };
+  const re = /(\$|€|£)?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(%|×|x\b|°[CF]|km\/h|mi\/h|m\/s²?|km\/s|km\b|mph|min(?:utes?)?\b|sec(?:onds?)?\b|dB|Hz|years?|million(?:\s+km)?|billion|trillion|thousand|times)?/gi;
+  let best = null;
+  let bestScore = -999;
+  let m;
+  while ((m = re.exec(clean)) !== null) {
+    const numStr = m[2].replace(/,/g, "");
+    const val = parseFloat(numStr);
+    if (!Number.isFinite(val)) continue;
+    const prefix = m[1] || "";
+    const unitRaw = m[3] || "";
+    const hasComma = m[2].includes(",");
+    const isBareYear = !prefix && !unitRaw && !hasComma && /^\d{4}$/.test(numStr) && val >= 1700 && val <= 2100;
+    const before = clean.slice(Math.max(0, m.index - 8), m.index).toLowerCase();
+    const afterYearPrep = /\b(?:in|from|by|since|circa|year)\s+$/.test(before);
+    let score = 0;
+    if (prefix) score += 12;
+    if (unitRaw === "%" || /°/.test(unitRaw)) score += 10;
+    else if (unitRaw) score += 8;
+    if (hasComma) score += 5;
+    if (isBareYear) score -= afterYearPrep ? 18 : 12;
+    if (score > bestScore) {
+      bestScore = score;
+      const hasDecimals = m[2].includes(".");
+      const decimals = hasDecimals ? Math.min(2, m[2].split(".")[1].length) : 0;
+      const unit = unitRaw.toUpperCase().replace(/\bTIMES\b/, "×").replace(/\bX\b/, "×").replace(/\bMINUTES?\b/, "MIN").replace(/\bSECONDS?\b/, "SEC");
+      best = { raw: m[0].trim().toUpperCase(), prefix, val, decimals, unit, hasComma, isYear: isBareYear };
+    }
+  }
+  return best;
 }
 
 function formatCounter(stat, frac) {
   const v = stat.val * frac;
   let body = stat.decimals > 0 ? v.toFixed(stat.decimals) : String(Math.round(v));
-  if (stat.hasComma || Math.abs(v) >= 1000) {
+  if (!stat.isYear && (stat.hasComma || Math.abs(v) >= 1000)) {
     const parts = body.split(".");
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
     body = parts.join(".");
@@ -413,7 +432,8 @@ class MotionV3Engine {
   renderHookSlam(sc, localT, dur, prog, globalT, th) {
     const D = this.D, W = this.W, H = this.H;
     const raw = stripFactPrefix(sc.narration || sc.text || "WATCH THIS");
-    const headline = extractHeadline(raw, 5).split(" ");
+    const rawWordCnt = raw.split(/\s+/).filter(Boolean).length;
+    const headline = extractHeadline(raw, rawWordCnt <= 7 ? rawWordCnt : 6).split(" ");
     const subTag = (sc.callout || (sc.has_video_bg ? "REAL FOOTAGE // WATCH" : "WAIT FOR IT")).toUpperCase();
     const img = (sc.media_images || [])[0] || "";
 
@@ -779,10 +799,10 @@ class MotionV3Engine {
       <div style="position:absolute;${panelAStyle}border-radius:${D * 0.026}px;overflow:hidden;
         border:2.5px solid rgba(255,255,255,0.22);box-shadow:0 24px 60px rgba(0,0,0,0.75);z-index:20;">
         ${imgA ? `<img src="${imgA}" style="width:100%;height:100%;object-fit:cover;transform:scale(${(1.04 + prog * 0.12).toFixed(3)});filter:contrast(1.14) saturate(0.85);" />` : ""}
-        <div style="position:absolute;inset:0;background:linear-gradient(180deg, transparent 35%, rgba(8,10,14,0.88) 100%);"></div>
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(6,8,12,0.08) 18%, rgba(6,8,12,0.72) 64%, rgba(6,8,12,0.96) 100%);"></div>
         <div style="position:absolute;left:${D * 0.032}px;right:${D * 0.032}px;bottom:${D * 0.028}px;">
           <div class="font-mono" style="display:inline-block;padding:6px 14px;background:${th.danger};color:#fff;font-size:${D * 0.022}px;font-weight:900;border-radius:6px;margin-bottom:8px;">${lblA}</div>
-          <div class="font-display" style="font-size:${isL ? D * 0.048 : D * 0.056}px;color:#fff;line-height:1;">${subA}</div>
+          <div class="font-display" style="font-size:${isL ? D * 0.048 : D * 0.056}px;color:#fff;line-height:1;text-shadow:0 4px 16px rgba(0,0,0,0.95);">${subA}</div>
         </div>
       </div>
 
@@ -790,10 +810,10 @@ class MotionV3Engine {
       <div style="position:absolute;${panelBStyle}border-radius:${D * 0.026}px;overflow:hidden;
         border:3px solid ${th.accent};box-shadow:0 24px 60px rgba(0,0,0,0.85), 0 0 36px ${th.accent}33;z-index:22;">
         ${imgB ? `<img src="${imgB}" style="width:100%;height:100%;object-fit:cover;transform:scale(${(1.15 - prog * 0.12).toFixed(3)});filter:contrast(1.18) saturate(1.22);" />` : ""}
-        <div style="position:absolute;inset:0;background:linear-gradient(180deg, transparent 35%, rgba(8,10,14,0.88) 100%);"></div>
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(6,8,12,0.08) 18%, rgba(6,8,12,0.72) 64%, rgba(6,8,12,0.96) 100%);"></div>
         <div style="position:absolute;left:${D * 0.032}px;right:${D * 0.032}px;bottom:${D * 0.028}px;">
           <div class="font-mono" style="display:inline-block;padding:6px 14px;background:${th.accent};color:${th.ink};font-size:${D * 0.022}px;font-weight:900;border-radius:6px;margin-bottom:8px;">&#10003; ${lblB}</div>
-          <div class="font-display" style="font-size:${isL ? D * 0.048 : D * 0.056}px;color:#fff;line-height:1;">${escapeHtml(subB)}</div>
+          <div class="font-display" style="font-size:${isL ? D * 0.048 : D * 0.056}px;color:#fff;line-height:1;text-shadow:0 4px 16px rgba(0,0,0,0.95);">${escapeHtml(subB)}</div>
         </div>
       </div>
 
@@ -1308,11 +1328,13 @@ class MotionV3Engine {
           background-image:${GRAIN_TILE_URL};
           background-size:160px 160px;background-position:${gx}px ${gy}px;"></div>`;
 
-    // Subtle outro fade in last 0.35s
-    const fadeOut = this.totalDur - t < 0.35 ? clamp((this.totalDur - t) / 0.35) : 1;
+    // Smooth cinema fade-to-black outro (never white transparent bleed!) in last 0.35s
+    const fadeBlackOp = this.totalDur - t < 0.35 ? (1 - clamp((this.totalDur - t) / 0.35)) : 0;
+    const stageBg = sc.has_video_bg ? "transparent" : "#050608";
 
     this.stage.innerHTML = `
-      <div style="position:relative;width:100%;height:100%;overflow:hidden;opacity:${fadeOut.toFixed(3)};">
+      <div style="position:relative;width:100%;height:100%;overflow:hidden;background:${stageBg};">
+        <div style="position:relative;width:100%;height:100%;overflow:hidden;">
         <div style="position:absolute;inset:-2%;${transStyle}">
           ${backdrop}
           ${ambient}
@@ -1323,6 +1345,8 @@ class MotionV3Engine {
         ${chrome}
         ${captions}
         ${flashOp > 0.01 ? `<div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 45%, rgba(255,250,220,${flashOp.toFixed(3)}) 0%, rgba(255,190,90,${(flashOp * 0.45).toFixed(3)}) 65%, transparent 100%);pointer-events:none;z-index:100;"></div>` : ""}
+        ${fadeBlackOp > 0.01 ? `<div style="position:absolute;inset:0;background:#050608;opacity:${fadeBlackOp.toFixed(3)};pointer-events:none;z-index:120;"></div>` : ""}
+        </div>
       </div>
     `;
   }
