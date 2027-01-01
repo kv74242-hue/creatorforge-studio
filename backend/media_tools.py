@@ -11,13 +11,12 @@ from typing import Any
 import cv2
 import numpy as np
 import yt_dlp
-from faster_whisper import WhisperModel
 
 from .config import CAPTIONED_DIR, CLIPS_DIR, TEMP_DIR, UPLOADS_DIR, find_ffmpeg, find_ffprobe
 from .jobs import jobs
 
 _WHISPER_LOCK = threading.Lock()
-_WHISPER_MODEL: WhisperModel | None = None
+_WHISPER_MODEL: Any = None
 _PROBE_LOCK = threading.Lock()
 _PROBE_CACHE: dict[tuple[str, int, int], dict[str, Any]] = {}
 
@@ -153,10 +152,11 @@ HOOK_PATTERNS = re.compile(
 )
 
 
-def get_whisper_model() -> WhisperModel:
+def get_whisper_model() -> Any:
     global _WHISPER_MODEL
     with _WHISPER_LOCK:
         if _WHISPER_MODEL is None:
+            from faster_whisper import WhisperModel
             default_model = "base.en" if sys.platform == "win32" else "tiny.en"
             model_name = os.environ.get("CREATORFORGE_WHISPER_MODEL", default_model).strip() or default_model
             _WHISPER_MODEL = WhisperModel(

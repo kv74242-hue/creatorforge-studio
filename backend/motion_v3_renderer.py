@@ -426,14 +426,23 @@ def render_motion_v3_pipeline(
     ff = find_ffmpeg()
 
     inputs: list[str] = []
+    use_disk_frames = bool(low_mem)
+    frames_dir = work_dir / "v5_frames"
+    frame_ext = "png" if (has_any_video_bg and bg_master) else "jpg"
     if has_any_video_bg and bg_master:
-        # 0: moving B-roll base MP4, 1: Chromium RGBA PNG overlay pipe, 2: voiceover WAV
+        # 0: moving B-roll base MP4, 1: Chromium RGBA PNG overlay, 2: voiceover WAV
         inputs += ["-i", str(bg_master)]
-        inputs += ["-f", "image2pipe", "-framerate", str(cap_fps), "-c:v", "png", "-i", "-"]
+        if use_disk_frames:
+            inputs += ["-framerate", str(cap_fps), "-i", str(frames_dir / f"f_%05d.{frame_ext}")]
+        else:
+            inputs += ["-f", "image2pipe", "-framerate", str(cap_fps), "-c:v", "png", "-i", "-"]
         vo_idx = 2
     else:
-        # 0: Chromium JPEG full-frame pipe, 1: voiceover WAV
-        inputs += ["-f", "image2pipe", "-framerate", str(cap_fps), "-c:v", "mjpeg", "-i", "-"]
+        # 0: Chromium JPEG full-frame stream, 1: voiceover WAV
+        if use_disk_frames:
+            inputs += ["-framerate", str(cap_fps), "-i", str(frames_dir / f"f_%05d.{frame_ext}")]
+        else:
+            inputs += ["-f", "image2pipe", "-framerate", str(cap_fps), "-c:v", "mjpeg", "-i", "-"]
         vo_idx = 1
     inputs += ["-i", str(vo_wav)]
 
@@ -522,54 +531,104 @@ def render_motion_v3_pipeline(
         "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k", "-movflags", "+faststart",
         str(final_mp4),
     ]
-    log_fh = ff_log.open("w", encoding="utf-8", errors="ignore")
-    ff_proc = subprocess.Popen(ff_cmd, stdin=subprocess.PIPE, stderr=log_fh)
 
-    try:
-        with sync_playwright() as p:
-            gl_args = (
-                ["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--no-sandbox"]
-                if sys.platform == "win32"
-                else ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu", "--renderer-process-limit=1", "--js-flags=--max-old-space-size=256"]
-            )
-            browser = p.chromium.launch(executable_path=browser_exe, headless=True, args=gl_args)
-            page = browser.new_page(viewport={"width": cap_w, "height": cap_h}, device_scale_factor=1)
-            page_errors: list[str] = []
-            page.on("pageerror", lambda err: page_errors.append(str(err)))
-            fast_q = "&fast=1" if low_mem else ""
-            page.goto(f"http://127.0.0.1:{server_port}/motion_render.html?sb=/media/temp/anim_{job_id}/v3_storyboard.json&w={cap_w}&h={cap_h}{fast_q}")
-            page.wait_for_function("() => window.MOTION_V3_READY === true", timeout=25000)
-            if page_errors:
-                raise RuntimeError(f"Motion V3 page error: {page_errors[0]}")
-
-            t0 = time.time()
-            for fn in range(total_frames):
-                t = fn / cap_fps
-                page.evaluate("(t) => window.renderAt(t)", t)
-                assert ff_proc.stdin is not None
-                ss_kwargs = (
-                    {"type": "png", "omit_background": True, "animations": "allow", "timeout": 60000}
-                    if (has_any_video_bg and bg_master)
-                    else {"type": "jpeg", "quality": 88 if low_mem else 92, "omit_background": False, "animations": "allow", "timeout": 60000}
+    if use_disk_frames:
+        # Two-phase sequential cloud render: capture JPEGs -> CLOSE CHROMIUM (-320MB RAM!) -> encode via FFmpeg
+        import gc
+        import shutil
+        if frames_dir.exists():
+            shutil.rmtree(frames_dir, ignore_errors=True)
+        frames_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            with sync_playwright() as p:
+                gl_args = (
+                    ["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--no-sandbox"]
+                    if sys.platform == "win32"
+                    else ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu", "--renderer-process-limit=1", "--js-flags=--max-old-space-size=192"]
                 )
-                try:
-                    buf = page.screenshot(**ss_kwargs)
-                except Exception:
-                    page.wait_for_timeout(120)
-                    buf = page.screenshot(**ss_kwargs)
-                ff_proc.stdin.write(buf)
-                if fn % max(1, cap_fps * 2) == 0:
-                    pct = 48 + int((fn / total_frames) * 46)
-                    jobs.update(job_id, progress=pct, message=f"Compositing V5 Motion frames ({fn}/{total_frames})...")
-            browser.close()
-    finally:
-        if ff_proc.stdin:
-            ff_proc.stdin.close()
-        ret = ff_proc.wait()
-        log_fh.close()
-        if ret != 0:
-            err = ff_log.read_text(encoding="utf-8", errors="ignore") if ff_log.exists() else ""
-            raise RuntimeError(f"Motion V3 FFmpeg render failed: {err[-1000:]}")
+                browser = p.chromium.launch(executable_path=browser_exe, headless=True, args=gl_args)
+                page = browser.new_page(viewport={"width": cap_w, "height": cap_h}, device_scale_factor=1)
+                page_errors: list[str] = []
+                page.on("pageerror", lambda err: page_errors.append(str(err)))
+                fast_q = "&fast=1" if low_mem else ""
+                page.goto(f"http://127.0.0.1:{server_port}/motion_render.html?sb=/media/temp/anim_{job_id}/v3_storyboard.json&w={cap_w}&h={cap_h}{fast_q}")
+                page.wait_for_function("() => window.MOTION_V3_READY === true", timeout=25000)
+                if page_errors:
+                    raise RuntimeError(f"Motion V5 page error: {page_errors[0]}")
+                for fn in range(total_frames):
+                    t = fn / cap_fps
+                    page.evaluate("(t) => window.renderAt(t)", t)
+                    ss_kwargs = (
+                        {"type": "png", "omit_background": True, "animations": "allow", "timeout": 60000}
+                        if (has_any_video_bg and bg_master)
+                        else {"type": "jpeg", "quality": 86, "omit_background": False, "animations": "allow", "timeout": 60000}
+                    )
+                    try:
+                        buf = page.screenshot(**ss_kwargs)
+                    except Exception:
+                        page.wait_for_timeout(120)
+                        buf = page.screenshot(**ss_kwargs)
+                    (frames_dir / f"f_{fn:05d}.{frame_ext}").write_bytes(buf)
+                    if fn % max(1, cap_fps * 2) == 0:
+                        pct = 48 + int((fn / total_frames) * 34)
+                        jobs.update(job_id, progress=pct, message=f"Capturing V5 frames ({fn}/{total_frames})...")
+                browser.close()
+            gc.collect()
+            jobs.update(job_id, progress=85, message="Encoding final 1080p MP4 with FFmpeg...")
+            with ff_log.open("w", encoding="utf-8", errors="ignore") as log_fh:
+                proc = subprocess.run(ff_cmd, stderr=log_fh, timeout=240)
+            if proc.returncode != 0:
+                err = ff_log.read_text(encoding="utf-8", errors="ignore") if ff_log.exists() else ""
+                raise RuntimeError(f"Motion V5 FFmpeg render failed: {err[-1000:]}")
+        finally:
+            shutil.rmtree(frames_dir, ignore_errors=True)
+    else:
+        log_fh = ff_log.open("w", encoding="utf-8", errors="ignore")
+        ff_proc = subprocess.Popen(ff_cmd, stdin=subprocess.PIPE, stderr=log_fh)
+        try:
+            with sync_playwright() as p:
+                gl_args = (
+                    ["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--no-sandbox"]
+                    if sys.platform == "win32"
+                    else ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu", "--renderer-process-limit=1", "--js-flags=--max-old-space-size=256"]
+                )
+                browser = p.chromium.launch(executable_path=browser_exe, headless=True, args=gl_args)
+                page = browser.new_page(viewport={"width": cap_w, "height": cap_h}, device_scale_factor=1)
+                page_errors: list[str] = []
+                page.on("pageerror", lambda err: page_errors.append(str(err)))
+                fast_q = "&fast=1" if low_mem else ""
+                page.goto(f"http://127.0.0.1:{server_port}/motion_render.html?sb=/media/temp/anim_{job_id}/v3_storyboard.json&w={cap_w}&h={cap_h}{fast_q}")
+                page.wait_for_function("() => window.MOTION_V3_READY === true", timeout=25000)
+                if page_errors:
+                    raise RuntimeError(f"Motion V3 page error: {page_errors[0]}")
+
+                for fn in range(total_frames):
+                    t = fn / cap_fps
+                    page.evaluate("(t) => window.renderAt(t)", t)
+                    assert ff_proc.stdin is not None
+                    ss_kwargs = (
+                        {"type": "png", "omit_background": True, "animations": "allow", "timeout": 60000}
+                        if (has_any_video_bg and bg_master)
+                        else {"type": "jpeg", "quality": 88 if low_mem else 92, "omit_background": False, "animations": "allow", "timeout": 60000}
+                    )
+                    try:
+                        buf = page.screenshot(**ss_kwargs)
+                    except Exception:
+                        page.wait_for_timeout(120)
+                        buf = page.screenshot(**ss_kwargs)
+                    ff_proc.stdin.write(buf)
+                    if fn % max(1, cap_fps * 2) == 0:
+                        pct = 48 + int((fn / total_frames) * 46)
+                        jobs.update(job_id, progress=pct, message=f"Compositing V5 Motion frames ({fn}/{total_frames})...")
+                browser.close()
+        finally:
+            if ff_proc.stdin:
+                ff_proc.stdin.close()
+            ret = ff_proc.wait()
+            log_fh.close()
+            if ret != 0:
+                err = ff_log.read_text(encoding="utf-8", errors="ignore") if ff_log.exists() else ""
+                raise RuntimeError(f"Motion V3 FFmpeg render failed: {err[-1000:]}")
 
     from .optimizer import audit_rendered_video
     audit = audit_rendered_video(final_mp4, storyboard=storyboard)
