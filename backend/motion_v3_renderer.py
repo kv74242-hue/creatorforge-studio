@@ -39,9 +39,22 @@ _V4_MUSIC_BEDS = {
 }
 
 
-def _file_to_data_uri(path: Path) -> str:
+def _file_to_data_uri(path: Path, max_side: int = 1080) -> str:
     if not path.exists() or path.stat().st_size < 400:
         return ""
+    try:
+        import cv2
+        img = cv2.imread(str(path), cv2.IMREAD_COLOR)
+        if img is not None:
+            h, w = img.shape[:2]
+            if max(h, w) > max_side:
+                sc = max_side / float(max(h, w))
+                img = cv2.resize(img, (max(1, int(w * sc)), max(1, int(h * sc))), interpolation=cv2.INTER_AREA)
+            ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 86])
+            if ok:
+                return f"data:image/jpeg;base64,{base64.b64encode(buf.tobytes()).decode('ascii')}"
+    except Exception:
+        pass
     ext = path.suffix.lower()
     mime = "image/png" if ext == ".png" else ("image/webp" if ext == ".webp" else "image/jpeg")
     return f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"
@@ -400,8 +413,13 @@ def render_motion_v3_pipeline(
     )
 
     # Step 4: Build event-synced SFX + cinematic pulsing underscore + FFmpeg composite command
+    low_mem = (sys.platform != "win32") or (os.environ.get("CREATORFORGE_LOW_MEM", "").strip() == "1")
+    cap_w = max(360, (out_w // 2) // 2 * 2) if (low_mem and max(out_w, out_h) > 960) else out_w
+    cap_h = max(360, (out_h // 2) // 2 * 2) if (low_mem and max(out_w, out_h) > 960) else out_h
+    cap_fps = min(fps, 12) if low_mem else fps
+
     sfx_events = _build_event_sfx_list(scenes, total_dur)
-    total_frames = max(1, int(round(total_dur * fps)))
+    total_frames = max(1, int(round(total_dur * cap_fps)))
     slug = sanitize_stem(storyboard.get("title") or "motion_v3")
     final_mp4 = ANIMATIONS_DIR / f"{slug}_{job_id}.mp4"
     ff_log = work_dir / "ffmpeg_v3.log"
@@ -411,11 +429,11 @@ def render_motion_v3_pipeline(
     if has_any_video_bg and bg_master:
         # 0: moving B-roll base MP4, 1: Chromium RGBA PNG overlay pipe, 2: voiceover WAV
         inputs += ["-i", str(bg_master)]
-        inputs += ["-f", "image2pipe", "-framerate", str(fps), "-c:v", "png", "-i", "-"]
+        inputs += ["-f", "image2pipe", "-framerate", str(cap_fps), "-c:v", "png", "-i", "-"]
         vo_idx = 2
     else:
         # 0: Chromium JPEG full-frame pipe, 1: voiceover WAV
-        inputs += ["-f", "image2pipe", "-framerate", str(fps), "-c:v", "mjpeg", "-i", "-"]
+        inputs += ["-f", "image2pipe", "-framerate", str(cap_fps), "-c:v", "mjpeg", "-i", "-"]
         vo_idx = 1
     inputs += ["-i", str(vo_wav)]
 
@@ -439,11 +457,12 @@ def render_motion_v3_pipeline(
         in_idx += 1
 
     fc: list[str] = []
+    scale_expr = f"scale={out_w}:{out_h}:flags=lanczos," if (cap_w != out_w or cap_h != out_h) else ""
     if has_any_video_bg and bg_master:
         fc.append("[0:v]eq=contrast=1.08:saturation=1.14:brightness=-0.04,setsar=1[bgv]")
-        fc.append("[bgv][1:v]overlay=0:0:shortest=1:format=auto,unsharp=3:3:0.35,setsar=1[vout]")
+        fc.append(f"[bgv][1:v]overlay=0:0:shortest=1:format=auto,{scale_expr}unsharp=3:3:0.35,setsar=1[vout]")
     else:
-        fc.append("[0:v]unsharp=3:3:0.35,setsar=1[vout]")
+        fc.append(f"[0:v]{scale_expr}fps={fps},unsharp=3:3:0.35,setsar=1[vout]")
 
     # Punchy broadcast vocal chain
     vo_chain = (
@@ -514,23 +533,24 @@ def render_motion_v3_pipeline(
                 else ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu", "--renderer-process-limit=1", "--js-flags=--max-old-space-size=256"]
             )
             browser = p.chromium.launch(executable_path=browser_exe, headless=True, args=gl_args)
-            page = browser.new_page(viewport={"width": out_w, "height": out_h}, device_scale_factor=1)
+            page = browser.new_page(viewport={"width": cap_w, "height": cap_h}, device_scale_factor=1)
             page_errors: list[str] = []
             page.on("pageerror", lambda err: page_errors.append(str(err)))
-            page.goto(f"http://127.0.0.1:{server_port}/motion_render.html?sb=/media/temp/anim_{job_id}/v3_storyboard.json&w={out_w}&h={out_h}")
+            fast_q = "&fast=1" if low_mem else ""
+            page.goto(f"http://127.0.0.1:{server_port}/motion_render.html?sb=/media/temp/anim_{job_id}/v3_storyboard.json&w={cap_w}&h={cap_h}{fast_q}")
             page.wait_for_function("() => window.MOTION_V3_READY === true", timeout=25000)
             if page_errors:
                 raise RuntimeError(f"Motion V3 page error: {page_errors[0]}")
 
             t0 = time.time()
             for fn in range(total_frames):
-                t = fn / fps
+                t = fn / cap_fps
                 page.evaluate("(t) => window.renderAt(t)", t)
                 assert ff_proc.stdin is not None
                 ss_kwargs = (
                     {"type": "png", "omit_background": True, "animations": "allow", "timeout": 60000}
                     if (has_any_video_bg and bg_master)
-                    else {"type": "jpeg", "quality": 92, "omit_background": False, "animations": "allow", "timeout": 60000}
+                    else {"type": "jpeg", "quality": 88 if low_mem else 92, "omit_background": False, "animations": "allow", "timeout": 60000}
                 )
                 try:
                     buf = page.screenshot(**ss_kwargs)
@@ -538,9 +558,9 @@ def render_motion_v3_pipeline(
                     page.wait_for_timeout(120)
                     buf = page.screenshot(**ss_kwargs)
                 ff_proc.stdin.write(buf)
-                if fn % max(1, fps * 2) == 0:
+                if fn % max(1, cap_fps * 2) == 0:
                     pct = 48 + int((fn / total_frames) * 46)
-                    jobs.update(job_id, progress=pct, message=f"Compositing V3 Motion frames ({fn}/{total_frames})...")
+                    jobs.update(job_id, progress=pct, message=f"Compositing V5 Motion frames ({fn}/{total_frames})...")
             browser.close()
     finally:
         if ff_proc.stdin:

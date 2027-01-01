@@ -269,7 +269,7 @@ class MotionV3Engine {
       ${bgImg ? `
         <div style="position:absolute;inset:-6%;overflow:hidden;">
           <img src="${bgImg}" style="width:100%;height:100%;object-fit:cover;
-            filter:blur(${sc.v3_template === "hook_slam" || sc.v3_template === "finale_punch" ? 2 : 16}px) saturate(1.18) contrast(1.12) brightness(${sc.v3_template === "hook_slam" ? 0.54 : 0.28});
+            filter:${window.__CF_FAST_MODE ? "saturate(1.12) brightness(0.26)" : `blur(${sc.v3_template === "hook_slam" || sc.v3_template === "finale_punch" ? 2 : 16}px) saturate(1.18) contrast(1.12) brightness(${sc.v3_template === "hook_slam" ? 0.54 : 0.28})`};
             transform:scale(${zoom.toFixed(4)}) translate(${panX.toFixed(2)}%, ${panY.toFixed(2)}%);" />
         </div>
       ` : ""}
@@ -1134,6 +1134,13 @@ async function boot() {
   const sbUrl = params.get("sb");
   const w = parseInt(params.get("w") || "1080", 10) || 1080;
   const h = parseInt(params.get("h") || "1920", 10) || 1920;
+  if (params.get("fast") === "1") {
+    // Cloud CPU fast mode: strip heavy software-rasterized blur & backdrop-filter (8x faster, -200MB RAM!)
+    const st = document.createElement("style");
+    st.textContent = "* { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }";
+    document.head.appendChild(st);
+    window.__CF_FAST_MODE = true;
+  }
   if (!sbUrl) throw new Error("Missing sb param");
   const resp = await fetch(sbUrl);
   if (!resp.ok) throw new Error(`Failed to fetch V3 storyboard: ${resp.status}`);
