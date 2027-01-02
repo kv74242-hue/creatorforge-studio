@@ -1174,7 +1174,9 @@ def sync_video_voiceover_job(
             preset_id=caption_preset, play_res_x=out_w, play_res_y=out_h, overrides=caption_overrides,
         )
         ass_esc = str(ass_path).replace("\\", "/").replace(":", "\\:")
-        v_chain += f",ass='{ass_esc}'"
+        f_dir = STATIC_DIR / "fonts"
+        fonts_opt = f":fontsdir='{str(f_dir).replace(chr(92), '/').replace(':', chr(92) + ':')}'" if f_dir.exists() else ""
+        v_chain += f",ass='{ass_esc}'{fonts_opt}"
     fc.append(v_chain + "[vout]")
 
     vo_chain = "[1:a]aresample=48000,aformat=channel_layouts=stereo"
@@ -1197,8 +1199,8 @@ def sync_video_voiceover_job(
         "-i", str(audio_path),
         "-filter_complex", ";".join(fc),
         "-map", "[vout]", "-map", "[aout]",
-        "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out_file),
+        "-c:v", "libx264", "-preset", "fast" if sys.platform == "win32" else "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k", "-movflags", "+faststart", str(out_file),
     ]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True)
@@ -1281,11 +1283,16 @@ def remove_silences_jumpcut_job(
     fc: list[str] = []
     cat_in = ""
     for i, (a, b) in enumerate(keep):
+        seg_d = max(0.05, b - a)
+        fade_out_st = max(0.0, seg_d - 0.012)
         fc.append(f"[0:v]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS[v{i}]")
-        fc.append(f"[0:a]atrim=start={a:.3f}:end={b:.3f},asetpts=PTS-STARTPTS[a{i}]")
+        fc.append(
+            f"[0:a]atrim=start={a:.3f}:end={b:.3f},asetpts=PTS-STARTPTS,"
+            f"afade=t=in:st=0:d=0.012,afade=t=out:st={fade_out_st:.3f}:d=0.012[a{i}]"
+        )
         cat_in += f"[v{i}][a{i}]"
     fc.append(f"{cat_in}concat=n={len(keep)}:v=1:a=1[vc][ac]")
-    fc.append("[ac]loudnorm=I=-16:TP=-1.5:LRA=8,aresample=48000[aout]")
+    fc.append("[ac]loudnorm=I=-16:TP=-1.5:LRA=8,alimiter=limit=0.95,aresample=48000[aout]")
 
     slug = sanitize_stem(source_path.stem)
     out_file = CLIPS_DIR / f"{slug}_tight_{job_id}.mp4"
@@ -1303,8 +1310,12 @@ def remove_silences_jumpcut_job(
     if proc.returncode != 0:
         raise RuntimeError(f"Jump-cut render failed: {proc.stderr[-600:]}")
 
+    from .optimizer import audit_rendered_video
+    audit = audit_rendered_video(out_file)
     res = probe_media(out_file)
     res["url"] = f"/media/clips/{out_file.name}"
     res["removed_seconds"] = round(removed_sec, 2)
     res["cuts_count"] = len(keep) - 1
+    res["quality"] = {"score": audit["score"], "lufs": audit["lufs"], "peak_db": audit["peak_db"]}
+    save_media_sidecar(out_file, quality=res["quality"])
     return res

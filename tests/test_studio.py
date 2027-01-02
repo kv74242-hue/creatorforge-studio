@@ -1224,6 +1224,43 @@ class CreatorForgeTests(unittest.TestCase):
         self.assertAlmostEqual(best["start"], 24.85, delta=0.5)
         self.assertIn("Clean hook", best["reason"])
 
+    def test_v63_jumpcut_smooth_fades_and_vosync_fontsdir(self) -> None:
+        import inspect
+        from backend import media_tools
+
+        jc_src = inspect.getsource(media_tools.remove_silences_jumpcut_job)
+        self.assertIn("afade=t=in:st=0:d=0.012", jc_src)
+        self.assertIn("alimiter=limit=0.95", jc_src)
+        self.assertIn("save_media_sidecar", jc_src)
+
+        vo_src = inspect.getsource(media_tools.sync_video_voiceover_job)
+        self.assertIn("fontsdir=", vo_src)
+        self.assertIn('"-ar", "48000", "-ac", "2"', vo_src)
+
+        # End-to-end jump-cut test on synthetic video with 1s dead pause in the middle
+        import subprocess
+        from backend.config import find_ffmpeg
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "pause_demo.mp4"
+            subprocess.run(
+                [
+                    find_ffmpeg(), "-y", "-v", "error",
+                    "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=12:duration=3.5",
+                    "-f", "lavfi", "-i", "aevalsrc='if(between(t,1.2,2.4),0,0.4*sin(2*PI*440*t))':s=48000:d=3.5",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-ar", "48000", "-ac", "2", str(src),
+                ],
+                check=True,
+                timeout=30,
+            )
+            res = media_tools.remove_silences_jumpcut_job("v63jc", source_path=src, noise_db=-35, min_silence=0.5, pad_sec=0.08)
+            self.assertGreaterEqual(res["cuts_count"], 1)
+            self.assertGreater(res["removed_seconds"], 0.6)
+            self.assertIn("quality", res)
+            out_p = Path(res["path"])
+            out_p.with_suffix(".meta.json").unlink(missing_ok=True)
+            out_p.unlink(missing_ok=True)
+
 
 if __name__ == "__main__":
     unittest.main()
