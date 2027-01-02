@@ -451,7 +451,9 @@ class MotionV3Engine {
 
     // Stacked kinetic slam words — full solid volt pill behind highlighted word for 100% crisp legibility!
     let stackHtml = "";
-    const fontSize = headline.length > 3 ? D * 0.112 : D * 0.136;
+    const fontSize = this.isLand
+      ? (headline.length > 4 ? D * 0.088 : D * 0.108)
+      : (headline.length > 3 ? D * 0.112 : D * 0.136);
     const hotIdx = headline.length - 1;
     headline.forEach((word, i) => {
       const wt = easeSpring((localT - i * 0.075) / 0.45);
@@ -605,10 +607,10 @@ class MotionV3Engine {
     const enter = easeSpring(localT / 0.55);
     const isCurrency = stat.prefix === "$" || /\b(bitcoin|btc|crypto|market|price|revenue|dollar|dollars|worth|trillion|billion|million|cost|fee|valuation|profit)\b/i.test(raw);
     const isThermal = !isCurrency && /°[CF]|\b(degrees?|heat|hot|hotter|boil|melt|plasma|fire|temp)\b/i.test(raw);
-    const isSpeed = !isCurrency && /km\/h|mi\/h|mph|m\/s|\b(speed|fast|faster|bullet|race|racing|velocity|hypersonic)\b/i.test(raw);
+    const isSpeed = !isCurrency && (/(?:km\/h|mi\/h|mph|m\/s|knots)/i.test(raw) || (stat.unit !== "%" && /\b(speed|fast|bullet|race|racing|velocity|hypersonic)\b/i.test(raw)));
     const isDistance = !isCurrency && /\b(km|miles?|light[- ]?years?|distance|across|far|orbit)\b/i.test(raw) && !isSpeed;
     const rawUnit = String(stat.unit || "").replace(/\bMILLION\s*/i, "").replace(/\bBILLION\s*/i, "").replace(/\bTHOUSAND\s*/i, "").trim();
-    const metricLabel = rawUnit || (isCurrency ? "GROWTH" : (isThermal ? "DEGREES" : (isDistance ? "DISTANCE" : (sc.callout || "KEY METRIC").toUpperCase())));
+    const metricLabel = rawUnit === "%" ? (sc.callout || "SHARE").toUpperCase() : (rawUnit || (isCurrency ? "GROWTH" : (isThermal ? "DEGREES" : (isDistance ? "DISTANCE" : (sc.callout || "KEY METRIC").toUpperCase()))));
     const numFont = displayVal.length > 9 ? D * 0.112 : displayVal.length > 6 ? D * 0.14 : D * 0.175;
 
     // Seed bars deterministically from narration length & stat value with Bloomberg-style step labels
@@ -1154,7 +1156,7 @@ class MotionV3Engine {
       "this", "that", "these", "those", "with", "from", "into", "about", "every", "which", "where",
       "while", "when", "have", "been", "were", "they", "their", "them", "then", "than", "also", "only",
       "more", "most", "over", "under", "like", "just", "even", "make", "makes", "made", "through", "across",
-      "connects", "connect", "powered", "works", "work", "built", "using", "across",
+      "connects", "connect", "links", "link", "powered", "works", "work", "built", "using", "combines", "combine", "drives", "drive",
     ]);
     const tokens = raw.replace(/[^a-zA-Z0-9\s-]/g, " ").split(/\s+/).filter((w) => w.length >= 4 && !nStop.has(w.toLowerCase()));
     const hubLbl = (tokens[0] || "CORE").toUpperCase().slice(0, 11);
