@@ -58,6 +58,7 @@ function extractHeadline(text, maxWords = 5) {
     "that", "this", "and", "or", "but", "yet", "as", "is", "are", "was", "were", "its", "our",
     "your", "their", "so", "no", "not", "only", "also", "even", "still", "just", "very", "more",
     "most", "some", "such", "both", "each", "all", "any", "every", "when", "while", "where", "then", "than",
+    "completely", "gradually", "literally", "actually", "finally", "suddenly", "quickly", "slowly",
   ]);
   let picked = [];
   if (words.length <= maxWords) {
@@ -782,10 +783,11 @@ class MotionV3Engine {
     const rawTxt = stripFactPrefix(sc.narration || sc.text || "");
     const isHistShift = /\b(edo|ancient|1\d{3}|century|before|then|old|past|history|traditional)\b/i.test(rawTxt);
     const splitMatch = rawTxt.split(/\b(?:versus|vs\.?|instead of|unlike|whereas|while|however|but)\b/i);
-    const lblA = isHistShift ? "THEN // ORIGIN" : (splitMatch.length >= 2 ? "BEFORE // A" : "EXHIBIT A");
-    const lblB = isHistShift ? "NOW // IMPACT" : (splitMatch.length >= 2 ? "AFTER // B" : "EXHIBIT B");
-    const subA = splitMatch.length >= 2 ? extractHeadline(splitMatch[0], 3) : (isHistShift ? "WHERE IT BEGAN" : "THE SETUP");
-    const subB = splitMatch.length >= 2 ? extractHeadline(splitMatch[1], 4) : headline;
+    const hasRealSplit = splitMatch.length >= 2 && splitMatch[0].trim().split(/\s+/).length >= 2 && splitMatch[1].trim().split(/\s+/).length >= 2;
+    const lblA = isHistShift ? "THEN // ORIGIN" : (hasRealSplit ? "BEFORE // A" : "EXHIBIT A");
+    const lblB = isHistShift ? "NOW // IMPACT" : (hasRealSplit ? "AFTER // B" : "EXHIBIT B");
+    const subA = hasRealSplit ? extractHeadline(splitMatch[0], 3) : (isHistShift ? "WHERE IT BEGAN" : "THE SETUP");
+    const subB = hasRealSplit ? extractHeadline(splitMatch[1], 4) : headline;
 
     const isL = this.isLand;
     const panelAStyle = isL
@@ -901,6 +903,7 @@ class MotionV3Engine {
       "were", "have", "been", "with", "over", "under", "about", "every", "still", "just", "even",
       "also", "only", "more", "most", "made", "make", "shaped", "across", "after", "before", "when",
       "while", "where", "their", "there", "they", "them", "your", "because", "could", "would", "through",
+      "stays", "stay", "keeps", "keep", "holds", "hold", "runs", "takes", "turns",
     ]);
     const years = raw.match(/\b(?:1[0-9]{3}|20[0-9]{2}|[1-9][0-9]{0,2}\s?(?:BC|BCE|AD))\b/gi) || [];
     const words = raw
@@ -1157,6 +1160,7 @@ class MotionV3Engine {
       "while", "when", "have", "been", "were", "they", "their", "them", "then", "than", "also", "only",
       "more", "most", "over", "under", "like", "just", "even", "make", "makes", "made", "through", "across",
       "connects", "connect", "links", "link", "powered", "works", "work", "built", "using", "combines", "combine", "drives", "drive",
+      "start", "zooming", "bigger", "picture", "behind", "early", "small", "turns", "decades",
     ]);
     const tokens = raw.replace(/[^a-zA-Z0-9\s-]/g, " ").split(/\s+/).filter((w) => w.length >= 4 && !nStop.has(w.toLowerCase()));
     const hubLbl = (tokens[0] || "CORE").toUpperCase().slice(0, 11);

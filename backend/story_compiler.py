@@ -260,7 +260,7 @@ def _offline_fallback_lines(prompt: str, style: str, target_seconds: int) -> lis
                 "Inside the engineering lab, sealed hull sensors track cabin pressure stabilizing fast.",
                 "Live television cameras capture a smooth emergency landing safely back on the runway.",
             ]
-    elif re.search(r"\b(black hole|event horizon|singularity|mars|red planet)\b", low):
+    elif re.search(r"\b(?:black\s*holes?|event horizon|singularity|spacetime|mars|red planet)\b", low):
         if "mars" in low or "red planet" in low:
             lines = [
                 f"{topic}?" if is_q else f"Wait — imagine stepping out onto Mars the second {cond}.",
@@ -272,13 +272,31 @@ def _offline_fallback_lines(prompt: str, style: str, target_seconds: int) -> lis
             ]
         else:
             lines = [
-                f"{topic}?" if is_q else f"Wait — imagine drifting toward a spinning black hole horizon right now.",
-                "At a safe distance across deep outer space, orange starlight whips around the glowing event horizon ring.",
-                "Zooming closer to the black hole gravity well stretches time so every second crawls slowly.",
-                "Inside an astrophysics lab, gravitational sensors peak as tidal forces pull molecules apart violently.",
-                "News anchors on television show how extreme black hole warping bends light itself into golden halos.",
-                "Beyond the point of no return, pure geometry traps even the fastest photons in darkness.",
+                f"{topic}?" if is_q else f"A black hole bends space so hard that even time slows down.",
+                "Its event horizon forms an invisible boundary where escape speed exceeds 300,000 km/s.",
+                "Near that glowing accretion disk, swirling plasma heats past millions of degrees before vanishing.",
+                "Gravitational time dilation stretches one hour near the rim into years for distant observers.",
+                "Once light crosses inside, warped spacetime curves every possible path straight to the core.",
+                "Black holes are not cosmic vacuum cleaners — they are pure gravity rewriting geometry itself.",
             ]
+    elif re.search(r"\b(?:super)?volcan\w*\b|\b(?:lava|magma|eruption|caldera|pyroclastic)\b", low):
+        lines = [
+            f"{topic}?" if is_q else "A supervolcano hides a continent-sized magma furnace miles underground.",
+            "Over thousands of years, molten magma pools beneath a volcanic mountain crust until chamber pressure hits critical limits.",
+            "Seismographs spike sharply as earthquakes fracture overlying bedrock days before the blast.",
+            "When it erupts, towering ash plumes rocket past 30 km straight into the stratosphere.",
+            "Reflective sulfate aerosols spread globally, blocking sunlight and dropping Earth's temperature by several degrees.",
+            "Earth's calmest landscapes often sit right on top of a sleeping planetary engine.",
+        ]
+    elif re.search(r"\b(internet|submarine cable\w*|undersea cable\w*|fiber optic\w*)\b", low):
+        lines = [
+            f"{topic}?" if is_q else "Nearly 99% of global internet traffic travels under the ocean — not by satellite.",
+            "Over 550 submarine fiber-optic cables stretch across abyssal plains linking every continent.",
+            "Inside armored sheaths, glass strands thinner than a human hair bounce laser pulses at 200,000 km/s.",
+            "Optical repeaters spaced every 60 km boost fading light signals across thousands of ocean miles.",
+            "That speed lets a packet cross the Atlantic and return in under 70 milliseconds.",
+            "Our modern cloud actually rests on delicate glass threads lying miles beneath the waves.",
+        ]
     elif re.search(r"\b(top \d+|facts?|surprising|listicle)\b", low) and re.search(r"\b(space|planet\w*|solar|galaxy|universe|star\w*|cosmos|astronomy)\b", low):
         lines = [
             f"Five mind-blowing facts about space you probably never knew.",
@@ -495,9 +513,18 @@ def _offline_fallback_lines(prompt: str, style: str, target_seconds: int) -> lis
             "Unless strong Maratha stone fortresses modernize fast and halt European colonial rule.",
             "Stopping one battle in 1526 rewrites five full centuries of modern history.",
         ]
+    elif re.search(r"\b(rome|roman|caesar|augustus|colosseum|pantheon|byzantine)\b", low) and re.search(r"\b(concrete|cement|pantheon|aqueduct\w*|survive\w*|engineer\w*|road\w*|dome|pozzolana|harbor\w*|arch\w*)\b", low):
+        lines = [
+            f"{topic}?" if is_q else "Modern concrete cracks in decades — Roman concrete has lasted over 2,000 years.",
+            "Roman builders mixed volcanic pozzolana ash with quicklime while the mortar was still blazing hot.",
+            "That hot mixing left tiny white lime clasts locked silently inside ancient walls and harbors.",
+            "Whenever rainwater sneaks into a crack, calcium dissolves and recrystallizes to seal the gap shut.",
+            "The Pantheon's unreinforced concrete dome still spans 43 meters with zero modern steel rebar.",
+            "Ancient engineers accidentally invented self-healing stone that actually gets stronger with time.",
+        ]
     elif re.search(r"\b(rome|roman|caesar|augustus|colosseum|byzantine)\b", low):
         lines = [
-            f"What if the Roman Empire never collapsed in 476 AD?",
+            "What if the Roman Empire never collapsed in 476 AD?",
             "Instead of fracturing into feudal kingdoms, Rome holds a unified empire stretching from Britain to the Nile.",
             "Engineers keep extending stone aqueducts, paved highways, and concrete harbors across every province.",
             "Under the Pantheon's dome and across the Roman Senate, Latin stays Europe's single language of law and science.",
@@ -746,14 +773,24 @@ def _build_scene_image_query(line: str, idx: int, topic_low: str) -> tuple[str, 
         ]
         return jp_pool[idx % len(jp_pool)], ai_prompt, motion
 
-    # Pinpoint curated unique queries for Roman Empire topics
-    if re.search(r"\b(roman|rome|caesar|augustus|colosseum|byzantine)\b", topic_low):
+    # Pinpoint curated unique queries for Roman Empire / Roman concrete topics
+    if re.search(r"\b(roman|rome|caesar|augustus|colosseum|pantheon|byzantine)\b", topic_low):
+        if re.search(r"\b(concrete|cement|pantheon|aqueduct\w*|survive\w*|engineer\w*|dome|harbor\w*|arch\w*)\b", topic_low):
+            rome_eng_pool = [
+                "Pantheon Rome oculus|Pantheon Rome dome",
+                "Roman aqueduct Pont du Gard|Segovia aqueduct Spain",
+                "Colosseum Rome interior|Trajan's Market Rome",
+                "Opus caementicium Roman concrete|Baths of Caracalla Rome",
+                "Pantheon Rome facade|Roman Forum ruins",
+                "Pont du Gard France|Diocletian's Palace Split",
+            ]
+            return rome_eng_pool[idx % len(rome_eng_pool)], ai_prompt, motion
         rome_pool = [
             "Colosseum|Roman Forum",
             "Roman Empire map|Roman Republic",
             "Pantheon Rome|Arch of Constantine",
             "Roman aqueduct|Pont du Gard",
-            "Roman road|Appian Way",
+            "Roman Forum ruins|Baths of Caracalla",
             "Constantinople|Hagia Sophia",
             "Roman Senate|Justinian I",
             "Trevi Fountain|St. Peter's Basilica",
@@ -779,7 +816,7 @@ def _build_scene_image_query(line: str, idx: int, topic_low: str) -> tuple[str, 
         return "Earth at night NASA|Blue Marble Earth space", ai_prompt, motion
 
     # Universal topic visual queries (pinpoint high-res curated photography!)
-    if re.search(r"\b(black hole|event horizon|singularity|relativity|spacetime)\b", topic_low):
+    if re.search(r"\b(?:black\s*holes?|event horizon|singularity|relativity|spacetime)\b", topic_low):
         bh_pool = [
             "Event Horizon Telescope M87|Black hole",
             "Sagittarius A*|Milky Way galactic center",
@@ -789,7 +826,7 @@ def _build_scene_image_query(line: str, idx: int, topic_low: str) -> tuple[str, 
             "ESO Very Large Telescope|Chandra X-ray Observatory",
         ]
         return bh_pool[idx % len(bh_pool)], ai_prompt, motion
-    if re.search(r"\b(volcano\w*|lava|magma|eruption)\b", topic_low):
+    if re.search(r"\b(?:super)?volcan\w*\b|\b(?:lava|magma|eruption|caldera)\b", topic_low):
         v_pool = [
             "Volcano eruption lava night|Kilauea lava flow",
             "Tectonic plates map|Mount St Helens volcano",
@@ -832,8 +869,6 @@ def _build_scene_image_query(line: str, idx: int, topic_low: str) -> tuple[str, 
         return "Coral reef underwater|Shipwreck underwater ocean", ai_prompt, motion
     if re.search(r"\b(breathe underwater|dissolved oxygen|scuba)\b", low):
         return "Scuba diver underwater ocean|Blue ocean underwater rays", ai_prompt, motion
-    if re.search(r"\b(bitcoin|blockchain|ledger)\b", low):
-        return "Bitcoin coin macro|Server room data center", ai_prompt, motion
 
     # Pinpoint curated unique queries for USA alternate history
     if "united states of america never existed" in low:
@@ -1592,7 +1627,7 @@ def compile_storyboard(
             "sfx": sfx_key,
             "sfx_file": SFX_MAP.get(sfx_key, "metalclick.ogg"),
         }
-        if style == "realistic_doc":
+        if style in ("realistic_doc", "kinetic"):
             q_str, ai_p, motion = _build_scene_image_query(line, idx, topic_low)
             raw_q = str(item.get("image_query") or q_str)
             parts = [p.strip() for p in raw_q.split("|") if p.strip()]

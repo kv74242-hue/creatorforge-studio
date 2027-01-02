@@ -1261,6 +1261,50 @@ class CreatorForgeTests(unittest.TestCase):
             out_p.with_suffix(".meta.json").unlink(missing_ok=True)
             out_p.unlink(missing_ok=True)
 
+    def test_v65_plural_blackholes_supervolcano_roman_concrete_internet_and_kinetic_queries(self) -> None:
+        import cv2
+        import numpy as np
+        from backend.realistic_renderer import is_photo_quality_ok
+
+        # 1. Plural "black holes" hits real astrophysics script (NOT generic "zooming out"!)
+        sb_bh = compile_storyboard(prompt="How black holes warp time and swallow light", style="auto", target_seconds=24, script_engine="builtin")
+        bh_txt = " ".join(s["narration"].lower() for s in sb_bh["scenes"])
+        self.assertIn("event horizon", bh_txt)
+        self.assertNotIn("start by zooming out", bh_txt)
+
+        # 2. "supervolcanoes" hits real volcano script (NOT gravity/orbit!)
+        sb_sv = compile_storyboard(prompt="How supervolcanoes erupt and cool the entire planet", style="auto", target_seconds=24, script_engine="builtin")
+        sv_txt = " ".join(s["narration"].lower() for s in sb_sv["scenes"])
+        self.assertIn("magma", sv_txt)
+        self.assertNotIn("living room floor", sv_txt)
+
+        # 3. "Rome's concrete" hits engineering/Pantheon script (NOT "never collapsed in 476 AD"!)
+        sb_rc = compile_storyboard(prompt="Why Rome's concrete still survives 2000 years later", style="auto", target_seconds=24, script_engine="builtin")
+        rc_txt = " ".join(s["narration"].lower() for s in sb_rc["scenes"])
+        self.assertIn("pozzolana", rc_txt)
+        self.assertNotIn("476 ad", rc_txt)
+
+        # 4. "internet under the ocean" hits submarine cable script (NOT generic AI prompt!)
+        sb_in = compile_storyboard(prompt="How the internet travels under the ocean in milliseconds", style="auto", target_seconds=24, script_engine="builtin")
+        in_txt = " ".join(s["narration"].lower() for s in sb_in["scenes"])
+        self.assertIn("submarine fiber-optic", in_txt)
+        self.assertNotIn("neural matrices", in_txt)
+
+        # 5. Kinetic brain facts populates real image_query on every scene (no more None!)
+        sb_br = compile_storyboard(prompt="Top 5 mind-blowing facts about the human brain", style="kinetic", target_seconds=24, script_engine="builtin")
+        self.assertTrue(all(bool(s.get("image_query")) for s in sb_br["scenes"]))
+        self.assertIn("brain", sb_br["scenes"][0]["image_query"].lower())
+
+        # 6. Photo quality gate rejects flat white flowchart/UI diagrams
+        with tempfile.TemporaryDirectory() as td:
+            p_diag = Path(td) / "diagram.jpg"
+            canvas = np.full((640, 640, 3), 252, dtype=np.uint8)
+            for y in range(80, 560, 120):
+                cv2.rectangle(canvas, (100, y), (540, y + 60), (40, 40, 40), 3)
+                cv2.putText(canvas, "BOX", (260, y + 40), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (40, 40, 40), 2)
+            cv2.imwrite(str(p_diag), canvas, [cv2.IMWRITE_JPEG_QUALITY, 92])
+            self.assertFalse(is_photo_quality_ok(p_diag))
+
 
 if __name__ == "__main__":
     unittest.main()

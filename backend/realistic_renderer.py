@@ -48,6 +48,11 @@ def is_photo_quality_ok(img_path: Path, *, min_w: int = 420, min_h: int = 300) -
         white_frac = float(np.mean(gray > 242))
         if white_frac > 0.74:
             return False
+        # Reject flat white UI screenshots / flowchart diagrams / scanned text pages
+        hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
+        mean_sat = float(np.mean(hsv[:, :, 1]))
+        if white_frac > 0.48 and mean_sat < 38.0:
+            return False
         lap_var = float(cv2.Laplacian(gray, cv2.CV_64F).var())
         if lap_var < 26.0:
             return False
